@@ -12,7 +12,7 @@ assert.strictEqual(new Set(ids).size, ids.length, "duplicate rule ids");
 
 // One injection rule per scope (localhost / staging) so the popup can toggle
 // them individually via updateStaticRules. popup.html's data-rule switches
-// hardcode these ids — keep them in sync.
+// hardcode these ids — checked against popup.html below.
 const LOCALHOST_ID = 1;
 const STAGING_ID = 4;
 
@@ -22,6 +22,16 @@ assert.deepStrictEqual(
   injects.map((r) => r.id).sort((a, b) => a - b),
   [LOCALHOST_ID, STAGING_ID],
   "injection rule ids must match popup.html's data-rule attributes",
+);
+const popupRuleIds = [
+  ...require("node:fs")
+    .readFileSync(`${__dirname}/popup.html`, "utf8")
+    .matchAll(/data-rule="(\d+)"/g),
+].map((m) => Number(m[1]));
+assert.deepStrictEqual(
+  popupRuleIds.sort((a, b) => a - b),
+  [LOCALHOST_ID, STAGING_ID],
+  "popup.html data-rule switches drifted from rules.json injection ids",
 );
 for (const inj of injects) {
   assert.strictEqual(inj.action.requestHeaders[0].header, "Authorization");
