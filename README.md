@@ -1,15 +1,14 @@
 # BNS Basic Auth
 
 Chrome extension that injects the BNS test-env Basic Auth gate header
-(`Authorization: Basic …`) on `localhost` and the staging domains listed
-in `rules.json`, so you never retype the credentials. Toolbar button
-toggles it: orange logo = ON, gray logo with slash = OFF.
+(`Authorization: Basic …`) on `localhost` and the staging domains, so you
+never retype the credentials. Toolbar button toggles it: orange logo = ON,
+gray logo with slash = OFF.
 
-Two matching gotchas: a **new staging market** is NOT covered
-automatically — add its full hostname (e.g. `test-kr.buynship.com`) to
-rule 1's `requestDomains`. And browse
-dev servers via `localhost`, not `127.0.0.1` — the rules match the
-hostname, so IP URLs get no injection.
+Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
+so a new staging market is covered automatically. One matching gotcha:
+browse dev servers via `localhost`, not `127.0.0.1` — IP URLs get no
+injection.
 
 ## Install
 
@@ -22,8 +21,9 @@ hostname, so IP URLs get no injection.
 
 Everything lives in `rules.json`:
 
-- **Rule 1** — the injection: domain list (`requestDomains`) and the
-  credential (`value`, base64 of `user:pass`; regenerate with
+- **Rule 1** — the injection: `regexFilter` decides which URLs get the
+  header (localhost and the staging-host patterns above), `value` holds
+  the credential (base64 of `user:pass`; regenerate with
   `printf 'user:pass' | base64`).
 - **Rules 2–3** — exclusions that keep the header OFF `/ps-api` and
   `/mercari-production` on localhost. `/ps-api` carries its own Bearer
@@ -35,7 +35,9 @@ Everything lives in `rules.json`:
   headers itself (`nuxt.config.ts`), so there the rule is
   defense-in-depth — don't treat that strip hook as redundant.
 
-After any edit, hit the refresh icon on the extension card.
+After any edit, run `node test_rules.js` (fails fast on a broken pattern
+or priority, before Chrome ever loads it), then hit the refresh icon on
+the extension card.
 
 **Adding a new API path?** Exclude it if either: (a) the dev proxy
 forwards it to a production host, or (b) the request carries its own

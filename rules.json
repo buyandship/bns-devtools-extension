@@ -13,25 +13,7 @@
       ]
     },
     "condition": {
-      "requestDomains": [
-        "localhost",
-        "bns-web-revamp2024-workers-test.buynship.com",
-        "test.buynship.com",
-        "test-global.buynship.com",
-        "test-hk.buynship.com",
-        "test-mo.buynship.com",
-        "test-jp.buynship.com",
-        "test-sg.buynship.com",
-        "test-tw.buynship.com",
-        "test-my.buynship.com",
-        "test-in.buynship.com",
-        "test-ae.buynship.com",
-        "test-au.buynship.com",
-        "test-ph.buynship.com",
-        "test-uk.buynship.com",
-        "test-vn.buynship.com",
-        "test-cn.buynship.com"
-      ],
+      "regexFilter": "^(https?|wss?)://(localhost|test-[a-z0-9-]+\\.buynship\\.com)(:\\d+)?/",
       "resourceTypes": [
         "main_frame",
         "sub_frame",
