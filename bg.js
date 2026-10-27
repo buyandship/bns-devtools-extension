@@ -44,7 +44,11 @@ function inScope(url) {
 // straight at a BNS page (ctrl-click, window.open) still has an empty
 // url there, and greying it would race Chrome's clear-on-commit — a
 // cold service worker can lose, sticking grey on a live BNS tab with no
-// API to un-set it. The catches swallow tabs closed mid-flight.
+// API to un-set it. Tabs closed mid-flight make both calls fail; setIcon
+// must swallow that via a lastError-reading callback, not .catch() — its
+// custom bindings run an internal callback that never reads lastError, so
+// the promise form logs "Unchecked runtime.lastError: No tab with id" on
+// chrome://extensions even when the rejection is caught.
 function refreshTabIcon(tab) {
   const url = tab.pendingUrl ?? tab.url;
   let path = "icon-grey-128.png";
@@ -54,7 +58,10 @@ function refreshTabIcon(tab) {
     path = "icon-128.png";
     title = "BNS DevTools — Basic Auth not available on this site";
   }
-  chrome.action.setIcon({ tabId: tab.id, path }).catch(() => {});
+  chrome.action.setIcon(
+    { tabId: tab.id, path },
+    () => void chrome.runtime.lastError,
+  );
   chrome.action.setTitle({ tabId: tab.id, title }).catch(() => {});
 }
 
