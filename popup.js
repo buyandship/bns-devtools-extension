@@ -77,8 +77,10 @@ async function initAuth() {
     ":",
   )[0];
 
-  // default icon only — bg.js owns the per-tab grey (out of scope)
-  // override. Keep the paths + title template in sync with bg.js
+  // default icon only — bg.js owns the tab-scoped overrides (grey out of
+  // scope, plain where no auth rule covers the host); this card is only
+  // unlocked on covered tabs, which have no override, so the swap shows
+  // through live. Keep the paths + title template in sync with bg.js
   // refreshIcon.
   async function refreshIcon(on) {
     await chrome.action.setIcon({

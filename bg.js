@@ -8,14 +8,15 @@ async function isEnabled() {
   return sets.includes(RULESET);
 }
 
-// Toolbar icon: green dot on the mark = Basic Auth ON (the only global,
-// invisible tool — chosen over a text badge / grey swap / underline in a
-// 2026-07 prototype round), grey mark = tab out of scope (mirrors the
-// popup hero's "not a BNS site — extension inactive" state, dot omitted
-// there like the popup's locked auth card). Auth is global, so it lives
-// on the default icon; toggling happens in the popup (popup.js) — this
-// only keeps it honest after installs/updates and browser restarts.
-// Keep the paths + title template in sync with popup.js refreshIcon.
+// Toolbar icon: green dot on the mark = Basic Auth ON — and, since
+// 2026-07, only on tabs whose host an inject rule covers (the global dot
+// lied on BNS sites the rules skip). The toggle itself is global, so the
+// dot lives on the default icon and refreshTabIcon masks it per tab;
+// grey mark = tab out of scope (mirrors the popup hero's "not a BNS
+// site — extension inactive" state). Toggling happens in the popup
+// (popup.js) — this only keeps the default honest after installs/updates
+// and browser restarts. Keep the paths + title template in sync with
+// popup.js refreshIcon.
 async function refreshIcon() {
   const on = await isEnabled();
   await chrome.action.setIcon({
@@ -35,33 +36,38 @@ function inScope(url) {
   );
 }
 
-// In-scope tabs need nothing: Chrome clears tab-scoped icon/title on
-// navigation, so the defaults show again — and stay live when the popup
-// swaps them on toggle. pendingUrl matters in onCreated: a tab opened
+// Tab-scoped overrides: grey for out-of-scope tabs, plain mark for BNS
+// hosts authRuleFor rejects (the default's dot would lie there). Covered
+// tabs get no override at all: Chrome clears tab-scoped icon/title on
+// navigation, so the default shows again — and stays live when the popup
+// swaps it on toggle. pendingUrl matters in onCreated: a tab opened
 // straight at a BNS page (ctrl-click, window.open) still has an empty
 // url there, and greying it would race Chrome's clear-on-commit — a
 // cold service worker can lose, sticking grey on a live BNS tab with no
 // API to un-set it. The catches swallow tabs closed mid-flight.
-function greyIfOutOfScope(tab) {
-  if (inScope(tab.pendingUrl ?? tab.url)) return;
-  chrome.action
-    .setIcon({ tabId: tab.id, path: "icon-grey-128.png" })
-    .catch(() => {});
-  chrome.action
-    .setTitle({ tabId: tab.id, title: "BNS DevTools — not a BNS site" })
-    .catch(() => {});
+function refreshTabIcon(tab) {
+  const url = tab.pendingUrl ?? tab.url;
+  let path = "icon-grey-128.png";
+  let title = "BNS DevTools — not a BNS site";
+  if (inScope(url)) {
+    if (authRuleFor(new URL(url).hostname)) return;
+    path = "icon-128.png";
+    title = "BNS DevTools — Basic Auth not available on this site";
+  }
+  chrome.action.setIcon({ tabId: tab.id, path }).catch(() => {});
+  chrome.action.setTitle({ tabId: tab.id, title }).catch(() => {});
 }
 
-chrome.tabs.onCreated.addListener(greyIfOutOfScope);
+chrome.tabs.onCreated.addListener(refreshTabIcon);
 chrome.tabs.onUpdated.addListener((id, changeInfo, tab) => {
-  if (changeInfo.status === "loading" || changeInfo.url) greyIfOutOfScope(tab);
+  if (changeInfo.status === "loading" || changeInfo.url) refreshTabIcon(tab);
 });
 
-// installs/updates/restarts: sync the default icon, then grey the tabs
-// that are already open (onUpdated won't fire for them)
+// installs/updates/restarts: sync the default icon, then override the
+// tabs that are already open (onUpdated won't fire for them)
 async function refreshAll() {
   await refreshIcon();
-  for (const tab of await chrome.tabs.query({})) greyIfOutOfScope(tab);
+  for (const tab of await chrome.tabs.query({})) refreshTabIcon(tab);
 }
 
 chrome.runtime.onInstalled.addListener(refreshAll);
