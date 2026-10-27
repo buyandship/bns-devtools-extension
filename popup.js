@@ -170,6 +170,14 @@ async function initAb() {
   const COOKIE = "local_rand_0to9";
   await siteReady;
   const abOrigin = SITE.origin;
+  // incognito tabs keep a separate cookie jar, and the popup itself always
+  // runs in the regular profile — without an explicit storeId, chrome.cookies
+  // would read/write the regular jar even for an incognito tab
+  const storeId = abOrigin
+    ? (await chrome.cookies.getAllCookieStores()).find((s) =>
+        s.tabIds.includes(SITE.tabId),
+      )?.id
+    : undefined;
 
   const seg = $("#ab-seg");
   for (let n = 0; n < 10; n++) {
@@ -186,6 +194,7 @@ async function initAb() {
       name: COOKIE,
       value,
       path: "/",
+      storeId,
       // 365 days, matching the storefronts' own cookie — a session cookie
       // would silently unpin the bucket on browser restart
       expirationDate: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365,
@@ -214,7 +223,7 @@ async function initAb() {
     if (e.target.checked) {
       await setBucket("0");
     } else {
-      await chrome.cookies.remove({ url: abOrigin, name: COOKIE });
+      await chrome.cookies.remove({ url: abOrigin, name: COOKIE, storeId });
       await chrome.tabs.reload(SITE.tabId);
       renderAb(null);
     }
@@ -225,7 +234,8 @@ async function initAb() {
     lockCard($("#ab"));
   }
   const cookie =
-    abOrigin && (await chrome.cookies.get({ url: abOrigin, name: COOKIE }));
+    abOrigin &&
+    (await chrome.cookies.get({ url: abOrigin, name: COOKIE, storeId }));
   renderAb(cookie ? cookie.value : null);
 }
 

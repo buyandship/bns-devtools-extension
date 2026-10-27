@@ -2,6 +2,14 @@
 
 Chrome MV3, no build step, no framework — plain HTML/CSS/JS only.
 Run `node test_rules.js` after any edit to `rules.json`.
+
+The popup always runs in the regular profile, even when opened over an
+incognito window (spanning mode). Any `chrome.*` call whose default target
+is "the current context" therefore hits the wrong thing on incognito tabs —
+resolve the target from the active tab instead (e.g. `chrome.cookies` needs
+the tab's `storeId` via `getAllCookieStores`; see `initAb` in `popup.js`).
+Smoke-test tab-affecting features in an incognito window (extension allowed
+in incognito) before release — the failure mode is silent there.
 Format with `npx prettier --write .` (default config; `.prettierignore`
 excludes Chrome's `_metadata/`) before committing.
 
