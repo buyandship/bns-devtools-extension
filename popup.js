@@ -1,15 +1,5 @@
 const RULESET = "rules";
 const $ = (sel) => document.querySelector(sel);
-const scopeInputs = () => [...document.querySelectorAll("[data-rule]")];
-
-async function refreshIcon(on) {
-  await chrome.action.setIcon({
-    path: on ? "icon-128.png" : "icon-off-128.png",
-  });
-  await chrome.action.setTitle({
-    title: `BNS Basic Auth: ${on ? "ON" : "OFF"}`,
-  });
-}
 
 function renderPill() {
   // one input per tool card lives in its <summary>; future cards are
@@ -20,37 +10,40 @@ function renderPill() {
   $("#pill").classList.toggle("off", !n);
 }
 
-function render(on, user) {
-  renderPill();
-  $("#auth").classList.toggle("off", !on);
-  const scopes = scopeInputs()
-    .filter((i) => i.checked)
-    .map((i) => i.dataset.label);
-  $("#summary").textContent =
-    `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`;
-}
+// --- Basic Auth: inject credentials on staging hosts via DNR ruleset ---
+async function initAuth() {
+  const scopeInputs = () => [...document.querySelectorAll("[data-rule]")];
 
-function renderEvents(on) {
-  renderPill();
-  $("#events").classList.toggle("off", !on);
-  $("#ec-summary").textContent = on
-    ? "logging event_tracking"
-    : "off — event_tracking";
-}
-
-(async () => {
-  const rules = await (await fetch(chrome.runtime.getURL("rules.json"))).json();
-  const on = (await chrome.declarativeNetRequest.getEnabledRulesets()).includes(
-    RULESET,
-  );
-  const disabled = await chrome.declarativeNetRequest.getDisabledRuleIds({
-    rulesetId: RULESET,
-  });
+  const [rules, enabledRulesets, disabled] = await Promise.all([
+    fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
+    chrome.declarativeNetRequest.getEnabledRulesets(),
+    chrome.declarativeNetRequest.getDisabledRuleIds({ rulesetId: RULESET }),
+  ]);
+  const initialOn = enabledRulesets.includes(RULESET);
 
   const inject = rules.find((r) => r.action.type === "modifyHeaders");
   const user = atob(inject.action.requestHeaders[0].value.split(" ")[1]).split(
     ":",
   )[0];
+
+  async function refreshIcon(on) {
+    await chrome.action.setIcon({
+      path: on ? "icon-128.png" : "icon-off-128.png",
+    });
+    await chrome.action.setTitle({
+      title: `BNS Basic Auth: ${on ? "ON" : "OFF"}`,
+    });
+  }
+
+  function renderAuth(on) {
+    renderPill();
+    $("#auth").classList.toggle("off", !on);
+    const scopes = scopeInputs()
+      .filter((i) => i.checked)
+      .map((i) => i.dataset.label);
+    $("#summary").textContent =
+      `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`;
+  }
 
   for (const r of rules.filter((r) => r.action.type === "allow")) {
     const chip = document.createElement("span");
@@ -59,7 +52,7 @@ function renderEvents(on) {
     $("#chips").append(chip);
   }
 
-  $("#master").checked = on;
+  $("#master").checked = initialOn;
   for (const input of scopeInputs()) {
     input.checked = !disabled.includes(Number(input.dataset.rule));
     input.onchange = async () => {
@@ -69,7 +62,7 @@ function renderEvents(on) {
           Number(input.dataset.rule),
         ],
       });
-      render($("#master").checked, user);
+      renderAuth($("#master").checked);
     };
   }
 
@@ -78,9 +71,22 @@ function renderEvents(on) {
     await chrome.declarativeNetRequest.updateEnabledRulesets(
       on ? { enableRulesetIds: [RULESET] } : { disableRulesetIds: [RULESET] },
     );
-    render(on, user);
+    renderAuth(on);
     await refreshIcon(on);
   };
+
+  renderAuth(initialOn);
+}
+
+// --- Event Console: log event_tracking to the page console ---
+async function initEvents() {
+  function renderEvents(on) {
+    renderPill();
+    $("#events").classList.toggle("off", !on);
+    $("#ec-summary").textContent = on
+      ? "logging event_tracking"
+      : "off — event_tracking";
+  }
 
   const { eventConsole } = await chrome.storage.local.get({
     eventConsole: false,
@@ -91,7 +97,11 @@ function renderEvents(on) {
     renderEvents(e.target.checked);
   };
 
-  // --- A/B Experiments: local_rand_0to9 cookie on the active BNS tab ---
+  renderEvents(eventConsole);
+}
+
+// --- A/B Experiments: local_rand_0to9 cookie on the active BNS tab ---
+async function initAb() {
   const COOKIE = "local_rand_0to9";
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const abOrigin =
@@ -117,12 +127,14 @@ function renderEvents(on) {
 
   // value: cookie string, or null when unset / no BNS tab
   function renderAb(value) {
-    renderPill();
     $("#ab").classList.toggle("off", value === null);
     $("#ab-toggle").checked = value !== null;
     [...seg.children].forEach((b) =>
       b.classList.toggle("on", b.textContent === value),
     );
+    // renderPill last: it counts the summary toggles from the live DOM, so
+    // the #ab-toggle update above must land first
+    renderPill();
   }
 
   $("#ab-toggle").onchange = async (e) => {
@@ -141,7 +153,11 @@ function renderEvents(on) {
 
   const cookie =
     abOrigin && (await chrome.cookies.get({ url: abOrigin, name: COOKIE }));
+  renderAb(cookie ? cookie.value : null);
+}
 
+// --- Cards: shared expand/collapse behavior for every tool card ---
+async function initCards() {
   // remember each card's expand/collapse choice across popup opens
   // (the HTML `open` attribute is only the first-run default)
   const { openCards = {} } = await chrome.storage.local.get("openCards");
@@ -164,8 +180,11 @@ function renderEvents(on) {
   for (const sw of document.querySelectorAll("summary .switch")) {
     sw.onclick = (e) => e.stopPropagation();
   }
+}
 
-  render(on, user);
-  renderEvents(eventConsole);
-  renderAb(cookie ? cookie.value : null);
-})();
+// each tool card = one init function; they share no state (renderPill reads
+// the live DOM), so they run concurrently
+initAuth();
+initEvents();
+initAb();
+initCards();
