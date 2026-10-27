@@ -170,7 +170,15 @@ async function initAb() {
 
   async function setBucket(value) {
     if (!abOrigin) return;
-    await chrome.cookies.set({ url: abOrigin, name: COOKIE, value, path: "/" });
+    await chrome.cookies.set({
+      url: abOrigin,
+      name: COOKIE,
+      value,
+      path: "/",
+      // 365 days, matching the storefronts' own cookie — a session cookie
+      // would silently unpin the bucket on browser restart
+      expirationDate: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365,
+    });
     await chrome.tabs.reload(SITE.tabId);
     renderAb(value);
   }
