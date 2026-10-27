@@ -31,8 +31,9 @@ toggle:
   deletes the cookie so the server-assigned bucket applies again. Greyed
   out on non-BNS tabs. Uses the `cookies` permission.
 - **Build Version** — pins a small `repo: version` badge to the page:
-  the 2024 repo's `appVersion` (read from the Nuxt inline config), or
-  the build number in the 2023 / 2019 / MCR asset URLs; red
+  the 2024 repo's `appVersion` (read from the Nuxt inline config; preview
+  deploys ship an empty one, so an amber `Preview - <buildId>` shows
+  instead), or the build number in the 2023 / 2019 / MCR asset URLs; red
   `(not found)` if nothing matches. Two layouts, picked in the popup
   card and applied to open tabs live: a bottom-center pill (default)
   or a dimmed bottom-left corner tab that stays clear of cookie

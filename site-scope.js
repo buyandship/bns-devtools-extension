@@ -25,7 +25,9 @@ function authRuleFor(hostname) {
 
 // Does the Build Version badge cover a hostname? Never localhost (a dev
 // server has no deployed build); on buynship.com only the test-* staging
-// hosts qualify (www / *-test / preview hosts have no build worth pinning);
+// hosts qualify — www and the *-workers-test / *-workers-preview origins
+// aren't browsed directly (a 2024 preview build is reached through a
+// test-* host too; WordPress just points the page at the other origin);
 // every other hostname passes — the callers (the manifest content_scripts
 // matches, SITE.isBns in popup.js) already limit those to *.buynship.vn
 // and the production storefronts.

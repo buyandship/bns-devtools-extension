@@ -22,6 +22,11 @@ const BADGE = "bns-appversion-badge";
 const PAGE = `<!doctype html><title>fixture</title><script>
   window.__NUXT__={};window.__NUXT__.config={public:{deployEnv:"production",appVersion:"v999-test"},app:{}}
 </script>fixture`;
+// preview deploys ship an empty appVersion; the badge falls back to buildId
+const PREVIEW_ID = "f50d0d5c-bf5b-43b8-9cf5-91dac7e66b6d";
+const PREVIEW_PAGE = `<!doctype html><title>fixture</title><script>
+  window.__NUXT__={};window.__NUXT__.config={public:{deployEnv:"preview",appVersion:""},app:{baseURL:"/",buildId:"${PREVIEW_ID}"}}
+</script>fixture`;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -45,7 +50,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           "www.buynship.com",
           "localhost",
         ].includes(url.hostname),
-      (route) => route.fulfill({ contentType: "text/html", body: PAGE }),
+      (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: route.request().url().includes("?preview")
+            ? PREVIEW_PAGE
+            : PAGE,
+        }),
     );
 
     let [sw] = ctx.serviceWorkers();
@@ -130,6 +141,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(600);
     if ((await badgeText()) !== null)
       failures.push("badge appeared on localhost");
+
+    // preview deploy: empty appVersion, badge shows the buildId instead,
+    // tinted amber so a preview tab stands out without reading it
+    await page.goto("https://www.buyandship.today/?preview");
+    if (!(await badgeBecomes(`2024: Preview - ${PREVIEW_ID}`)))
+      failures.push(`preview badge got ${await badgeText()}`);
+    const badgeBg = () =>
+      page.evaluate(
+        (id) => document.getElementById(id)?.style.background,
+        BADGE,
+      );
+    if (!(await becomes(badgeBg, "rgba(180, 83, 9, 0.9)")))
+      failures.push(`preview badge background was ${await badgeBg()}`);
   } finally {
     if (ctx) await ctx.close().catch(() => {});
     fs.rmSync(userDataDir, { recursive: true, force: true });

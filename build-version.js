@@ -17,12 +17,24 @@ const HIDDEN_KEY = "bns-appversion-hidden";
 // <script> — window.__NUXT__.config={…appVersion:"v166"…}. The isolated
 // world can't read window.__NUXT__ itself, but script text is shared DOM,
 // so a regex over it finds the same value (quoted or unquoted key).
+// Preview deploys (deployEnv:"preview") ship an empty appVersion, so
+// they're identified by the Nuxt buildId instead, labelled "Preview - ".
+function configValue(text, key) {
+  return text.match(
+    new RegExp(`["']?${key}["']?\\s*[:=]\\s*["']([^"']*)["']`),
+  )?.[1];
+}
+
 function find2024Version() {
   for (const s of document.scripts) {
-    const m = s.textContent.match(
-      /["']?appVersion["']?\s*[:=]\s*["']([^"']+)["']/,
-    );
-    if (m) return { repo: "2024", version: m[1] };
+    const t = s.textContent;
+    if (configValue(t, "deployEnv") === "preview") {
+      const id = configValue(t, "buildId");
+      if (id)
+        return { repo: "2024", version: `Preview - ${id}`, preview: true };
+    }
+    const version = configValue(t, "appVersion");
+    if (version) return { repo: "2024", version };
   }
   return null;
 }
@@ -97,10 +109,13 @@ function applyLayout(badge) {
     {
       position: "fixed",
       zIndex: "2147483647",
+      // red = nothing detected, amber = preview deploy, dark = a real build
       background:
         lastResult === null
           ? "rgba(160, 40, 40, 0.9)"
-          : "rgba(20, 20, 20, 0.85)",
+          : lastResult.preview
+            ? "rgba(180, 83, 9, 0.9)"
+            : "rgba(20, 20, 20, 0.85)",
       color: "#fff",
       cursor: "pointer",
       userSelect: "text",
