@@ -48,11 +48,16 @@ assert.deepStrictEqual(
   ].sort(),
 );
 
-// badgeCovers: on buynship.com only test-* staging shows the badge;
-// everything else (manifest-limited to *.buynship.vn + the production
-// storefronts) keeps it
+// badgeCovers: on buynship.com only test-* staging and the regional
+// storefronts (mo/au/uk/ae/global) show the badge; everything else
+// (manifest-limited to *.buynship.vn + the production storefronts) keeps it
 assert(badgeCovers("test-my.buynship.com"));
 assert(badgeCovers("test-hk2.buynship.com"));
+assert(badgeCovers("mo.buynship.com"));
+assert(badgeCovers("au.buynship.com"));
+assert(badgeCovers("uk.buynship.com"));
+assert(badgeCovers("ae.buynship.com"));
+assert(badgeCovers("global.buynship.com"));
 assert(badgeCovers("buynship.vn"));
 assert(badgeCovers("www.buynship.vn"));
 assert(badgeCovers("www.buyandship.com.tw"));
@@ -62,6 +67,8 @@ assert(!badgeCovers("buynship.com"));
 assert(!badgeCovers("www.buynship.com"));
 assert(!badgeCovers("my-test.buynship.com")); // *-test ≠ test-*
 assert(!badgeCovers("foo.test-my.buynship.com")); // no sub-subdomains
+assert(!badgeCovers("www.mo.buynship.com")); // regional hosts: exact only
+assert(!badgeCovers("th.buynship.com")); // dead host, deliberately excluded
 
 // change detector: the Build Version content script must still inject on
 // every extension host except localhost (match patterns can't express

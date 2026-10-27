@@ -15,6 +15,12 @@ function hostInScope(hostname, patterns) {
 // test-* staging hosts on buynship.com — shared by the auth-rule map and
 // the badge scope below
 const TEST_HOST = /^test-[a-z0-9-]+\.buynship\.com$/;
+// production storefronts that live on buynship.com subdomains instead of
+// their own country TLD (found 2026-09: the badge was missing there).
+// Deliberately an explicit list, not a "two-letter subdomain" pattern:
+// nothing but knowing the storefronts separates these from www or a
+// *-test worker origin, and th.buynship.com resolves but is dead.
+const REGIONAL_HOST = /^(mo|au|uk|ae|global)\.buynship\.com$/;
 
 // Which Basic Auth injection rule covers a hostname (null = none).
 // Mirrors the modifyHeaders regexFilters in rules.json — test_site_scope.js
@@ -25,16 +31,17 @@ function authRuleFor(hostname) {
 
 // Does the Build Version badge cover a hostname? Never localhost (a dev
 // server has no deployed build); on buynship.com only the test-* staging
-// hosts qualify — www and the *-workers-test / *-workers-preview origins
-// aren't browsed directly (a 2024 preview build is reached through a
-// test-* host too; WordPress just points the page at the other origin);
+// hosts and the regional storefronts (REGIONAL_HOST) qualify — www and
+// the *-workers-test / *-workers-preview origins aren't browsed directly
+// (a 2024 preview build is reached through a test-* host too; WordPress
+// just points the page at the other origin);
 // every other hostname passes — the callers (the manifest content_scripts
 // matches, SITE.isBns in popup.js) already limit those to *.buynship.vn
 // and the production storefronts.
 function badgeCovers(hostname) {
   if (hostname === "localhost") return false;
   return hostname === "buynship.com" || hostname.endsWith(".buynship.com")
-    ? TEST_HOST.test(hostname)
+    ? TEST_HOST.test(hostname) || REGIONAL_HOST.test(hostname)
     : true;
 }
 

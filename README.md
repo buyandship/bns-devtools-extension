@@ -42,7 +42,8 @@ toggle:
   card and applied to open tabs live: a bottom-center pill (default)
   or a dimmed bottom-left corner tab that stays clear of cookie
   banners and chat widgets. Shows on the `test-*.buynship.com` staging
-  hosts and the production storefronts (incl. `*.buynship.vn`) —
+  hosts and the production storefronts (incl. `*.buynship.vn` and the
+  regional `mo`/`au`/`uk`/`ae`/`global.buynship.com`) —
   deliberately not `localhost` (a dev server has no deployed build)
   nor other `buynship.com` hosts. Click the badge to hide it for that site in
   that tab — the hide survives reloads and navigation
@@ -75,7 +76,8 @@ differences are deliberate; Basic Auth is intentionally narrower):
   `localhost` + all `*.buynship.com` / `*.buynship.vn` + the production
   storefronts (`*.buyandship.today` / `.cn` / `.com.tw` / `.com.my` /
   `.com.sg` / `.ph` / `.in` / `.co.jp`)
-- **Build Version** → `test-*.buynship.com` + `*.buynship.vn` + the
+- **Build Version** → `test-*.buynship.com` + the regional
+  `mo`/`au`/`uk`/`ae`/`global.buynship.com` + `*.buynship.vn` + the
   production storefronts. Two layers: the `manifest.json`
   `content_scripts` entry injects on everything Event Console covers
   except `localhost`, minus `/wp-admin` paths (`exclude_matches`) —
