@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "BNS Basic Auth",
+  "description": "Injects the test-env Basic Auth gate header on localhost and staging",
+  "version": "1.4",
+  "permissions": ["declarativeNetRequest", "declarativeNetRequestFeedback"],
+  "icons": { "128": "icon-128.png" },
+  "action": {
+    "default_title": "BNS Basic Auth — click to toggle",
+    "default_icon": "icon-128.png"
+  },
+  "background": { "service_worker": "bg.js" },
+  "host_permissions": [
+    "http://localhost/*",
+    "https://localhost/*",
+    "*://*.buynship.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "rules", "enabled": true, "path": "rules.json" }]
+  }
+}
