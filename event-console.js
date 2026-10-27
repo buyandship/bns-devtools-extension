@@ -14,15 +14,25 @@ window.addEventListener(
   (e) => {
     if (!on) return;
     // Collapsed header = glanceable: seq, name, route, detail preview
-    // (the preview is expandable in place). Expanding the group shows the
-    // dispatch call stack (dispatch is synchronous, so the page's
-    // dispatch site is on this stack).
+    // (the preview is expandable in place, but only while the page is
+    // alive — DevTools keeps object args as lazy live refs, so big payloads
+    // preview truncated and expanding after a navigation shows "no
+    // properties"). Expanding the group shows a JSON copy (kept by value as
+    // a string, so it survives navigation; structured-clone-only types like
+    // Map/Set flatten to {}) and the dispatch call stack (dispatch is
+    // synchronous, so the page's dispatch site is on this stack).
     console.groupCollapsed(
       `%c[BNS ${EVENT}]%c #${++seq} ${e.detail?.name ?? ""} · ${location.pathname}`,
       "color:#f97316;font-weight:bold",
       "color:inherit",
       e.detail,
     );
+    try {
+      console.log(JSON.stringify(e.detail, null, 2));
+    } catch {
+      // non-JSON-serializable detail (circular, BigInt) — the header's
+      // live object still shows it pre-nav
+    }
     console.trace("dispatched from");
     console.groupEnd();
   },

@@ -71,6 +71,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(200);
     await fire("while_on");
     await wait(200);
+    // full payload must land in the console as a JSON *string* (kept by
+    // value → complete and survives navigation, unlike live object refs)
+    await page.evaluate(() =>
+      createGAEvent("with_payload", { user: { id: 42, tags: ["a", "b"] } }),
+    );
+    await wait(200);
     await setFlag(false); // live toggle back OFF
     await wait(200);
     await fire("off_again");
@@ -78,6 +84,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     if (logged("while_off")) failures.push("logged while toggled off at load");
     if (!logged("while_on")) failures.push("did not log after live-toggle on");
+    const expectedJson = JSON.stringify(
+      { name: "with_payload", user: { id: 42, tags: ["a", "b"] } },
+      null,
+      2,
+    );
+    if (!logs.some((l) => l.includes(expectedJson)))
+      failures.push("complete payload not logged as a full JSON string");
     if (logged("off_again")) failures.push("logged after live-toggle off");
   } finally {
     if (ctx) await ctx.close().catch(() => {});

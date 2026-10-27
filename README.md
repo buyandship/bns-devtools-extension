@@ -16,7 +16,9 @@ toggle:
   tracking events the web repos dispatch via `createCustomEvent`) to the
   page console. Each event is one collapsed group line —
   `[BNS event_tracking] #n <name> · /route {detail preview}` —
-  glanceable without expanding; click it for the dispatch call stack.
+  glanceable without expanding; click it for the full payload as JSON
+  (kept as a string, so it stays readable after navigating away) and the
+  dispatch call stack.
   Works on `localhost`, `*.buynship.com` and the production
   storefronts (`*.buyandship.today` etc. — full list under Configure);
   toggling takes effect on already-open tabs without a reload (content
