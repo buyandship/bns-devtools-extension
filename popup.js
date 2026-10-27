@@ -379,8 +379,18 @@ async function initCards() {
 
 // each tool card = one init function; they share no state beyond SITE
 // (renderHero reads the live DOM), so they run concurrently
-initAuth();
-initEvents();
-initAb();
-initBadge();
-initCards();
+Promise.allSettled([
+  initAuth(),
+  initEvents(),
+  initAb(),
+  initBadge(),
+  initCards(),
+]).then((results) => {
+  // allSettled absorbs rejections; surface them or a broken init is silent
+  for (const r of results) if (r.status === "rejected") console.error(r.reason);
+  // double rAF: the restored state must paint once with transitions still
+  // muted (body.preload) — re-enabling in the same frame would animate it
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => document.body.classList.remove("preload")),
+  );
+});

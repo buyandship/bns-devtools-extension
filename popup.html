@@ -197,6 +197,14 @@
         transition: transform 0.15s;
         flex: none;
       }
+      /* the async inits flip toggles whenever their data arrives, racing
+         first paint — mute transitions until popup.js has applied all
+         saved state, so opens never show a random subset of animations */
+      .preload *,
+      .preload *::before,
+      .preload *::after {
+        transition: none !important;
+      }
       /* drag grip = full-height rail on the card's right edge: its own
          zone, so it never crowds the chevron */
       .grip {
@@ -337,7 +345,7 @@
       }
     </style>
   </head>
-  <body>
+  <body class="preload">
     <header>
       <div class="logo">B</div>
       <h1>BNS DevTools</h1>
