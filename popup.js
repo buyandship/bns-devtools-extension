@@ -342,10 +342,12 @@ async function initCards() {
     for (const d of cards) d.draggable = false;
   });
 
-  // live reorder while dragging — the moved card is its own drop indicator,
-  // and the swap slides via a view transition instead of snapping
+  // live reorder while dragging — the moved card is its own drop indicator;
+  // an idle swap slides via a view transition, mid-animation swaps snap
   // ponytail: midpoint swap can jitter over a tall open card; auto-collapse
   // the dragged card if that ever gets annoying
+  let vt; // in-flight view transition
+  let doMove; // latest intended reorder; a late transition callback replays it
   document.addEventListener("dragover", (e) => {
     const dragging = document.querySelector(".module.dragging");
     if (!dragging) return;
@@ -357,9 +359,14 @@ async function initCards() {
       e.clientY < r.top + r.height / 2 ? over : over.nextElementSibling;
     // only start a transition when the card actually changes slot
     if (target === dragging || target === dragging.nextElementSibling) return;
-    const move = () => document.body.insertBefore(dragging, target);
-    if (document.startViewTransition) document.startViewTransition(move);
-    else move();
+    doMove = () => document.body.insertBefore(dragging, target);
+    // animate only when idle; swaps during an in-flight transition apply
+    // instantly so a fast drag never waits out the previous slide
+    if (document.startViewTransition && !vt) {
+      vt = document.startViewTransition(() => doMove());
+      const reset = () => (vt = undefined);
+      vt.finished.then(reset, reset);
+    } else doMove();
   });
 
   // keep switch clicks inside <summary> from collapsing the card
