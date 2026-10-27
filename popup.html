@@ -1,137 +1,334 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<style>
-  :root {
-    --orange: #f97316;
-    --orange-soft: rgba(249, 115, 22, 0.15);
-    --green: #34d399;
-    --line: rgba(255,255,255,.06);
-    --dim: #9ca3af;
-    --dimmer: #6b7280;
-  }
-  * { box-sizing: border-box; margin: 0; }
-  body {
-    width: 360px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #16181f;
-    color: #e5e7eb;
-    padding-bottom: 6px;
-  }
-  header { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
-  .logo {
-    width: 26px; height: 26px; border-radius: 8px; background: var(--orange);
-    display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff;
-    flex: none;
-  }
-  header h1 { font-size: 14px; font-weight: 600; flex: 1; }
-  .pill {
-    font-size: 10px; font-weight: 700; letter-spacing: .08em; padding: 4px 9px;
-    border-radius: 99px; background: rgba(52,211,153,.12); color: var(--green);
-    flex: none;
-  }
-  .pill.off { background: rgba(156,163,175,.12); color: var(--dim); }
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --orange: #f97316;
+        --orange-soft: rgba(249, 115, 22, 0.15);
+        --green: #34d399;
+        --line: rgba(255, 255, 255, 0.06);
+        --dim: #9ca3af;
+        --dimmer: #6b7280;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html {
+        /* reserve the scrollbar strip so content doesn't jump when the
+           popup grows enough to scroll */
+        scrollbar-gutter: stable;
+      }
+      body {
+        width: 360px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #16181f;
+        color: #e5e7eb;
+        padding-bottom: 6px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 18px 12px;
+      }
+      .logo {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: var(--orange);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 13px;
+        color: #fff;
+        flex: none;
+      }
+      header h1 {
+        font-size: 14px;
+        font-weight: 600;
+        flex: 1;
+      }
+      .pill {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        padding: 4px 9px;
+        border-radius: 99px;
+        background: rgba(52, 211, 153, 0.12);
+        color: var(--green);
+        flex: none;
+      }
+      .pill.off {
+        background: rgba(156, 163, 175, 0.12);
+        color: var(--dim);
+      }
 
-  .switch { position: relative; display: inline-block; flex: none; }
-  .switch input { position: absolute; opacity: 0; inset: 0; cursor: pointer; z-index: 1; }
-  .switch .track {
-    display: block; width: 40px; height: 24px; border-radius: 12px;
-    background: #4b5563; transition: background .18s;
-  }
-  .switch .track::after {
-    content: ""; position: absolute; top: 3px; left: 3px;
-    width: 18px; height: 18px; border-radius: 50%; background: #fff;
-    transition: transform .18s; box-shadow: 0 1px 3px rgba(0,0,0,.3);
-  }
-  .switch input:checked + .track { background: var(--orange); }
-  .switch input:checked + .track::after { transform: translateX(16px); }
+      .switch {
+        position: relative;
+        display: inline-block;
+        flex: none;
+      }
+      .switch input {
+        position: absolute;
+        opacity: 0;
+        inset: 0;
+        cursor: pointer;
+        z-index: 1;
+      }
+      .switch .track {
+        display: block;
+        width: 40px;
+        height: 24px;
+        border-radius: 12px;
+        background: #4b5563;
+        transition: background 0.18s;
+      }
+      .switch .track::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.18s;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      }
+      .switch input:checked + .track {
+        background: var(--orange);
+      }
+      .switch input:checked + .track::after {
+        transform: translateX(16px);
+      }
 
-  .module {
-    margin: 0 12px 10px; border: 1px solid var(--line); border-radius: 11px;
-    background: rgba(255,255,255,.025); overflow: hidden;
-  }
-  summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  .mod-icon {
-    width: 32px; height: 32px; border-radius: 9px; flex: none;
-    display: grid; place-items: center; font-size: 15px; background: var(--orange-soft);
-  }
-  .mod-text { flex: 1; min-width: 0; }
-  .mod-text .t { font-size: 13px; font-weight: 600; }
-  .mod-text .s {
-    font-size: 11px; color: var(--dimmer); margin-top: 2px;
-    font-family: ui-monospace, Menlo, monospace;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .chev { color: var(--dimmer); font-size: 11px; transition: transform .15s; flex: none; }
-  details[open] .chev { transform: rotate(90deg); }
-  .mod-body { padding: 2px 14px 14px; border-top: 1px solid var(--line); }
-  .module.off .mod-body { opacity: .55; }
-  .label {
-    font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-    color: var(--dimmer); margin: 12px 0 10px;
-  }
-  .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; }
-  .row code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; flex: 1; color: #d1d5db; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip {
-    font-family: ui-monospace, Menlo, monospace; font-size: 11px; padding: 5px 10px;
-    border-radius: 8px; background: rgba(255,255,255,.05); color: var(--dim);
-    border: 1px solid rgba(255,255,255,.08);
-  }
-  .hint { font-size: 11px; color: var(--dimmer); margin-top: 10px; line-height: 1.5; }
-</style>
-</head>
-<body>
-<header>
-  <div class="logo">B</div>
-  <h1>BNS DevTools</h1>
-  <span class="pill" id="pill">ON</span>
-</header>
+      .module {
+        margin: 0 12px 10px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.025);
+        overflow: hidden;
+        /* keep the gap below a card visible when scrollIntoView lands it
+           at the popup's bottom edge (10px margin + 6px body padding) */
+        scroll-margin-bottom: 16px;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        cursor: pointer;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      .mod-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        background: var(--orange-soft);
+      }
+      .mod-text {
+        flex: 1;
+        min-width: 0;
+      }
+      .mod-text .t {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .mod-text .s {
+        font-size: 11px;
+        color: var(--dimmer);
+        margin-top: 2px;
+        font-family: ui-monospace, Menlo, monospace;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chev {
+        color: var(--dimmer);
+        font-size: 11px;
+        transition: transform 0.15s;
+        flex: none;
+      }
+      details[open] .chev {
+        transform: rotate(90deg);
+      }
+      .mod-body {
+        padding: 2px 14px 14px;
+        border-top: 1px solid var(--line);
+      }
+      .module.off .mod-body {
+        opacity: 0.55;
+      }
+      .label {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--dimmer);
+        margin: 12px 0 10px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 0;
+        font-size: 13px;
+      }
+      .row code {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        flex: 1;
+        color: #d1d5db;
+      }
+      .chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--dim);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--dimmer);
+        margin-top: 10px;
+        line-height: 1.5;
+      }
+      .seg {
+        display: flex;
+        gap: 4px;
+        margin-top: 12px;
+      }
+      .seg button {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        flex: 1;
+        padding: 8px 0;
+        border-radius: 8px;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--dim);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .seg button.on {
+        background: var(--orange);
+        border-color: var(--orange);
+        color: #fff;
+        font-weight: 700;
+      }
+      .seg button:hover:not(.on) {
+        border-color: rgba(255, 255, 255, 0.25);
+      }
+      .info {
+        color: var(--dimmer);
+        cursor: help;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">B</div>
+      <h1>BNS DevTools</h1>
+      <span class="pill" id="pill">ON</span>
+    </header>
 
-<details class="module" id="auth" open>
-  <summary>
-    <div class="mod-icon">🔑</div>
-    <div class="mod-text">
-      <div class="t">Basic Auth</div>
-      <div class="s" id="summary"></div>
-    </div>
-    <label class="switch"><input type="checkbox" id="master" /><span class="track"></span></label>
-    <span class="chev">▶</span>
-  </summary>
-  <div class="mod-body">
-    <div class="label">Scopes</div>
-    <div class="row">
-      <code>localhost</code>
-      <label class="switch"><input type="checkbox" data-rule="1" data-label="localhost" /><span class="track"></span></label>
-    </div>
-    <div class="row">
-      <code>test-*.buynship.com</code>
-      <label class="switch"><input type="checkbox" data-rule="4" data-label="test-*" /><span class="track"></span></label>
-    </div>
-    <div class="label">Excluded paths</div>
-    <div class="chips" id="chips"></div>
-  </div>
-</details>
+    <details class="module" id="auth" open>
+      <summary>
+        <div class="mod-icon">🔑</div>
+        <div class="mod-text">
+          <div class="t">Basic Auth</div>
+          <div class="s" id="summary"></div>
+        </div>
+        <label class="switch"
+          ><input type="checkbox" id="master" /><span class="track"></span
+        ></label>
+        <span class="chev">▶</span>
+      </summary>
+      <div class="mod-body">
+        <div class="label">Scopes</div>
+        <div class="row">
+          <code>localhost</code>
+          <label class="switch"
+            ><input type="checkbox" data-rule="1" data-label="localhost" /><span
+              class="track"
+            ></span
+          ></label>
+        </div>
+        <div class="row">
+          <code>test-*.buynship.com</code>
+          <label class="switch"
+            ><input type="checkbox" data-rule="4" data-label="test-*" /><span
+              class="track"
+            ></span
+          ></label>
+        </div>
+        <div class="label">Excluded paths</div>
+        <div class="chips" id="chips"></div>
+      </div>
+    </details>
 
-<details class="module" id="events">
-  <summary>
-    <div class="mod-icon">📡</div>
-    <div class="mod-text">
-      <div class="t">Event Console</div>
-      <div class="s" id="ec-summary"></div>
-    </div>
-    <label class="switch"><input type="checkbox" id="ec" /><span class="track"></span></label>
-    <span class="chev">▶</span>
-  </summary>
-  <div class="mod-body">
-    <div class="label">Window event</div>
-    <div class="chips"><span class="chip">event_tracking</span></div>
-    <div class="hint">Logs the event detail to the page console on localhost and *.buynship.com. Takes effect on open tabs without reloading.</div>
-  </div>
-</details>
+    <details class="module" id="events">
+      <summary>
+        <div class="mod-icon">📡</div>
+        <div class="mod-text">
+          <div class="t">Event Console</div>
+          <div class="s" id="ec-summary"></div>
+        </div>
+        <label class="switch"
+          ><input type="checkbox" id="ec" /><span class="track"></span
+        ></label>
+        <span class="chev">▶</span>
+      </summary>
+      <div class="mod-body">
+        <div class="label">Window event</div>
+        <div class="chips"><span class="chip">event_tracking</span></div>
+        <div class="hint">
+          Logs the event detail to the page console on localhost and
+          *.buynship.com. Takes effect on open tabs without reloading.
+        </div>
+      </div>
+    </details>
 
-<script src="popup.js"></script>
-</body>
+    <details class="module" id="ab" open>
+      <summary>
+        <div class="mod-icon">🧪</div>
+        <div class="mod-text">
+          <div class="t">
+            local_rand_0to9
+            <span
+              class="info"
+              title="Sets the local_rand_0to9 cookie on the active localhost / buynship tab and reloads it. Toggle off deletes the cookie, so the server-assigned bucket applies again."
+              >ⓘ</span
+            >
+          </div>
+        </div>
+        <label class="switch"
+          ><input type="checkbox" id="ab-toggle" /><span class="track"></span
+        ></label>
+        <span class="chev">▶</span>
+      </summary>
+      <div class="mod-body">
+        <div class="seg" id="ab-seg"></div>
+      </div>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
 </html>

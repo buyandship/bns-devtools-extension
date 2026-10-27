@@ -3,8 +3,12 @@ const $ = (sel) => document.querySelector(sel);
 const scopeInputs = () => [...document.querySelectorAll("[data-rule]")];
 
 async function refreshIcon(on) {
-  await chrome.action.setIcon({ path: on ? "icon-128.png" : "icon-off-128.png" });
-  await chrome.action.setTitle({ title: `BNS Basic Auth: ${on ? "ON" : "OFF"}` });
+  await chrome.action.setIcon({
+    path: on ? "icon-128.png" : "icon-off-128.png",
+  });
+  await chrome.action.setTitle({
+    title: `BNS Basic Auth: ${on ? "ON" : "OFF"}`,
+  });
 }
 
 function renderPill() {
@@ -29,16 +33,24 @@ function render(on, user) {
 function renderEvents(on) {
   renderPill();
   $("#events").classList.toggle("off", !on);
-  $("#ec-summary").textContent = on ? "logging event_tracking" : "off — event_tracking";
+  $("#ec-summary").textContent = on
+    ? "logging event_tracking"
+    : "off — event_tracking";
 }
 
 (async () => {
   const rules = await (await fetch(chrome.runtime.getURL("rules.json"))).json();
-  const on = (await chrome.declarativeNetRequest.getEnabledRulesets()).includes(RULESET);
-  const disabled = await chrome.declarativeNetRequest.getDisabledRuleIds({ rulesetId: RULESET });
+  const on = (await chrome.declarativeNetRequest.getEnabledRulesets()).includes(
+    RULESET,
+  );
+  const disabled = await chrome.declarativeNetRequest.getDisabledRuleIds({
+    rulesetId: RULESET,
+  });
 
   const inject = rules.find((r) => r.action.type === "modifyHeaders");
-  const user = atob(inject.action.requestHeaders[0].value.split(" ")[1]).split(":")[0];
+  const user = atob(inject.action.requestHeaders[0].value.split(" ")[1]).split(
+    ":",
+  )[0];
 
   for (const r of rules.filter((r) => r.action.type === "allow")) {
     const chip = document.createElement("span");
@@ -53,7 +65,9 @@ function renderEvents(on) {
     input.onchange = async () => {
       await chrome.declarativeNetRequest.updateStaticRules({
         rulesetId: RULESET,
-        [input.checked ? "enableRuleIds" : "disableRuleIds"]: [Number(input.dataset.rule)],
+        [input.checked ? "enableRuleIds" : "disableRuleIds"]: [
+          Number(input.dataset.rule),
+        ],
       });
       render($("#master").checked, user);
     };
@@ -68,12 +82,83 @@ function renderEvents(on) {
     await refreshIcon(on);
   };
 
-  const { eventConsole } = await chrome.storage.local.get({ eventConsole: false });
+  const { eventConsole } = await chrome.storage.local.get({
+    eventConsole: false,
+  });
   $("#ec").checked = eventConsole;
   $("#ec").onchange = async (e) => {
     await chrome.storage.local.set({ eventConsole: e.target.checked });
     renderEvents(e.target.checked);
   };
+
+  // --- A/B Experiments: local_rand_0to9 cookie on the active BNS tab ---
+  const COOKIE = "local_rand_0to9";
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const abOrigin =
+    tab?.url &&
+    /^https?:\/\/(localhost|[^/]+\.buynship\.com)(:\d+)?\//.test(tab.url)
+      ? new URL(tab.url).origin
+      : null;
+
+  const seg = $("#ab-seg");
+  for (let n = 0; n < 10; n++) {
+    const b = document.createElement("button");
+    b.textContent = n;
+    b.onclick = () => setBucket(String(n));
+    seg.append(b);
+  }
+
+  async function setBucket(value) {
+    if (!abOrigin) return;
+    await chrome.cookies.set({ url: abOrigin, name: COOKIE, value, path: "/" });
+    await chrome.tabs.reload(tab.id);
+    renderAb(value);
+  }
+
+  // value: cookie string, or null when unset / no BNS tab
+  function renderAb(value) {
+    renderPill();
+    $("#ab").classList.toggle("off", value === null);
+    $("#ab-toggle").checked = value !== null;
+    [...seg.children].forEach((b) =>
+      b.classList.toggle("on", b.textContent === value),
+    );
+  }
+
+  $("#ab-toggle").onchange = async (e) => {
+    if (!abOrigin) {
+      e.target.checked = false;
+      return;
+    }
+    if (e.target.checked) {
+      await setBucket("0");
+    } else {
+      await chrome.cookies.remove({ url: abOrigin, name: COOKIE });
+      await chrome.tabs.reload(tab.id);
+      renderAb(null);
+    }
+  };
+
+  const cookie =
+    abOrigin && (await chrome.cookies.get({ url: abOrigin, name: COOKIE }));
+
+  // remember each card's expand/collapse choice across popup opens
+  // (the HTML `open` attribute is only the first-run default)
+  const { openCards = {} } = await chrome.storage.local.get("openCards");
+  // the restore below queues toggle events too — those shouldn't scroll
+  let restoring = true;
+  setTimeout(() => (restoring = false));
+  for (const d of document.querySelectorAll("details.module")) {
+    d.open = openCards[d.id] ?? d.open;
+    d.addEventListener("toggle", () => {
+      openCards[d.id] = d.open;
+      chrome.storage.local.set({ openCards });
+      // a card expanded near the bottom can overflow the popup viewport;
+      // scroll just enough to fully reveal it
+      if (d.open && !restoring)
+        d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }
 
   // keep switch clicks inside <summary> from collapsing the card
   for (const sw of document.querySelectorAll("summary .switch")) {
@@ -82,4 +167,5 @@ function renderEvents(on) {
 
   render(on, user);
   renderEvents(eventConsole);
+  renderAb(cookie ? cookie.value : null);
 })();

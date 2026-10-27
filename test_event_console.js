@@ -17,7 +17,13 @@ const fs = require("fs");
 let chromium;
 try {
   ({ chromium } = require(
-    path.join(__dirname, "..", "bns-web-member", "node_modules", "playwright-core"),
+    path.join(
+      __dirname,
+      "..",
+      "bns-web-member",
+      "node_modules",
+      "playwright-core",
+    ),
   ));
 } catch {
   console.log("SKIP: playwright-core not found in ../bns-web-member");
@@ -103,7 +109,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   }
 
   if (failures.length) {
-    console.log(`FAIL: ${failures.join("; ")}; console was ${JSON.stringify(logs)}`);
+    console.log(
+      `FAIL: ${failures.join("; ")}; console was ${JSON.stringify(logs)}`,
+    );
     process.exit(1);
   }
   console.log("event console OK");

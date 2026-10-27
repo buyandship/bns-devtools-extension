@@ -17,6 +17,12 @@ toggle:
   Works on `localhost` and `*.buynship.com`; toggling takes effect on
   already-open tabs without a reload (content script
   `event-console.js`, gated by `chrome.storage.local`).
+- **local_rand_0to9** — one-tap 0–9 row that sets the `local_rand_0to9`
+  cookie (the experiment bucket bns-web-member's `checkService.ts` gates
+  on: e.g. order-listing revamp = odd, eBay group A = &lt; 5) on the
+  active `localhost`/`buynship.com` tab, then reloads it. Toggle OFF
+  deletes the cookie so the server-assigned bucket applies again. Greyed
+  out on non-BNS tabs. Uses the `cookies` permission.
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:

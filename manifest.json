@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "BNS DevTools",
-  "description": "Dev tools for the BNS web repos: Basic Auth gate header injection and an event_tracking console",
-  "version": "1.6",
+  "description": "Dev tools for the BNS web repos: Basic Auth gate header injection, an event_tracking console, and an A/B bucket switcher",
+  "version": "1.7",
   "minimum_chrome_version": "111",
   "permissions": [
     "declarativeNetRequest",
     "declarativeNetRequestFeedback",
-    "storage"
+    "storage",
+    "cookies"
   ],
   "icons": { "128": "icon-128.png" },
   "action": {
