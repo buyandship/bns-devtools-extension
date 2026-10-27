@@ -5,23 +5,17 @@ async function isEnabled() {
   return sets.includes(RULESET);
 }
 
+// Toggling happens in the popup (popup.js) — this only keeps the icon honest
+// after installs/updates and browser restarts.
 async function refreshIcon() {
   const on = await isEnabled();
   await chrome.action.setIcon({
     path: on ? "icon-128.png" : "icon-off-128.png",
   });
   await chrome.action.setTitle({
-    title: `BNS Basic Auth: ${on ? "ON" : "OFF"} — click to toggle`,
+    title: `BNS Basic Auth: ${on ? "ON" : "OFF"}`,
   });
 }
-
-chrome.action.onClicked.addListener(async () => {
-  const on = await isEnabled();
-  await chrome.declarativeNetRequest.updateEnabledRulesets(
-    on ? { disableRulesetIds: [RULESET] } : { enableRulesetIds: [RULESET] },
-  );
-  await refreshIcon();
-});
 
 chrome.runtime.onInstalled.addListener(refreshIcon);
 chrome.runtime.onStartup.addListener(refreshIcon);

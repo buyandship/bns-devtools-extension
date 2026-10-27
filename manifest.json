@@ -2,12 +2,14 @@
   "manifest_version": 3,
   "name": "BNS Basic Auth",
   "description": "Injects the test-env Basic Auth gate header on localhost and staging",
-  "version": "1.4",
+  "version": "1.5",
+  "minimum_chrome_version": "111",
   "permissions": ["declarativeNetRequest", "declarativeNetRequestFeedback"],
   "icons": { "128": "icon-128.png" },
   "action": {
-    "default_title": "BNS Basic Auth — click to toggle",
-    "default_icon": "icon-128.png"
+    "default_title": "BNS Basic Auth",
+    "default_icon": "icon-128.png",
+    "default_popup": "popup.html"
   },
   "background": { "service_worker": "bg.js" },
   "host_permissions": [

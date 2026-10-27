@@ -2,8 +2,11 @@
 
 Chrome extension that injects the BNS test-env Basic Auth gate header
 (`Authorization: Basic …`) on `localhost` and the staging domains, so you
-never retype the credentials. Toolbar button toggles it: orange logo = ON,
-gray logo with slash = OFF.
+never retype the credentials. Clicking the toolbar button opens a panel —
+one card per tool (just Basic Auth for now), each with its own toggle.
+The Basic Auth card also has per-scope switches (`localhost` /
+`test-*.buynship.com`) and shows the excluded paths. Icon mirrors the
+master toggle: orange logo = ON, gray logo with slash = OFF.
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:
@@ -21,10 +24,12 @@ injection.
 
 Everything lives in `rules.json`:
 
-- **Rule 1** — the injection: `regexFilter` decides which URLs get the
-  header (localhost and the staging-host patterns above), `value` holds
-  the credential (base64 of `user:pass`; regenerate with
-  `printf 'user:pass' | base64`).
+- **Rules 1 & 4** — the injection, one rule per scope (1 = localhost,
+  4 = `test-*.buynship.com`) so the popup can toggle each scope
+  individually via `updateStaticRules` (persists across restarts).
+  `value` holds the credential (base64 of `user:pass`; regenerate with
+  `printf 'user:pass' | base64` — keep it identical in both rules,
+  `test_rules.js` enforces this).
 - **Rules 2–3** — exclusions that keep the header OFF `/ps-api` and
   `/mercari-production` on localhost. `/ps-api` carries its own Bearer
   token (injection would overwrite it); the Mercari dev-proxy paths
@@ -41,7 +46,7 @@ the extension card.
 
 **Adding a new API path?** Exclude it if either: (a) the dev proxy
 forwards it to a production host, or (b) the request carries its own
-`Authorization: Bearer` token. Copy rule 2 and bump the `id`.
+`Authorization: Bearer` token. Copy rule 2 and pick an unused `id`.
 
 ## Debug
 

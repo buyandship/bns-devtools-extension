@@ -10,25 +10,66 @@ assert.strictEqual(
 const ids = rules.map((r) => r.id);
 assert.strictEqual(new Set(ids).size, ids.length, "duplicate rule ids");
 
-const inject = rules.find((r) => r.action.type === "modifyHeaders");
+// One injection rule per scope (localhost / staging) so the popup can toggle
+// them individually via updateStaticRules. popup.html's data-rule switches
+// hardcode these ids — keep them in sync.
+const LOCALHOST_ID = 1;
+const STAGING_ID = 4;
+
+const injects = rules.filter((r) => r.action.type === "modifyHeaders");
 const excludes = rules.filter((r) => r.action.type === "allow");
-assert(inject, "no injection rule");
-assert.strictEqual(inject.action.requestHeaders[0].header, "Authorization");
+assert.deepStrictEqual(
+  injects.map((r) => r.id).sort((a, b) => a - b),
+  [LOCALHOST_ID, STAGING_ID],
+  "injection rule ids must match popup.html's data-rule attributes",
+);
+for (const inj of injects) {
+  assert.strictEqual(inj.action.requestHeaders[0].header, "Authorization");
+}
+const creds = new Set(injects.map((r) => r.action.requestHeaders[0].value));
+assert.strictEqual(creds.size, 1, "injection rules must share one credential");
+// Strict base64 (what atob accepts) — popup.js decodes this at init, and an
+// undecodable value would kill the popup before any handler is attached.
+const cred = [...creds][0];
+assert.match(
+  cred,
+  /^Basic (?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
+  "credential must be 'Basic <base64>' — popup.js decodes it",
+);
+assert(
+  Buffer.from(cred.slice(6), "base64").toString().includes(":"),
+  "credential must decode to user:pass — popup.js splits on ':'",
+);
+// The scope rules must differ only in regexFilter, or toggling a scope
+// switch in the popup would change more than its scope.
+assert.deepStrictEqual(
+  injects[0].condition.resourceTypes,
+  injects[1].condition.resourceTypes,
+  "injection rules must cover the same resourceTypes",
+);
 for (const r of excludes) {
-  assert(
-    r.priority > inject.priority,
-    `exclusion rule ${r.id} must outrank the injection rule`,
-  );
+  for (const inj of injects) {
+    assert(
+      r.priority > inj.priority,
+      `exclusion rule ${r.id} must outrank injection rule ${inj.id}`,
+    );
+  }
 }
 
 // DNR applies regexFilter case-insensitively by default, hence the "i".
-const re = new RegExp(inject.condition.regexFilter, "i");
+const reById = new Map(
+  injects.map((r) => [r.id, new RegExp(r.condition.regexFilter, "i")]),
+);
+const localhostRe = reById.get(LOCALHOST_ID);
+const stagingRe = reById.get(STAGING_ID);
 
 const markets = "global hk mo jp sg tw my in ae au ph uk vn cn".split(" ");
-const shouldMatch = [
+const localhostUrls = [
   "http://localhost/",
   "http://localhost:3000/api/foo",
   "ws://localhost:3000/_nuxt/hmr",
+];
+const stagingUrls = [
   "https://test-kr.buynship.com/", // future market: covered automatically
   ...markets.map((m) => `https://test-${m}.buynship.com/`),
 ];
@@ -42,7 +83,21 @@ const mustNotMatch = [
   "https://evil.com/test-hk.buynship.com",
   "http://127.0.0.1:3000/", // known gotcha: browse via localhost instead
 ];
-for (const url of shouldMatch) assert(re.test(url), `should match: ${url}`);
-for (const url of mustNotMatch) assert(!re.test(url), `must NOT match: ${url}`);
+// Each scope's rule must match only its own URLs — the popup's per-scope
+// switches rely on the rules staying disjoint.
+for (const url of localhostUrls) {
+  assert(localhostRe.test(url), `localhost rule should match: ${url}`);
+  assert(!stagingRe.test(url), `staging rule must NOT match: ${url}`);
+}
+for (const url of stagingUrls) {
+  assert(stagingRe.test(url), `staging rule should match: ${url}`);
+  assert(!localhostRe.test(url), `localhost rule must NOT match: ${url}`);
+}
+for (const url of mustNotMatch) {
+  assert(
+    !localhostRe.test(url) && !stagingRe.test(url),
+    `must NOT match: ${url}`,
+  );
+}
 
 console.log("rules.json OK");

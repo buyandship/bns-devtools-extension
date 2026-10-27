@@ -13,7 +13,36 @@
       ]
     },
     "condition": {
-      "regexFilter": "^(https?|wss?)://(localhost|test-[a-z0-9-]+\\.buynship\\.com)(:\\d+)?/",
+      "regexFilter": "^(https?|wss?)://localhost(:\\d+)?/",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "xmlhttprequest",
+        "script",
+        "stylesheet",
+        "image",
+        "font",
+        "media",
+        "websocket",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "Authorization",
+          "operation": "set",
+          "value": "Basic dGVzdDpibnM="
+        }
+      ]
+    },
+    "condition": {
+      "regexFilter": "^(https?|wss?)://test-[a-z0-9-]+\\.buynship\\.com(:\\d+)?/",
       "resourceTypes": [
         "main_frame",
         "sub_frame",
