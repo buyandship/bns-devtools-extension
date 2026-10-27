@@ -104,10 +104,14 @@ async function initEvents() {
 async function initAb() {
   const COOKIE = "local_rand_0to9";
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  // in scope = any host in manifest.json host_permissions (single source
+  // of truth). chrome:// etc. aren't valid origin patterns, hence the guard.
+  const origin = /^https?:/.test(tab?.url ?? "")
+    ? new URL(tab.url).origin
+    : null;
   const abOrigin =
-    tab?.url &&
-    /^https?:\/\/(localhost|[^/]+\.buynship\.com)(:\d+)?\//.test(tab.url)
-      ? new URL(tab.url).origin
+    origin && (await chrome.permissions.contains({ origins: [origin + "/*"] }))
+      ? origin
       : null;
 
   const seg = $("#ab-seg");

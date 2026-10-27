@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "BNS DevTools",
   "description": "Dev tools for the BNS web repos: Basic Auth gate header injection, an event_tracking console, and an A/B bucket switcher",
-  "version": "1.7",
+  "version": "1.8",
   "minimum_chrome_version": "111",
   "permissions": [
     "declarativeNetRequest",
@@ -20,14 +20,32 @@
   "host_permissions": [
     "http://localhost/*",
     "https://localhost/*",
-    "*://*.buynship.com/*"
+    "*://*.buynship.com/*",
+    "*://*.buynship.vn/*",
+    "*://*.buyandship.today/*",
+    "*://*.buyandship.cn/*",
+    "*://*.buyandship.com.tw/*",
+    "*://*.buyandship.com.my/*",
+    "*://*.buyandship.com.sg/*",
+    "*://*.buyandship.ph/*",
+    "*://*.buyandship.in/*",
+    "*://*.buyandship.co.jp/*"
   ],
   "content_scripts": [
     {
       "matches": [
         "http://localhost/*",
         "https://localhost/*",
-        "*://*.buynship.com/*"
+        "*://*.buynship.com/*",
+        "*://*.buynship.vn/*",
+        "*://*.buyandship.today/*",
+        "*://*.buyandship.cn/*",
+        "*://*.buyandship.com.tw/*",
+        "*://*.buyandship.com.my/*",
+        "*://*.buyandship.com.sg/*",
+        "*://*.buyandship.ph/*",
+        "*://*.buyandship.in/*",
+        "*://*.buyandship.co.jp/*"
       ],
       "js": ["event-console.js"],
       "run_at": "document_start"

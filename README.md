@@ -14,13 +14,15 @@ toggle:
   page console. Each event is one collapsed group line —
   `[BNS event_tracking] #n <name> · /route {detail preview}` —
   glanceable without expanding; click it for the dispatch call stack.
-  Works on `localhost` and `*.buynship.com`; toggling takes effect on
-  already-open tabs without a reload (content script
-  `event-console.js`, gated by `chrome.storage.local`).
+  Works on `localhost`, `*.buynship.com` and the production
+  storefronts (`*.buyandship.today` etc. — full list under Configure);
+  toggling takes effect on already-open tabs without a reload (content
+  script `event-console.js`, gated by `chrome.storage.local`).
 - **local_rand_0to9** — one-tap 0–9 row that sets the `local_rand_0to9`
   cookie (the experiment bucket bns-web-member's `checkService.ts` gates
   on: e.g. order-listing revamp = odd, eBay group A = &lt; 5) on the
-  active `localhost`/`buynship.com` tab, then reloads it. Toggle OFF
+  active `localhost`/`buynship.com`/production-storefront tab, then
+  reloads it. Toggle OFF
   deletes the cookie so the server-assigned bucket applies again. Greyed
   out on non-BNS tabs. Uses the `cookies` permission.
 
@@ -38,7 +40,20 @@ injection.
 
 ## Configure
 
-Everything lives in `rules.json`:
+Page scopes — each tool defines its own, in its own file (the
+differences are deliberate; Basic Auth is intentionally narrower):
+
+- **Basic Auth** → `rules.json` (`regexFilter` per rule) —
+  `localhost` + `test-*.buynship.com` only
+- **Event Console** → `manifest.json` (`content_scripts.matches`) —
+  `localhost` + all `*.buynship.com` / `*.buynship.vn` + the production
+  storefronts (`*.buyandship.today` / `.cn` / `.com.tw` / `.com.my` /
+  `.com.sg` / `.ph` / `.in` / `.co.jp`)
+- **local_rand_0to9** → `manifest.json` (`host_permissions`) —
+  `popup.js` `initAb()` asks `chrome.permissions.contains()` whether the
+  active tab's origin is covered, so there is no separate list to sync
+
+Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
 - **Rules 1 & 4** — the injection, one rule per scope (1 = localhost,
   4 = `test-*.buynship.com`) so the popup can toggle each scope

@@ -100,4 +100,31 @@ for (const url of mustNotMatch) {
   );
 }
 
+// Basic Auth must never reach production. Since the manifest now grants
+// host permissions on the production storefronts (for the other tools),
+// Chrome no longer blocks a bad injection rule there — these regexes are
+// the only guard. Derive the URLs from the manifest so every future
+// host_permissions addition is checked automatically.
+const permittedHosts = manifest.host_permissions
+  .filter((p) => !p.includes("localhost"))
+  .map((p) => p.replace("*://*.", "").replace("/*", ""));
+for (const host of permittedHosts) {
+  for (const url of [`https://${host}/`, `https://www.${host}/`]) {
+    assert(
+      !localhostRe.test(url) && !stagingRe.test(url),
+      `production must never get the gate header: ${url}`,
+    );
+  }
+}
+
+// The Event Console scope (content_scripts.matches) and the A/B switcher
+// scope (host_permissions) are defined per tool but currently identical —
+// a domain added to only one fails asymmetrically and silently.
+assert.deepStrictEqual(
+  [...manifest.host_permissions].sort(),
+  [...manifest.content_scripts[0].matches].sort(),
+  "host_permissions and content_scripts.matches drifted — add new domains " +
+    "to both (or update this assert if the divergence is intentional)",
+);
+
 console.log("rules.json OK");
