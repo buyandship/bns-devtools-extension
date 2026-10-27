@@ -10,14 +10,27 @@ excludes Chrome's `_metadata/`) before committing.
 Decided 2026-07 after prototyping three layouts; "tool modules" won because
 new features slot in without redesign.
 
-- `popup.html` is a dark panel: header (logo, "BNS DevTools", ON/OFF pill),
-  then **one collapsible `<details class="module">` card per tool**, each
-  with its own toggle in the `<summary>` row and a one-line monospace
-  status summary. (Exception, user-requested 2026-07: the local_rand_0to9
-  card has no status line — an ⓘ `title` tooltip after the title
-  instead.) Cards remember their expand/collapse state via
+- `popup.html` is a dark panel: header (logo, "BNS DevTools"), then a
+  **status hero** (chosen 2026-07 from five prototyped options: green/grey
+  dot + current tab's host, nothing more — per-tool text was tried and
+  removed as clutter since the locked cards below carry it; only non-BNS
+  tabs get a sub line, "not a BNS site — extension inactive"), then
+  **one collapsible `<details class="module">` card per
+  tool**, each with its own toggle in the `<summary>` row and a one-line
+  monospace status summary. (Exception, user-requested 2026-07: the
+  local_rand_0to9 card has no status line — an ⓘ `title` tooltip after
+  the title instead.) Cards remember their expand/collapse state via
   `chrome.storage.local` `openCards`; the `open` attribute is only the
   first-run default.
+- A tool that cannot affect the current tab's site gets its whole card
+  **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
+  dashed border), every control disabled, and the status line replaced by
+  an italic "not available on this site" (the local_rand_0to9 card shows
+  its status line only in this state). Per-site coverage comes from
+  `SITE`/`siteReady` in `popup.js` — new cards must decide their coverage
+  there, call `lockCard()` when out of scope, and add their toggle to
+  `renderHero()`'s `anyActive` check (deliberately not a generic DOM
+  scan — the Basic Auth clause needs its per-rule check).
 - Adding a feature = adding a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`
   (`--orange #f97316` accent, `#16181f` background). Wire logic in

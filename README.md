@@ -50,8 +50,10 @@ differences are deliberate; Basic Auth is intentionally narrower):
   storefronts (`*.buyandship.today` / `.cn` / `.com.tw` / `.com.my` /
   `.com.sg` / `.ph` / `.in` / `.co.jp`)
 - **local_rand_0to9** → `manifest.json` (`host_permissions`) —
-  `popup.js` `initAb()` asks `chrome.permissions.contains()` whether the
-  active tab's origin is covered, so there is no separate list to sync
+  `popup.js` (`siteReady`) matches the active tab's host against that
+  list via `site-scope.js` (`hostInScope`), so there is no separate list
+  to sync. Deliberately not `chrome.permissions.contains()`: the
+  `activeTab` grant would make that claim every current tab is covered.
 
 Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
@@ -82,6 +84,8 @@ forwards it to a production host, or (b) the request carries its own
 ## Test
 
 - `node test_rules.js` — validates `rules.json` after any edit.
+- `node test_site_scope.js` — checks `site-scope.js` host matching against
+  `manifest.json` `host_permissions` and the `rules.json` `regexFilter`s.
 - `node test_event_console.js` — end-to-end check of the Event Console in
   headless Chromium (replays the web repos' `document.dispatchEvent`
   pattern; borrows Playwright from `bns-web-member`, skips if missing).

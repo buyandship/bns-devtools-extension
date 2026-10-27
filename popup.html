@@ -51,19 +51,54 @@
         font-weight: 600;
         flex: 1;
       }
-      .pill {
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        padding: 4px 9px;
-        border-radius: 99px;
-        background: rgba(52, 211, 153, 0.12);
-        color: var(--green);
+      /* status hero: is the extension doing anything on the current site?
+         green dot + host; the sub line only appears on non-BNS tabs */
+      .hero {
+        margin: 0 12px 12px;
+        padding: 13px 14px;
+        border-radius: 11px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .hero.ok {
+        border-color: rgba(52, 211, 153, 0.3);
+        background: rgba(52, 211, 153, 0.06);
+      }
+      .hero.oos {
+        border-style: dashed;
+      }
+      .hero-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--dimmer);
         flex: none;
       }
-      .pill.off {
-        background: rgba(156, 163, 175, 0.12);
+      .hero.ok .dot {
+        background: var(--green);
+        box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+      }
+      .hero-top .host {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .hero-sub {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        line-height: 1.5;
         color: var(--dim);
+        margin: 4px 0 0 17px;
+      }
+      .hero-sub:empty {
+        display: none;
       }
 
       .switch {
@@ -169,6 +204,24 @@
       .module.off .mod-body {
         opacity: 0.55;
       }
+      /* tool that can't affect the current site: whole card locked */
+      .module.na {
+        opacity: 0.5;
+        filter: grayscale(1);
+        border-style: dashed;
+        border-color: rgba(255, 255, 255, 0.14);
+        background: transparent;
+      }
+      .module.na .mod-text .s {
+        font-style: italic;
+      }
+      .mod-text .s:empty {
+        display: none;
+      }
+      .switch input:disabled,
+      .seg button:disabled {
+        cursor: not-allowed;
+      }
       .label {
         font-size: 10px;
         font-weight: 700;
@@ -246,8 +299,14 @@
     <header>
       <div class="logo">B</div>
       <h1>BNS DevTools</h1>
-      <span class="pill" id="pill">ON</span>
     </header>
+
+    <div class="hero" id="hero">
+      <div class="hero-top">
+        <span class="dot"></span><span class="host" id="hero-host"></span>
+      </div>
+      <div class="hero-sub" id="hero-sub"></div>
+    </div>
 
     <details class="module" id="auth" open>
       <summary>
@@ -319,6 +378,7 @@
               >ⓘ</span
             >
           </div>
+          <div class="s" id="ab-summary"></div>
         </div>
         <label class="switch"
           ><input type="checkbox" id="ab-toggle" /><span class="track"></span
@@ -330,6 +390,7 @@
       </div>
     </details>
 
+    <script src="site-scope.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

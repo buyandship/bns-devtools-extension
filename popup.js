@@ -1,13 +1,60 @@
 const RULESET = "rules";
 const $ = (sel) => document.querySelector(sel);
 
-function renderPill() {
-  // one input per tool card lives in its <summary>; future cards are
-  // counted automatically
-  const toggles = document.querySelectorAll("summary .switch input");
-  const n = [...toggles].filter((i) => i.checked).length;
-  $("#pill").textContent = n ? `${n} ON` : "OFF";
-  $("#pill").classList.toggle("off", !n);
+// --- Current site: which tools can even touch the active tab -------------
+// Shared by every card and the hero; each init awaits siteReady before
+// rendering, so SITE is always set inside the render functions.
+let SITE;
+const siteReady = (async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  // activeTab makes tab.url readable on any http(s) tab once the popup
+  // opens (so the hero can name non-BNS hosts); chrome:// pages stay
+  // undefined, hence the guard
+  const url = /^https?:/.test(tab?.url ?? "") ? new URL(tab.url) : null;
+  // in scope = any host in manifest.json host_permissions (single source
+  // of truth), matched by site-scope.js
+  const isBns =
+    !!url &&
+    hostInScope(url.hostname, chrome.runtime.getManifest().host_permissions);
+  SITE = {
+    tabId: tab?.id,
+    host: url?.host ?? null,
+    origin: isBns ? url.origin : null,
+    isBns,
+    // which Basic Auth rule covers this host (site-scope.js, null = none)
+    authRule: url ? authRuleFor(url.hostname) : null,
+  };
+})();
+
+// grey out + freeze a card whose tool cannot affect the current site
+function lockCard(card) {
+  card.classList.add("na");
+  for (const el of card.querySelectorAll("input, button")) el.disabled = true;
+  card.querySelector("summary .switch").title = "not available on this site";
+}
+
+// One status strip for the whole popup: green dot + host when at least one
+// tool is running on the current site (the locked cards below explain the
+// rest); the sub line only appears on non-BNS tabs to say why everything
+// is grey. Reads the live summary toggles, so each card's render function
+// calls this after updating its own toggle.
+function renderHero() {
+  $("#hero-host").textContent = SITE.host ?? "this tab";
+  if (!SITE.isBns) {
+    $("#hero").className = "hero oos";
+    $("#hero-sub").textContent = "not a BNS site — extension inactive";
+    return;
+  }
+  // new cards: add your toggle here — auth needs the per-rule check, so
+  // this can't be a generic "summary .switch input" scan
+  const anyActive =
+    ($("#master").checked &&
+      SITE.authRule &&
+      $(`[data-rule="${SITE.authRule}"]`).checked) ||
+    $("#ec").checked ||
+    $("#ab-toggle").checked;
+  $("#hero").className = anyActive ? "hero ok" : "hero";
+  $("#hero-sub").textContent = "";
 }
 
 // --- Basic Auth: inject credentials on staging hosts via DNR ruleset ---
@@ -18,6 +65,7 @@ async function initAuth() {
     fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
     chrome.declarativeNetRequest.getEnabledRulesets(),
     chrome.declarativeNetRequest.getDisabledRuleIds({ rulesetId: RULESET }),
+    siteReady,
   ]);
   const initialOn = enabledRulesets.includes(RULESET);
 
@@ -36,13 +84,14 @@ async function initAuth() {
   }
 
   function renderAuth(on) {
-    renderPill();
     $("#auth").classList.toggle("off", !on);
     const scopes = scopeInputs()
       .filter((i) => i.checked)
       .map((i) => i.dataset.label);
-    $("#summary").textContent =
-      `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`;
+    $("#summary").textContent = SITE.authRule
+      ? `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`
+      : "not available on this site";
+    renderHero();
   }
 
   for (const r of rules.filter((r) => r.action.type === "allow")) {
@@ -75,44 +124,41 @@ async function initAuth() {
     await refreshIcon(on);
   };
 
+  if (!SITE.authRule) lockCard($("#auth"));
   renderAuth(initialOn);
 }
 
 // --- Event Console: log event_tracking to the page console ---
 async function initEvents() {
   function renderEvents(on) {
-    renderPill();
     $("#events").classList.toggle("off", !on);
-    $("#ec-summary").textContent = on
-      ? "logging event_tracking"
-      : "off — event_tracking";
+    $("#ec-summary").textContent = SITE.isBns
+      ? on
+        ? "logging event_tracking"
+        : "off — event_tracking"
+      : "not available on this site";
+    renderHero();
   }
 
-  const { eventConsole } = await chrome.storage.local.get({
-    eventConsole: false,
-  });
+  const [{ eventConsole }] = await Promise.all([
+    chrome.storage.local.get({ eventConsole: false }),
+    siteReady,
+  ]);
   $("#ec").checked = eventConsole;
   $("#ec").onchange = async (e) => {
     await chrome.storage.local.set({ eventConsole: e.target.checked });
     renderEvents(e.target.checked);
   };
 
+  if (!SITE.isBns) lockCard($("#events"));
   renderEvents(eventConsole);
 }
 
 // --- A/B Experiments: local_rand_0to9 cookie on the active BNS tab ---
 async function initAb() {
   const COOKIE = "local_rand_0to9";
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  // in scope = any host in manifest.json host_permissions (single source
-  // of truth). chrome:// etc. aren't valid origin patterns, hence the guard.
-  const origin = /^https?:/.test(tab?.url ?? "")
-    ? new URL(tab.url).origin
-    : null;
-  const abOrigin =
-    origin && (await chrome.permissions.contains({ origins: [origin + "/*"] }))
-      ? origin
-      : null;
+  await siteReady;
+  const abOrigin = SITE.origin;
 
   const seg = $("#ab-seg");
   for (let n = 0; n < 10; n++) {
@@ -125,7 +171,7 @@ async function initAb() {
   async function setBucket(value) {
     if (!abOrigin) return;
     await chrome.cookies.set({ url: abOrigin, name: COOKIE, value, path: "/" });
-    await chrome.tabs.reload(tab.id);
+    await chrome.tabs.reload(SITE.tabId);
     renderAb(value);
   }
 
@@ -136,9 +182,9 @@ async function initAb() {
     [...seg.children].forEach((b) =>
       b.classList.toggle("on", b.textContent === value),
     );
-    // renderPill last: it counts the summary toggles from the live DOM, so
-    // the #ab-toggle update above must land first
-    renderPill();
+    // renderHero last: it reads the live #ab-toggle state, so the update
+    // above must land first
+    renderHero();
   }
 
   $("#ab-toggle").onchange = async (e) => {
@@ -150,11 +196,15 @@ async function initAb() {
       await setBucket("0");
     } else {
       await chrome.cookies.remove({ url: abOrigin, name: COOKIE });
-      await chrome.tabs.reload(tab.id);
+      await chrome.tabs.reload(SITE.tabId);
       renderAb(null);
     }
   };
 
+  if (!abOrigin) {
+    $("#ab-summary").textContent = "not available on this site";
+    lockCard($("#ab"));
+  }
   const cookie =
     abOrigin && (await chrome.cookies.get({ url: abOrigin, name: COOKIE }));
   renderAb(cookie ? cookie.value : null);
@@ -186,8 +236,8 @@ async function initCards() {
   }
 }
 
-// each tool card = one init function; they share no state (renderPill reads
-// the live DOM), so they run concurrently
+// each tool card = one init function; they share no state beyond SITE
+// (renderHero reads the live DOM), so they run concurrently
 initAuth();
 initEvents();
 initAb();
