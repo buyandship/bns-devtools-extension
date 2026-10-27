@@ -31,16 +31,19 @@ new features slot in without redesign.
   tabs get a sub line, "not a BNS site — extension inactive"), then
   **one collapsible `<details class="module">` card per
   tool**, each with its own toggle in the `<summary>` row and a one-line
-  monospace status summary. (Exception, user-requested 2026-07: the
-  local_rand_0to9_force card has no status line — an ⓘ `title` tooltip after
-  the title instead.) Cards remember their expand/collapse state via
+  monospace status summary. (The local_rand_0to9_force card's line is a
+  read-only `local_rand_0to9=4` readout of the server-assigned bucket —
+  chosen 2026-08 from four prototyped placements. It deliberately never
+  shows the forced bucket (`=4 → 7`): forcing doesn't change that cookie,
+  and the toggle + orange digit already carry it. The tool itself is
+  explained by the ⓘ `title` tooltip after the title.) Cards remember
+  their expand/collapse state via
   `chrome.storage.local` `openCards`; the `open` attribute is only the
   first-run default.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
   dashed border), every control disabled, and the status line replaced by
-  an italic "not available on this site" (the local_rand_0to9_force card shows
-  its status line only in this state). Per-site coverage comes from
+  an italic "not available on this site". Per-site coverage comes from
   `SITE`/`siteReady` in `popup.js` — new cards must decide their coverage
   there, call `lockCard()` when out of scope, and add their toggle to
   `renderHero()`'s `anyActive` check (deliberately not a generic DOM

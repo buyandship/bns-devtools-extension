@@ -11,13 +11,23 @@
 const { runIncognitoTest } = require("./e2e_harness");
 
 const COOKIE = "local_rand_0to9_force";
+// the read-only server-assigned bucket the card's status line shows
+const RAND = "local_rand_0to9";
 
 runIncognitoTest(async ({ ext, sitePage, SITE, openPopup, sleep }) => {
-  // seed a DIFFERENT bucket in the regular jar so a wrong-store read shows
+  // seed DIFFERENT values in the regular jar so a wrong-store read shows
   await ext.evaluate(
-    ({ SITE, COOKIE }) =>
-      chrome.cookies.set({ url: SITE, name: COOKIE, value: "3", path: "/" }),
-    { SITE, COOKIE },
+    ({ SITE, COOKIE, RAND }) =>
+      Promise.all([
+        chrome.cookies.set({ url: SITE, name: COOKIE, value: "3", path: "/" }),
+        chrome.cookies.set({ url: SITE, name: RAND, value: "9", path: "/" }),
+      ]),
+    { SITE, COOKIE, RAND },
+  );
+  // the incognito jar has the server-assigned bucket the popup should show
+  await sitePage.evaluate(
+    (RAND) => (document.cookie = `${RAND}=4; path=/`),
+    RAND,
   );
 
   const popup = await openPopup();
@@ -48,6 +58,12 @@ runIncognitoTest(async ({ ext, sitePage, SITE, openPopup, sleep }) => {
     `document.querySelector('#ab-seg button.on')?.textContent ?? '(none)'`,
   );
   console.log("bucket shown on open:", shownOnOpen);
+  // the status line reads the incognito jar's local_rand_0to9, not the
+  // regular jar's "9"
+  const shownRand = await popup.evaluate(
+    `document.querySelector('#ab-summary').textContent`,
+  );
+  console.log("status line on open:", JSON.stringify(shownRand));
 
   // switch to bucket 7
   await popup.evaluate(
@@ -80,6 +96,7 @@ runIncognitoTest(async ({ ext, sitePage, SITE, openPopup, sleep }) => {
 
   return (
     shownOnOpen === "(none)" && // didn't display the regular jar's "3"
+    shownRand === `${RAND}=4` && // status line shows the incognito jar's bucket
     pageCookie.includes(`${COOKIE}=7`) && // switch reached the page
     regularJar?.value === "3" && // regular jar untouched
     !pageCookieOff.includes(COOKIE) && // toggle off removed the right cookie

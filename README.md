@@ -29,8 +29,11 @@ toggle:
   keeps the server-assigned `X-Rand-Group` value) on the active
   `localhost`/`buynship.com`/production-storefront tab, then
   reloads it. Toggle OFF
-  deletes the cookie so the server-assigned bucket applies again. Greyed
-  out on non-BNS tabs. Uses the `cookies` permission.
+  deletes the cookie so the server-assigned bucket applies again. The
+  card's status line shows the current `local_rand_0to9` value read-only
+  (it doesn't change while forcing — the storefront just reads the
+  override instead). Greyed out on non-BNS tabs. Uses the `cookies`
+  permission.
 - **Build Version** — pins a small `repo: version` badge to the page:
   the 2024 repo's `appVersion` (read from the Nuxt inline config; preview
   deploys ship an empty one, so an amber `Preview - <buildId>` shows

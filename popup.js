@@ -171,6 +171,7 @@ async function initAb() {
   // leave the real local_rand_0to9 tracking the BE X-Rand-Group value — writing
   // local_rand_0to9 directly gets overwritten on the next request when logged in
   const COOKIE = "local_rand_0to9_force";
+  const RAND = "local_rand_0to9";
   await siteReady;
   const abOrigin = SITE.origin;
   // incognito tabs keep a separate cookie jar, and the popup itself always
@@ -235,10 +236,17 @@ async function initAb() {
   if (!abOrigin) {
     $("#ab-summary").textContent = "not available on this site";
     lockCard($("#ab"));
+    renderAb(null);
+    return;
   }
-  const cookie =
-    abOrigin &&
-    (await chrome.cookies.get({ url: abOrigin, name: COOKIE, storeId }));
+  const get = (name) => chrome.cookies.get({ url: abOrigin, name, storeId });
+  const [cookie, rand] = await Promise.all([get(COOKIE), get(RAND)]);
+  // read-only readout of the server-assigned bucket. Deliberately never
+  // "=4 → 7" while forcing: forcing doesn't change this cookie, and the
+  // toggle + orange digit already show the forced bucket
+  $("#ab-summary").textContent = rand
+    ? `${RAND}=${rand.value}`
+    : `${RAND} unset`;
   renderAb(cookie ? cookie.value : null);
 }
 
