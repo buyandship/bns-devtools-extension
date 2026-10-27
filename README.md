@@ -8,7 +8,10 @@ toggle:
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
   you never retype the credentials. Per-scope switches (`localhost` /
   `test-*.buynship.com`) plus the excluded paths. The toolbar icon
-  mirrors this card's toggle: orange logo = ON, gray with slash = OFF.
+  mirrors this card's toggle: green dot on the logo = ON, plain logo =
+  OFF. On tabs the extension can't touch at all (non-BNS sites,
+  `chrome://` pages) the whole icon greys out instead — same meaning as
+  the popup's "not a BNS site — extension inactive" line.
 - **Event Console** — logs `event_tracking` CustomEvents (the GA
   tracking events the web repos dispatch via `createCustomEvent`) to the
   page console. Each event is one collapsed group line —
@@ -115,16 +118,20 @@ forwards it to a production host, or (b) the request carries its own
 
 `chrome://extensions` → this card → **service worker** link: the console
 logs `INJECTED` / `excluded` for every matched request. If an API only
-fails while the icon is orange, toggle OFF to confirm, then check the log.
+fails while the icon shows the green dot, toggle OFF to confirm, then
+check the log.
 (This log only works for unpacked extensions.)
 
 ## Icons
 
-Sources are `icon.svg` / `icon-off.svg`; regenerate PNGs with:
+Sources are `icon.svg` (plain), `icon-dot.svg` (auth ON — green dot,
+transparent moat mask keeps it clear of the mark) and `icon-grey.svg`
+(tab out of scope); regenerate PNGs with:
 
 ```sh
 rsvg-convert -w 128 -h 128 icon.svg -o icon-128.png
-rsvg-convert -w 128 -h 128 icon-off.svg -o icon-off-128.png
+rsvg-convert -w 128 -h 128 icon-dot.svg -o icon-dot-128.png
+rsvg-convert -w 128 -h 128 icon-grey.svg -o icon-grey-128.png
 ```
 
 ## Sharing

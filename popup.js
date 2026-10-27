@@ -77,12 +77,15 @@ async function initAuth() {
     ":",
   )[0];
 
+  // default icon only — bg.js owns the per-tab grey (out of scope)
+  // override. Keep the paths + title template in sync with bg.js
+  // refreshIcon.
   async function refreshIcon(on) {
     await chrome.action.setIcon({
-      path: on ? "icon-128.png" : "icon-off-128.png",
+      path: on ? "icon-dot-128.png" : "icon-128.png",
     });
     await chrome.action.setTitle({
-      title: `BNS Basic Auth: ${on ? "ON" : "OFF"}`,
+      title: `BNS DevTools — Basic Auth ${on ? "ON" : "OFF"}`,
     });
   }
 

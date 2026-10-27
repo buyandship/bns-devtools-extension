@@ -13,7 +13,7 @@
   ],
   "icons": { "128": "icon-128.png" },
   "action": {
-    "default_title": "BNS Basic Auth",
+    "default_title": "BNS DevTools",
     "default_icon": "icon-128.png",
     "default_popup": "popup.html"
   },
