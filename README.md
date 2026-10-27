@@ -25,15 +25,21 @@ toggle:
   reloads it. Toggle OFF
   deletes the cookie so the server-assigned bucket applies again. Greyed
   out on non-BNS tabs. Uses the `cookies` permission.
-- **Build Version** — pins a small `repo: version` badge to the bottom
-  of the page: the 2024 repo's `appVersion` (read from the Nuxt inline
-  config), or the build number in the 2023 / 2019 / MCR asset URLs; red
-  `(not found)` if nothing matches. Runs on `*.buynship.com` and the
+- **Build Version** — pins a small `repo: version` badge to the page:
+  the 2024 repo's `appVersion` (read from the Nuxt inline config), or
+  the build number in the 2023 / 2019 / MCR asset URLs; red
+  `(not found)` if nothing matches. Two layouts, picked in the popup
+  card and applied to open tabs live: a bottom-center pill (default)
+  or a dimmed bottom-left corner tab that stays clear of cookie
+  banners and chat widgets. Runs on `*.buynship.com` and the
   production storefronts — deliberately not `localhost` (a dev server
-  has no deployed build). Click the badge to hide it for that page
-  load; toggling takes effect on open tabs without a reload (content
-  script `build-version.js`, gated by `chrome.storage.local`, ON by
-  default).
+  has no deployed build). Click the badge to hide it for that site in
+  that tab — the hide survives reloads and navigation
+  (`sessionStorage`) and ends when the tab closes; flip the card's
+  toggle off and on to bring it back in open storefront tabs.
+  Toggling takes effect on open tabs without a reload
+  (content script `build-version.js`, gated by `chrome.storage.local`,
+  ON by default).
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:

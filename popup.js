@@ -223,8 +223,8 @@ async function initAb() {
 
 // --- Build Version: repo/version badge, BNS sites except localhost ---
 async function initBadge() {
-  const [{ buildBadge }] = await Promise.all([
-    chrome.storage.local.get({ buildBadge: true }),
+  const [{ buildBadge, badgeLayout }] = await Promise.all([
+    chrome.storage.local.get({ buildBadge: true, badgeLayout: "center" }),
     siteReady,
   ]);
   // no badge on localhost — dev servers have no deployed build to show
@@ -245,6 +245,14 @@ async function initBadge() {
     await chrome.storage.local.set({ buildBadge: e.target.checked });
     renderBadge(e.target.checked);
   };
+
+  for (const b of $("#bv-seg").children) {
+    b.classList.toggle("on", b.dataset.layout === badgeLayout);
+    b.onclick = async () => {
+      await chrome.storage.local.set({ badgeLayout: b.dataset.layout });
+      for (const x of $("#bv-seg").children) x.classList.toggle("on", x === b);
+    };
+  }
 
   if (!covered) lockCard($("#bv"));
   renderBadge(buildBadge);

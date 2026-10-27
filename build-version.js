@@ -4,6 +4,10 @@
 // localhost (this script's own content_scripts entry in manifest.json).
 // Ported from the bns-build-version.user.js Tampermonkey script.
 const BADGE_ID = "bns-appversion-badge";
+// click-to-hide scope: set in the tab's sessionStorage, so it survives
+// reloads and SPA navigations but dies with the tab; flipping the popup
+// toggle off→on clears it (the deliberate "bring it back" path)
+const HIDDEN_KEY = "bns-appversion-hidden";
 
 // The 2024 repo (Nuxt) serializes its runtime config into an inline
 // <script> — window.__NUXT__.config={…appVersion:"v166"…}. The isolated
@@ -56,31 +60,68 @@ function detectRepo() {
   );
 }
 
+// Two user-selectable layouts (popup "Layout" pill): the userscript's
+// original centered pill, and a corner tab that stays clear of cookie
+// banners / sticky CTAs and dims until hovered.
+const LAYOUTS = {
+  center: {
+    left: "50%",
+    bottom: "12px",
+    transform: "translateX(-50%)",
+    padding: "6px 10px",
+    borderRadius: "6px",
+    font: "12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
+    opacity: "1",
+  },
+  corner: {
+    left: "0",
+    bottom: "0",
+    padding: "4px 10px",
+    borderRadius: "0 8px 0 0",
+    font: "11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace",
+    opacity: "0.65",
+  },
+};
+let layout = "center";
+let lastResult = null;
+
+function applyLayout(badge) {
+  badge.style.cssText = "";
+  Object.assign(
+    badge.style,
+    {
+      position: "fixed",
+      zIndex: "2147483647",
+      background:
+        lastResult === null
+          ? "rgba(160, 40, 40, 0.9)"
+          : "rgba(20, 20, 20, 0.85)",
+      color: "#fff",
+      cursor: "pointer",
+      userSelect: "text",
+    },
+    LAYOUTS[layout],
+  );
+}
+
 function render(result) {
+  lastResult = result;
   const badge = document.createElement("div");
   badge.id = BADGE_ID;
   badge.textContent =
     result === null ? "(not found)" : `${result.repo}: ${result.version}`;
-  badge.title = "Click to hide";
-  Object.assign(badge.style, {
-    position: "fixed",
-    left: "50%",
-    bottom: "12px",
-    transform: "translateX(-50%)",
-    zIndex: "2147483647",
-    padding: "6px 10px",
-    borderRadius: "6px",
-    background:
-      result === null ? "rgba(160, 40, 40, 0.9)" : "rgba(20, 20, 20, 0.85)",
-    color: "#fff",
-    font: "12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace",
-    boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
-    cursor: "pointer",
-    userSelect: "text",
-  });
+  badge.title = "Click to hide in this tab";
+  applyLayout(badge);
+  badge.addEventListener("mouseenter", () => (badge.style.opacity = "1"));
+  badge.addEventListener(
+    "mouseleave",
+    () => (badge.style.opacity = LAYOUTS[layout].opacity),
+  );
   badge.addEventListener("click", () => {
     // a drag-select copies the version; only a plain click dismisses
     if (getSelection().toString()) return;
+    sessionStorage.setItem(HIDDEN_KEY, "1");
     // stop(), not remove(): the retry timer would resurrect the badge
     stop();
   });
@@ -98,6 +139,7 @@ function run() {
   // XML pages (sitemap.xml, feeds): createElement yields style-less
   // XML-namespace elements there, so the badge can't render — skip
   if (document.contentType !== "text/html") return;
+  if (sessionStorage.getItem(HIDDEN_KEY)) return; // hidden in this tab
   stop(); // toggle off→on: drop any leftover badge/timer before re-detecting
   const result = detectRepo();
   render(result);
@@ -118,10 +160,25 @@ function run() {
 }
 
 chrome.storage.local
-  .get({ buildBadge: true })
-  .then(({ buildBadge }) => buildBadge && run());
+  .get({ buildBadge: true, badgeLayout: "center" })
+  .then(({ buildBadge, badgeLayout }) => {
+    layout = badgeLayout;
+    if (buildBadge) run();
+  });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.buildBadge)
-    changes.buildBadge.newValue ? run() : stop();
+  if (area !== "local") return;
+  if (changes.badgeLayout) {
+    layout = changes.badgeLayout.newValue;
+    const el = document.getElementById(BADGE_ID);
+    if (el) applyLayout(el);
+  }
+  if (changes.buildBadge) {
+    if (changes.buildBadge.newValue) {
+      sessionStorage.removeItem(HIDDEN_KEY);
+      run();
+    } else {
+      stop();
+    }
+  }
 });

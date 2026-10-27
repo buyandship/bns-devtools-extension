@@ -4,7 +4,8 @@
 // content script deliberately skips localhost, so a local server can't
 // exercise it). Covers: 2024 detection from the Nuxt inline config text,
 // the default-ON storage read, the storage.onChanged live toggle both
-// ways, and that localhost stays badge-free.
+// ways, the live layout switch, the tab-scoped click-to-hide (survives
+// reload, cleared by toggle off→on), and that localhost stays badge-free.
 // ponytail: borrows playwright-core + Chromium from the sibling
 // bns-web-member checkout (side-by-side ~/Work layout); skips with exit 0
 // when either is missing. Vendor a dev dep here if that repo ever drops
@@ -74,13 +75,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         (id) => document.getElementById(id)?.textContent ?? null,
         BADGE,
       );
-    const badgeBecomes = async (want) => {
+    const becomes = async (probe, want) => {
       for (let i = 0; i < 20; i++) {
-        if ((await badgeText()) === want) return true;
+        if ((await probe()) === want) return true;
         await wait(100);
       }
       return false;
     };
+    const badgeBecomes = (want) => becomes(badgeText, want);
 
     // storage unset → default ON, badge shows the Nuxt appVersion
     await page.goto("https://www.buyandship.today/");
@@ -94,6 +96,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await setFlag(true);
     if (!(await badgeBecomes("2024: v999-test")))
       failures.push("badge did not return on live-toggle on");
+
+    // layout switch restyles the visible badge live (default is the
+    // centered pill, left 50%; corner tab sits flush at left 0)
+    await sw.evaluate(() =>
+      chrome.storage.local.set({ badgeLayout: "corner" }),
+    );
+    const badgeLeft = () =>
+      page.evaluate((id) => document.getElementById(id)?.style.left, BADGE);
+    if (!(await becomes(badgeLeft, "0px")))
+      failures.push("corner layout did not apply live");
+
+    // click-to-hide is tab-scoped: survives a reload, cleared by toggle
+    // off→on (the "bring it back" path)
+    await page.click(`#${BADGE}`);
+    if (!(await badgeBecomes(null)))
+      failures.push("click did not hide the badge");
+    await page.reload();
+    await wait(600);
+    if ((await badgeText()) !== null)
+      failures.push("hidden badge returned after reload");
+    await setFlag(false);
+    await setFlag(true);
+    if (!(await badgeBecomes("2024: v999-test")))
+      failures.push("toggle off→on did not clear the tab hide");
 
     // same fixture on localhost: content script not injected, no badge
     await page.goto("http://localhost/");
