@@ -507,6 +507,10 @@ async function initCards() {
   }
 }
 
+// running version next to the title: releases are announced in Slack
+// (README → Update), so "am I on the latest?" is a glance here
+$("#ver").textContent = `v${chrome.runtime.getManifest().version}`;
+
 // each tool card = one init function; they share no state beyond SITE
 // (renderHero reads the live DOM), so they run concurrently
 Promise.allSettled([

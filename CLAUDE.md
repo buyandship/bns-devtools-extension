@@ -19,6 +19,11 @@ add a `test_<tool>.e2e.js` scenario against it — `test_incognito_ab.e2e.js`
 Format with `npx prettier --write .` (default config; `.prettierignore`
 excludes Chrome's `_metadata/`) before committing.
 
+Distribution is the private GitHub repo + Load unpacked (decided 2026-09
+over the Web Store: fee + review for a dozen users); releases are announced
+by hand in Slack. The manifest `key` pins the extension ID;
+keep it.
+
 ## Popup design — fixed, do not redesign
 
 Decided 2026-07 after prototyping three layouts; "tool modules" won because

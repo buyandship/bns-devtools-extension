@@ -71,10 +71,38 @@ injection.
 
 ## Install
 
+Get the folder: **Code → Download ZIP** on the repo (or `git clone`) and
+unzip it somewhere it can stay — Chrome loads it from that path.
+
 1. Open `chrome://extensions`
-2. Turn on **Developer mode** (top right)
-3. **Load unpacked** → select this folder
+2. Turn on **Developer mode** (top right) — and leave it on: since Chrome
+   134, switching it off disables every unpacked extension
+3. **Load unpacked** → select the folder
 4. Pin "BNS DevTools" via the puzzle-piece toolbar menu
+5. For the A/B card in incognito windows: the extension's card →
+   **Details** → **Allow in Incognito** (per user; no Chrome policy can
+   pre-set it)
+
+The extension ID is pinned by `key` in `manifest.json`, so it is the same
+for every checkout and survives moving or re-downloading the folder — don't
+remove it, or the saved toggles / card order / theme reset. Only the public
+half exists; unpacked loads never need the private key.
+
+## Update
+
+Unpacked extensions don't auto-update — Chrome only fetches updates for
+Web Store or policy-installed ones, and the Web Store route was rejected
+2026-09 (fee + review for a dozen users). Releases are announced in the
+`#bns-devtools` Slack channel instead: bump `version` in `manifest.json`,
+push to `main`, then post the version, what changed and the Download ZIP
+link there. (Optional: the GitHub Slack app can post GitHub Releases for
+you — `/github subscribe buyandship/bns-devtools-extension releases` in the
+channel.) The popup header shows the running version, so "am I on the
+latest?" is a glance at the popup versus the last post.
+
+To update: download the ZIP again (or `git pull`), replace the folder's
+contents in place, then hit the refresh icon on the extension's card in
+`chrome://extensions`.
 
 ## Configure
 
@@ -174,5 +202,7 @@ rsvg-convert -w 128 -h 128 icon-grey.svg -o icon-grey-128.png
 
 ## Sharing
 
-Copy or zip this folder **excluding `_metadata/`** — Chrome creates that
-folder itself and refuses to load an unpacked extension that contains one.
+Point colleagues at this repo — **Install** above is the whole flow, and
+**Update** keeps them current. If you hand over a zip by hand instead,
+exclude `_metadata/` — Chrome creates that folder itself and refuses to
+load an unpacked extension that contains one.
