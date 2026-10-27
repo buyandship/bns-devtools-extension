@@ -1,10 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "BNS Basic Auth",
-  "description": "Injects the test-env Basic Auth gate header on localhost and staging",
-  "version": "1.5",
+  "name": "BNS DevTools",
+  "description": "Dev tools for the BNS web repos: Basic Auth gate header injection and an event_tracking console",
+  "version": "1.6",
   "minimum_chrome_version": "111",
-  "permissions": ["declarativeNetRequest", "declarativeNetRequestFeedback"],
+  "permissions": [
+    "declarativeNetRequest",
+    "declarativeNetRequestFeedback",
+    "storage"
+  ],
   "icons": { "128": "icon-128.png" },
   "action": {
     "default_title": "BNS Basic Auth",
@@ -16,6 +20,17 @@
     "http://localhost/*",
     "https://localhost/*",
     "*://*.buynship.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/*",
+        "https://localhost/*",
+        "*://*.buynship.com/*"
+      ],
+      "js": ["event-console.js"],
+      "run_at": "document_start"
+    }
   ],
   "declarative_net_request": {
     "rule_resources": [{ "id": "rules", "enabled": true, "path": "rules.json" }]

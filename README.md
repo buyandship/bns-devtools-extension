@@ -1,12 +1,22 @@
-# BNS Basic Auth
+# BNS DevTools
 
-Chrome extension that injects the BNS test-env Basic Auth gate header
-(`Authorization: Basic …`) on `localhost` and the staging domains, so you
-never retype the credentials. Clicking the toolbar button opens a panel —
-one card per tool (just Basic Auth for now), each with its own toggle.
-The Basic Auth card also has per-scope switches (`localhost` /
-`test-*.buynship.com`) and shows the excluded paths. Icon mirrors the
-master toggle: orange logo = ON, gray logo with slash = OFF.
+Chrome extension with dev tools for the BNS web repos. Clicking the
+toolbar button opens a panel — one card per tool, each with its own
+toggle:
+
+- **Basic Auth** — injects the test-env Basic Auth gate header
+  (`Authorization: Basic …`) on `localhost` and the staging domains, so
+  you never retype the credentials. Per-scope switches (`localhost` /
+  `test-*.buynship.com`) plus the excluded paths. The toolbar icon
+  mirrors this card's toggle: orange logo = ON, gray with slash = OFF.
+- **Event Console** — logs `event_tracking` CustomEvents (the GA
+  tracking events the web repos dispatch via `createCustomEvent`) to the
+  page console. Each event is one collapsed group line —
+  `[BNS event_tracking] #n <name> · /route {detail preview}` —
+  glanceable without expanding; click it for the dispatch call stack.
+  Works on `localhost` and `*.buynship.com`; toggling takes effect on
+  already-open tabs without a reload (content script
+  `event-console.js`, gated by `chrome.storage.local`).
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:
@@ -18,7 +28,7 @@ injection.
 1. Open `chrome://extensions`
 2. Turn on **Developer mode** (top right)
 3. **Load unpacked** → select this folder
-4. Pin "BNS Basic Auth" via the puzzle-piece toolbar menu
+4. Pin "BNS DevTools" via the puzzle-piece toolbar menu
 
 ## Configure
 
@@ -47,6 +57,13 @@ the extension card.
 **Adding a new API path?** Exclude it if either: (a) the dev proxy
 forwards it to a production host, or (b) the request carries its own
 `Authorization: Bearer` token. Copy rule 2 and pick an unused `id`.
+
+## Test
+
+- `node test_rules.js` — validates `rules.json` after any edit.
+- `node test_event_console.js` — end-to-end check of the Event Console in
+  headless Chromium (replays the web repos' `document.dispatchEvent`
+  pattern; borrows Playwright from `bns-web-member`, skips if missing).
 
 ## Debug
 

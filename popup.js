@@ -7,15 +7,29 @@ async function refreshIcon(on) {
   await chrome.action.setTitle({ title: `BNS Basic Auth: ${on ? "ON" : "OFF"}` });
 }
 
+function renderPill() {
+  // one input per tool card lives in its <summary>; future cards are
+  // counted automatically
+  const toggles = document.querySelectorAll("summary .switch input");
+  const n = [...toggles].filter((i) => i.checked).length;
+  $("#pill").textContent = n ? `${n} ON` : "OFF";
+  $("#pill").classList.toggle("off", !n);
+}
+
 function render(on, user) {
-  $("#pill").textContent = on ? "ON" : "OFF";
-  $("#pill").classList.toggle("off", !on);
+  renderPill();
   $("#auth").classList.toggle("off", !on);
   const scopes = scopeInputs()
     .filter((i) => i.checked)
     .map((i) => i.dataset.label);
   $("#summary").textContent =
     `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`;
+}
+
+function renderEvents(on) {
+  renderPill();
+  $("#events").classList.toggle("off", !on);
+  $("#ec-summary").textContent = on ? "logging event_tracking" : "off — event_tracking";
 }
 
 (async () => {
@@ -54,10 +68,18 @@ function render(on, user) {
     await refreshIcon(on);
   };
 
+  const { eventConsole } = await chrome.storage.local.get({ eventConsole: false });
+  $("#ec").checked = eventConsole;
+  $("#ec").onchange = async (e) => {
+    await chrome.storage.local.set({ eventConsole: e.target.checked });
+    renderEvents(e.target.checked);
+  };
+
   // keep switch clicks inside <summary> from collapsing the card
   for (const sw of document.querySelectorAll("summary .switch")) {
     sw.onclick = (e) => e.stopPropagation();
   }
 
   render(on, user);
+  renderEvents(eventConsole);
 })();

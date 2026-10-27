@@ -80,6 +80,7 @@
     border-radius: 8px; background: rgba(255,255,255,.05); color: var(--dim);
     border: 1px solid rgba(255,255,255,.08);
   }
+  .hint { font-size: 11px; color: var(--dimmer); margin-top: 10px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -111,6 +112,23 @@
     </div>
     <div class="label">Excluded paths</div>
     <div class="chips" id="chips"></div>
+  </div>
+</details>
+
+<details class="module" id="events">
+  <summary>
+    <div class="mod-icon">📡</div>
+    <div class="mod-text">
+      <div class="t">Event Console</div>
+      <div class="s" id="ec-summary"></div>
+    </div>
+    <label class="switch"><input type="checkbox" id="ec" /><span class="track"></span></label>
+    <span class="chev">▶</span>
+  </summary>
+  <div class="mod-body">
+    <div class="label">Window event</div>
+    <div class="chips"><span class="chip">event_tracking</span></div>
+    <div class="hint">Logs the event detail to the page console on localhost and *.buynship.com. Takes effect on open tabs without reloading.</div>
   </div>
 </details>
 
