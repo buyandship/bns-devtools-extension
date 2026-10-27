@@ -5,29 +5,53 @@
     <style>
       /* dark is the default token set; light overrides below. The two light
          blocks (media query for "auto", [data-theme] for an explicit pick)
-         must stay in sync — see initTheme in popup.js. */
+         must stay in sync — see initTheme in popup.js.
+
+         Both themes are pinned to WCAG AA (the status lines and hints used to
+         sit at 3.5:1) — don't dim the greys back without re-measuring:
+         `npm run test:contrast` renders this file in both schemes, forces
+         every card into live / off / locked / locked+off, and fails under
+         4.5:1.
+         Controls are separated from their card by --surface, not by a stroke:
+         --surface-border is a hairline in both themes on purpose. Light's
+         fill goes darker than the white card, dark's goes lighter than the
+         near-black one, so the chip reads recessed in one and raised in the
+         other — that inversion is the only way the same idea ports, since a
+         recessed well in dark tops out at 1.30:1 against pure black.
+         --na-grayscale / --off-opacity are tokens rather than literals
+         because the themes need different answers: light dims toward white
+         and sheds contrast fast, so its locked cards barely dim and its
+         switched-off ones do not dim at all (see --off-opacity below). */
       :root {
         --orange: #f97316;
         --orange-soft: rgba(249, 115, 22, 0.15);
+        /* --green is the hero's active dot; light needs its own darker one
+           to stay visible on the pale --ok-bg */
         --green: #34d399;
 
         --bg: #16181f;
-        --fg: #e5e7eb;
-        --card-bg: rgba(255, 255, 255, 0.025);
-        --hero-bg: rgba(255, 255, 255, 0.03);
-        --line: rgba(255, 255, 255, 0.06);
-        --dim: #9ca3af;
-        --dimmer: #6b7280;
-        --track-off: #4b5563;
-        --surface: rgba(255, 255, 255, 0.05);
-        --surface-border: rgba(255, 255, 255, 0.08);
-        --hover-border: rgba(255, 255, 255, 0.25);
-        --code: #d1d5db;
-        --grip-hover: rgba(255, 255, 255, 0.04);
-        --na-border: rgba(255, 255, 255, 0.14);
-        --na-opacity: 0.5;
-        --ok-bg: rgba(52, 211, 153, 0.06);
-        --ok-border: rgba(52, 211, 153, 0.3);
+        --fg: #eaeef4;
+        --card-bg: rgba(255, 255, 255, 0.032);
+        --hero-bg: rgba(255, 255, 255, 0.042);
+        --line: rgba(255, 255, 255, 0.125);
+        --dim: #c1c9d5;
+        --dimmer: #9ba4b3;
+        --track-off: #555e6b;
+        --surface: rgba(255, 255, 255, 0.13);
+        --surface-border: rgba(255, 255, 255, 0.1);
+        /* resting edge for a control with no card behind it (.theme-icon);
+           --hover-border is hover feedback only — keep them separate so
+           tuning one doesn't restyle the other */
+        --control-border: rgba(255, 255, 255, 0.34);
+        --hover-border: rgba(255, 255, 255, 0.34);
+        --code: #dfe5ed;
+        --grip-hover: rgba(255, 255, 255, 0.07);
+        --na-border: rgba(255, 255, 255, 0.26);
+        --na-opacity: 0.84;
+        --na-grayscale: 0.6;
+        --off-opacity: 0.8;
+        --ok-bg: rgba(52, 211, 153, 0.08);
+        --ok-border: rgba(52, 211, 153, 0.44);
         --shadow: none;
       }
       @media (prefers-color-scheme: light) {
@@ -36,20 +60,27 @@
           --fg: #1f2937;
           --card-bg: #ffffff;
           --hero-bg: #ffffff;
-          --line: rgba(0, 0, 0, 0.08);
+          --line: rgba(0, 0, 0, 0.1);
           --dim: #4b5563;
-          --dimmer: #6b7280;
-          --track-off: #cbd5e1;
-          --surface: #f3f4f6;
-          --surface-border: rgba(0, 0, 0, 0.1);
-          --hover-border: rgba(0, 0, 0, 0.2);
+          --dimmer: #5a6472;
+          --track-off: #b0bac7;
+          --surface: #e4e7ec;
+          --surface-border: rgba(0, 0, 0, 0.05);
+          --control-border: rgba(0, 0, 0, 0.26);
+          --hover-border: rgba(0, 0, 0, 0.26);
           --code: #374151;
           --grip-hover: rgba(0, 0, 0, 0.04);
           --na-border: rgba(0, 0, 0, 0.32);
-          --na-opacity: 0.75;
+          --na-opacity: 0.94;
+          --na-grayscale: 0.65;
+          /* 1, not a dim: light sheds contrast below ~0.9 and even 0.9 is
+             imperceptible, so a body dim that also holds AA doesn't exist
+             here. The switch and the "off — " status line carry the state. */
+          --off-opacity: 1;
+          --green: #059669;
           --ok-bg: rgba(16, 185, 129, 0.1);
           --ok-border: rgba(16, 185, 129, 0.42);
-          --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
         }
       }
       :root[data-theme="light"] {
@@ -57,20 +88,27 @@
         --fg: #1f2937;
         --card-bg: #ffffff;
         --hero-bg: #ffffff;
-        --line: rgba(0, 0, 0, 0.08);
+        --line: rgba(0, 0, 0, 0.1);
         --dim: #4b5563;
-        --dimmer: #6b7280;
-        --track-off: #cbd5e1;
-        --surface: #f3f4f6;
-        --surface-border: rgba(0, 0, 0, 0.1);
-        --hover-border: rgba(0, 0, 0, 0.2);
+        --dimmer: #5a6472;
+        --track-off: #b0bac7;
+        --surface: #e4e7ec;
+        --surface-border: rgba(0, 0, 0, 0.05);
+        --control-border: rgba(0, 0, 0, 0.26);
+        --hover-border: rgba(0, 0, 0, 0.26);
         --code: #374151;
         --grip-hover: rgba(0, 0, 0, 0.04);
         --na-border: rgba(0, 0, 0, 0.32);
-        --na-opacity: 0.75;
+        --na-opacity: 0.94;
+        --na-grayscale: 0.65;
+        /* 1, not a dim: light sheds contrast below ~0.9 and even 0.9 is
+           imperceptible, so a body dim that also holds AA doesn't exist
+           here. The switch and the "off — " status line carry the state. */
+        --off-opacity: 1;
+        --green: #059669;
         --ok-bg: rgba(16, 185, 129, 0.1);
         --ok-border: rgba(16, 185, 129, 0.42);
-        --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
       }
       * {
         box-sizing: border-box;
@@ -315,12 +353,18 @@
         border-top: 1px solid var(--line);
       }
       .module.off .mod-body {
-        opacity: 0.55;
+        opacity: var(--off-opacity);
+      }
+      /* a locked card is already dimmed by --na-opacity on the card itself;
+         letting the body dim stack on top multiplies the two and drops the
+         labels and hints under AA (the default view on any non-BNS tab) */
+      .module.na.off .mod-body {
+        opacity: 1;
       }
       /* tool that can't affect the current site: whole card locked */
       .module.na {
         opacity: var(--na-opacity);
-        filter: grayscale(1);
+        filter: grayscale(var(--na-grayscale));
         border-style: dashed;
         border-color: var(--na-border);
         background: transparent;
@@ -418,7 +462,10 @@
         font-size: 15px;
         cursor: pointer;
         background: var(--surface);
-        border: 1px solid var(--surface-border);
+        /* the only control sitting on --bg rather than on a card, so the
+           fill has nothing to separate against — this one keeps a real edge
+           where the card controls make do with a hairline */
+        border: 1px solid var(--control-border);
         color: var(--fg);
       }
       .theme-icon:hover {
