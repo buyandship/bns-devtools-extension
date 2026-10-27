@@ -9,7 +9,13 @@ is "the current context" therefore hits the wrong thing on incognito tabs —
 resolve the target from the active tab instead (e.g. `chrome.cookies` needs
 the tab's `storeId` via `getAllCookieStores`; see `initAb` in `popup.js`).
 Smoke-test tab-affecting features in an incognito window (extension allowed
-in incognito) before release — the failure mode is silent there.
+in incognito) before release — the failure mode is silent there. That check
+is automatable: `e2e_harness.js` (`runIncognitoTest`) drives the real popup
+over a real incognito window in headless Chrome (test-only dev dependency;
+needs Node ≥ 22; setup once with `npm install && npx playwright install
+chromium`); new cards
+add a `test_<tool>.e2e.js` scenario against it — `test_incognito_ab.e2e.js`
+(the A/B card) is the pattern to copy.
 Format with `npx prettier --write .` (default config; `.prettierignore`
 excludes Chrome's `_metadata/`) before committing.
 

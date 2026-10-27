@@ -7,38 +7,13 @@
 // ways, the live layout switch, the tab-scoped click-to-hide (survives
 // reload, cleared by toggle off→on), the host scope (test-* staging shows
 // it, other buynship.com hosts don't), and that localhost stays badge-free.
-// ponytail: borrows playwright-core + Chromium from the sibling
-// bns-web-member checkout (side-by-side ~/Work layout); skips with exit 0
-// when either is missing. Vendor a dev dep here if that repo ever drops
-// playwright.
+// Uses the repo's playwright dev dependency (package.json; setup once with
+// `npm install && npx playwright install chromium`).
 const os = require("os");
 const path = require("path");
 const fs = require("fs");
 
-let chromium;
-try {
-  ({ chromium } = require(
-    path.join(
-      __dirname,
-      "..",
-      "bns-web-member",
-      "node_modules",
-      "playwright-core",
-    ),
-  ));
-} catch {
-  console.log("SKIP: playwright-core not found in ../bns-web-member");
-  process.exit(0);
-}
-
-let CHROMIUM = null;
-try {
-  CHROMIUM = chromium.executablePath();
-} catch {}
-if (!CHROMIUM || !fs.existsSync(CHROMIUM)) {
-  console.log("SKIP: Playwright Chromium not installed");
-  process.exit(0);
-}
+const { chromium } = require("playwright");
 
 const EXT = __dirname;
 const BADGE = "bns-appversion-badge";
@@ -56,8 +31,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const failures = [];
   try {
     ctx = await chromium.launchPersistentContext(userDataDir, {
+      // extensions only work headless in Chrome's "new" headless — plain
+      // headless:true would launch the extension-less headless shell
+      channel: "chromium",
       headless: true,
-      executablePath: CHROMIUM,
       args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
     });
     await ctx.route(

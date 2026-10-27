@@ -1,0 +1,14 @@
+{
+  "name": "bns-devtools-extension",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "description": "Test tooling only — the extension itself has no build step and no dependencies",
+  "scripts": {
+    "test:e2e": "node test_incognito_ab.e2e.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
+  }
+}

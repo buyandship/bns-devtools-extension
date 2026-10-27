@@ -5,39 +5,14 @@
 // Covers both toggle paths: the initial storage read (off at page load →
 // silent) and the storage.onChanged live toggle (on → logged, off again →
 // silent) without reloading the page.
-// ponytail: borrows playwright-core + Chromium from the sibling
-// bns-web-member checkout (side-by-side ~/Work layout); skips with exit 0
-// when either is missing. Vendor a dev dep here if that repo ever drops
-// playwright.
+// Uses the repo's playwright dev dependency (package.json; setup once with
+// `npm install && npx playwright install chromium`).
 const http = require("http");
 const os = require("os");
 const path = require("path");
 const fs = require("fs");
 
-let chromium;
-try {
-  ({ chromium } = require(
-    path.join(
-      __dirname,
-      "..",
-      "bns-web-member",
-      "node_modules",
-      "playwright-core",
-    ),
-  ));
-} catch {
-  console.log("SKIP: playwright-core not found in ../bns-web-member");
-  process.exit(0);
-}
-
-let CHROMIUM = null;
-try {
-  CHROMIUM = chromium.executablePath();
-} catch {}
-if (!CHROMIUM || !fs.existsSync(CHROMIUM)) {
-  console.log("SKIP: Playwright Chromium not installed");
-  process.exit(0);
-}
+const { chromium } = require("playwright");
 
 const EXT = __dirname;
 
@@ -68,8 +43,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const logs = [];
   try {
     ctx = await chromium.launchPersistentContext(userDataDir, {
+      // extensions only work headless in Chrome's "new" headless — plain
+      // headless:true would launch the extension-less headless shell
+      channel: "chromium",
       headless: true,
-      executablePath: CHROMIUM,
       args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
     });
 

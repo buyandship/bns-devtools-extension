@@ -114,10 +114,16 @@ forwards it to a production host, or (b) the request carries its own
   `manifest.json` `host_permissions` and the `rules.json` `regexFilter`s.
 - `node test_event_console.js` — end-to-end check of the Event Console in
   headless Chromium (replays the web repos' `document.dispatchEvent`
-  pattern; borrows Playwright from `bns-web-member`, skips if missing).
+  pattern).
 - `node test_build_version.js` — end-to-end check of the Build Version
   badge in headless Chromium (fixture served on a storefront URL via
-  route interception; same borrowed Playwright).
+  route interception).
+- `npm run test:e2e` (`node test_incognito_ab.e2e.js`) — end-to-end check
+  of the A/B card against a real incognito window in headless Chromium
+  (per-card scenarios over the shared `e2e_harness.js`).
+
+The three browser tests use the repo's Playwright dev dependency: needs
+Node ≥ 22, setup once with `npm install && npx playwright install chromium`.
 
 ## Debug
 
