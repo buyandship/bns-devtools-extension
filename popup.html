@@ -155,9 +155,11 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 12px 14px;
+        /* right padding clears the grip rail */
+        padding: 12px 34px 12px 14px;
         cursor: pointer;
         list-style: none;
+        position: relative;
       }
       summary::-webkit-details-marker {
         display: none;
@@ -194,6 +196,45 @@
         font-size: 11px;
         transition: transform 0.15s;
         flex: none;
+      }
+      /* drag grip = full-height rail on the card's right edge: its own
+         zone, so it never crowds the chevron */
+      .grip {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 20px;
+        display: grid;
+        place-items: center;
+        border-left: 1px solid var(--line);
+        color: var(--dimmer);
+        cursor: grab;
+        font-size: 12px;
+      }
+      .grip:hover {
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--dim);
+      }
+      .grip:active {
+        cursor: grabbing;
+      }
+      .module.dragging {
+        opacity: 0.5;
+      }
+      /* card reorders animate via view transitions; the overlay must not
+         swallow pointer events or dragover stops firing mid-animation */
+      ::view-transition {
+        pointer-events: none;
+      }
+      /* spring: overshoot the slot slightly and settle back (the 1.2) */
+      ::view-transition-group(*) {
+        animation-duration: 240ms;
+        animation-timing-function: cubic-bezier(0.34, 1.2, 0.64, 1);
+      }
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation-duration: 160ms;
       }
       details[open] .chev {
         transform: rotate(90deg);
@@ -320,6 +361,7 @@
           ><input type="checkbox" id="master" /><span class="track"></span
         ></label>
         <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
       </summary>
       <div class="mod-body">
         <div class="label">Scopes</div>
@@ -355,6 +397,7 @@
           ><input type="checkbox" id="ec" /><span class="track"></span
         ></label>
         <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
       </summary>
       <div class="mod-body">
         <div class="label">Window event</div>
@@ -385,6 +428,7 @@
           ><input type="checkbox" id="ab-toggle" /><span class="track"></span
         ></label>
         <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
       </summary>
       <div class="mod-body">
         <div class="seg" id="ab-seg"></div>
@@ -402,6 +446,7 @@
           ><input type="checkbox" id="bv-toggle" /><span class="track"></span
         ></label>
         <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
       </summary>
       <div class="mod-body">
         <div class="label">Layout</div>

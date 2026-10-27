@@ -271,11 +271,32 @@ async function initBadge() {
 async function initCards() {
   // remember each card's expand/collapse choice across popup opens
   // (the HTML `open` attribute is only the first-run default)
-  const { openCards = {} } = await chrome.storage.local.get("openCards");
+  const { openCards = {}, cardOrder = [] } = await chrome.storage.local.get([
+    "openCards",
+    "cardOrder",
+  ]);
+  const cards = [...document.querySelectorAll("details.module")];
+
+  // restore the user's drag-chosen order; cards not yet in the saved
+  // array (newly added tools) keep their HTML order at the end
+  if (cardOrder.length) {
+    const pos = (d) => {
+      const i = cardOrder.indexOf(d.id);
+      return i < 0 ? Infinity : i;
+    };
+    cards.sort((a, b) => pos(a) - pos(b));
+    $("#hero").after(...cards);
+  }
+
+  // 1x1 transparent canvas = no floating screenshot ghost; the dimmed
+  // card sliding through the list is the drag feedback instead
+  const noGhost = document.createElement("canvas");
+  noGhost.width = noGhost.height = 1;
+
   // the restore below queues toggle events too — those shouldn't scroll
   let restoring = true;
   setTimeout(() => (restoring = false));
-  for (const d of document.querySelectorAll("details.module")) {
+  for (const d of cards) {
     d.open = openCards[d.id] ?? d.open;
     d.addEventListener("toggle", () => {
       openCards[d.id] = d.open;
@@ -285,7 +306,59 @@ async function initCards() {
       if (d.open && !restoring)
         d.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
+
+    // one view-transition group per card so reorders slide (see dragover)
+    d.style.viewTransitionName = d.id;
+
+    // drag starts only from the grip, so clicks elsewhere in the summary
+    // keep toggling the card / flipping switches as before
+    const grip = d.querySelector(".grip");
+    if (grip) {
+      // left button only: a right-click's mouseup is swallowed by the
+      // context menu, which would leave the card stuck draggable
+      grip.onmousedown = (e) => {
+        if (e.button === 0) d.draggable = true;
+      };
+      grip.onclick = (e) => e.preventDefault(); // don't toggle the card
+    }
+    d.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setDragImage(noGhost, 0, 0);
+      d.classList.add("dragging");
+    });
+    d.addEventListener("dragend", () => {
+      d.draggable = false;
+      d.classList.remove("dragging");
+      chrome.storage.local.set({
+        cardOrder: [...document.querySelectorAll("details.module")].map(
+          (x) => x.id,
+        ),
+      });
+    });
   }
+  // a grip mousedown without a drag never fires dragend; clean up here
+  document.addEventListener("mouseup", () => {
+    for (const d of cards) d.draggable = false;
+  });
+
+  // live reorder while dragging — the moved card is its own drop indicator,
+  // and the swap slides via a view transition instead of snapping
+  // ponytail: midpoint swap can jitter over a tall open card; auto-collapse
+  // the dragged card if that ever gets annoying
+  document.addEventListener("dragover", (e) => {
+    const dragging = document.querySelector(".module.dragging");
+    if (!dragging) return;
+    e.preventDefault(); // keep the "move" cursor for the whole drag
+    const over = e.target.closest?.("details.module");
+    if (!over || over === dragging) return;
+    const r = over.getBoundingClientRect();
+    const target =
+      e.clientY < r.top + r.height / 2 ? over : over.nextElementSibling;
+    // only start a transition when the card actually changes slot
+    if (target === dragging || target === dragging.nextElementSibling) return;
+    const move = () => document.body.insertBefore(dragging, target);
+    if (document.startViewTransition) document.startViewTransition(move);
+    else move();
+  });
 
   // keep switch clicks inside <summary> from collapsing the card
   for (const sw of document.querySelectorAll("summary .switch")) {

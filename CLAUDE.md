@@ -31,6 +31,14 @@ new features slot in without redesign.
   there, call `lockCard()` when out of scope, and add their toggle to
   `renderHero()`'s `anyActive` check (deliberately not a generic DOM
   scan — the Basic Auth clause needs its per-rule check).
+- Cards are drag-reorderable by the ⋮⋮ `.grip` rail on each card's right
+  edge (edge-rail placement chosen 2026-07 after prototyping inline /
+  rail / hover-reveal variants — it keeps the grip out of the chevron's
+  space and gives a full-height grab target; drag starts only from the
+  grip). Order persists via `chrome.storage.local` `cardOrder` — ids
+  saved on drop, cards missing from the array (new tools) sort last. New
+  cards must include the grip span as the last element in `<summary>`;
+  locked cards stay draggable on purpose.
 - Adding a feature = adding a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`
   (`--orange #f97316` accent, `#16181f` background). Wire logic in
