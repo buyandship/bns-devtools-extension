@@ -419,9 +419,18 @@
         line-height: 1.5;
       }
       /* the market hover hint is a whole URL with no break opportunities;
-         without this the card's overflow: hidden clips its tail */
+         without overflow-wrap the card's overflow: hidden clips its tail.
+         Fixed at two lines (longer clamped with …): hover swaps the text,
+         and a hint that grew on hover resized the popup and moved the chips
+         out from under the cursor — mouseleave reset it, it shrank back,
+         mouseenter fired again, and the popup bounced */
       #mkt-hint {
         overflow-wrap: anywhere;
+        height: 2lh;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
       }
       .seg {
         display: flex;

@@ -10,7 +10,11 @@
 const { runIncognitoTest } = require("./e2e_harness");
 const { MARKETS } = require("./site-scope");
 
-runIncognitoTest(async ({ ext, win, SITE, openPopup, sleep }) => {
+// long enough that the hover hint's destination URL wraps past one line
+const PATH = "/a/path/long/enough/that/the/hover/hint/wraps/onto/a/second/line";
+
+runIncognitoTest(async ({ ext, sitePage, win, SITE, openPopup, sleep }) => {
+  await sitePage.goto(new URL(PATH, SITE).href);
   const popup = await openPopup();
 
   // the chips are built by initMarkets after the tab query resolves
@@ -26,6 +30,23 @@ runIncognitoTest(async ({ ext, win, SITE, openPopup, sleep }) => {
     `document.querySelector('#mkt-summary').textContent`,
   );
   console.log("status line:", JSON.stringify(summary));
+
+  // hovering a chip swaps the hint for the destination URL; the document
+  // must not change height while it does — a hint that grew moved the chips
+  // out from under the cursor (Chrome re-sizes the popup to its document),
+  // reset itself on mouseleave, shrank back, and re-fired mouseenter
+  const hover = await popup.evaluate(`(() => {
+    document.querySelector("#mkt").open = true; // collapsed on a fresh profile
+    const height = () => document.documentElement.scrollHeight;
+    const chip = document.querySelector('#mkt-grid button[data-code="cn"]');
+    const before = height();
+    chip.dispatchEvent(new Event("mouseenter"));
+    const r = { before, after: height(),
+                hint: document.querySelector("#mkt-hint").textContent };
+    chip.dispatchEvent(new Event("mouseleave"));
+    return r;
+  })()`);
+  console.log("hover cn:", JSON.stringify(hover));
 
   const before = await ext.evaluate(
     (id) => chrome.tabs.query({ windowId: id }),
@@ -70,7 +91,9 @@ runIncognitoTest(async ({ ext, win, SITE, openPopup, sleep }) => {
   console.log("popups still open:", popupsOpen);
 
   return (
-    summary === "localhost · /" &&
+    summary === `localhost · ${PATH}` &&
+    hover.hint.startsWith("https://test-cn.buynship.com/") &&
+    hover.after === hover.before &&
     createdUrl?.startsWith("https://test-tw.buynship.com/") === true &&
     created.incognito === true &&
     created.active === false &&
