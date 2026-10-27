@@ -10,7 +10,7 @@
 // Exit 0 = pass, 1 = bug present, 2 = harness error.
 const { runIncognitoTest } = require("./e2e_harness");
 
-const COOKIE = "local_rand_0to9";
+const COOKIE = "local_rand_0to9_force";
 
 runIncognitoTest(async ({ ext, sitePage, SITE, openPopup, sleep }) => {
   // seed a DIFFERENT bucket in the regular jar so a wrong-store read shows

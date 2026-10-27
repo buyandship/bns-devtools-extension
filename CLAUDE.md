@@ -32,14 +32,14 @@ new features slot in without redesign.
   **one collapsible `<details class="module">` card per
   tool**, each with its own toggle in the `<summary>` row and a one-line
   monospace status summary. (Exception, user-requested 2026-07: the
-  local_rand_0to9 card has no status line — an ⓘ `title` tooltip after
+  local_rand_0to9_force card has no status line — an ⓘ `title` tooltip after
   the title instead.) Cards remember their expand/collapse state via
   `chrome.storage.local` `openCards`; the `open` attribute is only the
   first-run default.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
   dashed border), every control disabled, and the status line replaced by
-  an italic "not available on this site" (the local_rand_0to9 card shows
+  an italic "not available on this site" (the local_rand_0to9_force card shows
   its status line only in this state). Per-site coverage comes from
   `SITE`/`siteReady` in `popup.js` — new cards must decide their coverage
   there, call `lockCard()` when out of scope, and add their toggle to

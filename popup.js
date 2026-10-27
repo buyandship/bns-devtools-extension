@@ -165,9 +165,12 @@ async function initEvents() {
   renderEvents(eventConsole);
 }
 
-// --- A/B Experiments: local_rand_0to9 cookie on the active BNS tab ---
+// --- A/B Experiments: local_rand_0to9_force override cookie on the active BNS tab ---
 async function initAb() {
-  const COOKIE = "local_rand_0to9";
+  // the storefronts (2024/2023/2019/member) read this testing override first and
+  // leave the real local_rand_0to9 tracking the BE X-Rand-Group value — writing
+  // local_rand_0to9 directly gets overwritten on the next request when logged in
+  const COOKIE = "local_rand_0to9_force";
   await siteReady;
   const abOrigin = SITE.origin;
   // incognito tabs keep a separate cookie jar, and the popup itself always

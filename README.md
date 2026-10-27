@@ -23,10 +23,11 @@ toggle:
   storefronts (`*.buyandship.today` etc. — full list under Configure);
   toggling takes effect on already-open tabs without a reload (content
   script `event-console.js`, gated by `chrome.storage.local`).
-- **local_rand_0to9** — one-tap 0–9 row that sets the `local_rand_0to9`
-  cookie (the experiment bucket bns-web-member's `checkService.ts` gates
-  on: e.g. order-listing revamp = odd, eBay group A = &lt; 5) on the
-  active `localhost`/`buynship.com`/production-storefront tab, then
+- **local_rand_0to9_force** — one-tap 0–9 row that sets the `local_rand_0to9_force`
+  override cookie (the storefronts — revamp2024/2023/2019, bns-web-member —
+  read it as the experiment bucket ahead of the real `local_rand_0to9`, which
+  keeps the server-assigned `X-Rand-Group` value) on the active
+  `localhost`/`buynship.com`/production-storefront tab, then
   reloads it. Toggle OFF
   deletes the cookie so the server-assigned bucket applies again. Greyed
   out on non-BNS tabs. Uses the `cookies` permission.
@@ -78,7 +79,7 @@ differences are deliberate; Basic Auth is intentionally narrower):
   match patterns can't express `test-*.` — and `badgeCovers` in
   `site-scope.js` draws the buynship.com line at runtime (`popup.js`
   locks the card from the same predicate)
-- **local_rand_0to9** → `manifest.json` (`host_permissions`) —
+- **local_rand_0to9_force** → `manifest.json` (`host_permissions`) —
   `popup.js` (`siteReady`) matches the active tab's host against that
   list via `site-scope.js` (`hostInScope`), so there is no separate list
   to sync. Deliberately not `chrome.permissions.contains()`: the
