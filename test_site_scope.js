@@ -1,7 +1,7 @@
 // Self-check for site-scope.js against the real manifest host_permissions
 // and rules.json regexFilters — run `node test_site_scope.js`.
 const assert = require("assert");
-const { hostInScope, authRuleFor } = require("./site-scope.js");
+const { hostInScope, authRuleFor, badgeCovers } = require("./site-scope.js");
 const patterns = require("./manifest.json").host_permissions;
 
 // covered
@@ -48,9 +48,26 @@ assert.deepStrictEqual(
   ].sort(),
 );
 
-// change detector: the Build Version content script must cover every
-// extension host except localhost — popup.js locks its card from exactly
-// that assumption (SITE.isBns && !SITE.isLocal)
+// badgeCovers: on buynship.com only test-* staging shows the badge;
+// everything else (manifest-limited to *.buynship.vn + the production
+// storefronts) keeps it
+assert(badgeCovers("test-my.buynship.com"));
+assert(badgeCovers("test-hk2.buynship.com"));
+assert(badgeCovers("buynship.vn"));
+assert(badgeCovers("www.buynship.vn"));
+assert(badgeCovers("www.buyandship.com.tw"));
+assert(badgeCovers("buyandship.co.jp"));
+assert(!badgeCovers("localhost"));
+assert(!badgeCovers("buynship.com"));
+assert(!badgeCovers("www.buynship.com"));
+assert(!badgeCovers("my-test.buynship.com")); // *-test ≠ test-*
+assert(!badgeCovers("foo.test-my.buynship.com")); // no sub-subdomains
+
+// change detector: the Build Version content script must still inject on
+// every extension host except localhost (match patterns can't express
+// "test-*.", so badgeCovers draws the buynship.com line at runtime) —
+// popup.js locks its card from SITE.badgeCovered, built on the same
+// isBns-minus-localhost base
 const badgeEntry = require("./manifest.json").content_scripts.find((e) =>
   e.js.includes("build-version.js"),
 );

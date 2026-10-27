@@ -12,16 +12,29 @@ function hostInScope(hostname, patterns) {
       : hostname === host;
   });
 }
+// test-* staging hosts on buynship.com — shared by the auth-rule map and
+// the badge scope below
+const TEST_HOST = /^test-[a-z0-9-]+\.buynship\.com$/;
+
 // Which Basic Auth injection rule covers a hostname (null = none).
 // Mirrors the modifyHeaders regexFilters in rules.json — test_site_scope.js
 // asserts the two stay in sync.
 function authRuleFor(hostname) {
-  return hostname === "localhost"
-    ? 1
-    : /^test-[a-z0-9-]+\.buynship\.com$/.test(hostname)
-      ? 4
-      : null;
+  return hostname === "localhost" ? 1 : TEST_HOST.test(hostname) ? 4 : null;
+}
+
+// Does the Build Version badge cover a hostname? Never localhost (a dev
+// server has no deployed build); on buynship.com only the test-* staging
+// hosts qualify (www / *-test / preview hosts have no build worth pinning);
+// every other hostname passes — the callers (the manifest content_scripts
+// matches, SITE.isBns in popup.js) already limit those to *.buynship.vn
+// and the production storefronts.
+function badgeCovers(hostname) {
+  if (hostname === "localhost") return false;
+  return hostname === "buynship.com" || hostname.endsWith(".buynship.com")
+    ? TEST_HOST.test(hostname)
+    : true;
 }
 
 if (typeof module !== "undefined")
-  module.exports = { hostInScope, authRuleFor };
+  module.exports = { hostInScope, authRuleFor, badgeCovers };

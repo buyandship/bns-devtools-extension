@@ -24,6 +24,9 @@ const siteReady = (async () => {
     isLocal: url?.hostname === "localhost",
     // which Basic Auth rule covers this host (site-scope.js, null = none)
     authRule: url ? authRuleFor(url.hostname) : null,
+    // Build Version badge scope: test-* staging + production storefronts,
+    // never localhost (badgeCovers, site-scope.js)
+    badgeCovered: isBns && badgeCovers(url.hostname),
   };
 })();
 
@@ -54,8 +57,8 @@ function renderHero() {
       $(`[data-rule="${SITE.authRule}"]`).checked) ||
     $("#ec").checked ||
     $("#ab-toggle").checked ||
-    // badge skips localhost, so its toggle only counts elsewhere
-    ($("#bv-toggle").checked && !SITE.isLocal);
+    // badge toggle only counts on hosts the badge covers
+    ($("#bv-toggle").checked && SITE.badgeCovered);
   $("#hero").className = anyActive ? "hero ok" : "hero";
   $("#hero-sub").textContent = "";
 }
@@ -226,14 +229,13 @@ async function initAb() {
   renderAb(cookie ? cookie.value : null);
 }
 
-// --- Build Version: repo/version badge, BNS sites except localhost ---
+// --- Build Version: repo/version badge, test-* staging + storefronts ---
 async function initBadge() {
   const [{ buildBadge, badgeLayout }] = await Promise.all([
     chrome.storage.local.get({ buildBadge: true, badgeLayout: "center" }),
     siteReady,
   ]);
-  // no badge on localhost — dev servers have no deployed build to show
-  const covered = SITE.isBns && !SITE.isLocal;
+  const covered = SITE.badgeCovered;
   // the tab's detected version, e.g. "2024: v166" — null when the page has
   // none or the content script isn't there (tab predates an extension reload)
   const version = covered

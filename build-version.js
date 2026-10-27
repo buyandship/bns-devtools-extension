@@ -1,7 +1,11 @@
 // Content script (isolated world): pins a small "repo: version" badge to
 // the bottom of the page when the popup's Build Version toggle is on.
-// Runs on *.buynship.com and the production storefronts — deliberately not
-// localhost (this script's own content_scripts entry in manifest.json).
+// Shows on test-*.buynship.com staging and the production storefronts
+// (incl. *.buynship.vn) — deliberately not localhost (this script's own
+// content_scripts entry in manifest.json) and not other buynship.com
+// hosts (match patterns can't express "test-*.", so the manifest injects
+// on all of *.buynship.com and badgeCovers in site-scope.js — loaded
+// before this file — draws the line at runtime).
 // Ported from the bns-build-version.user.js Tampermonkey script.
 const BADGE_ID = "bns-appversion-badge";
 // click-to-hide scope: set in the tab's sessionStorage, so it survives
@@ -136,6 +140,9 @@ function stop() {
 }
 
 function run() {
+  // out-of-scope host (non-test-* buynship.com): loaded but never renders;
+  // one guard covers both the initial load and the storage-toggle path
+  if (!badgeCovers(location.hostname)) return;
   // XML pages (sitemap.xml, feeds): createElement yields style-less
   // XML-namespace elements there, so the badge can't render — skip
   if (document.contentType !== "text/html") return;

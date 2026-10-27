@@ -34,9 +34,10 @@ toggle:
   `(not found)` if nothing matches. Two layouts, picked in the popup
   card and applied to open tabs live: a bottom-center pill (default)
   or a dimmed bottom-left corner tab that stays clear of cookie
-  banners and chat widgets. Runs on `*.buynship.com` and the
-  production storefronts — deliberately not `localhost` (a dev server
-  has no deployed build). Click the badge to hide it for that site in
+  banners and chat widgets. Shows on the `test-*.buynship.com` staging
+  hosts and the production storefronts (incl. `*.buynship.vn`) —
+  deliberately not `localhost` (a dev server has no deployed build)
+  nor other `buynship.com` hosts. Click the badge to hide it for that site in
   that tab — the hide survives reloads and navigation
   (`sessionStorage`) and ends when the tab closes; flip the card's
   toggle off and on to bring it back in open storefront tabs.
@@ -67,9 +68,13 @@ differences are deliberate; Basic Auth is intentionally narrower):
   `localhost` + all `*.buynship.com` / `*.buynship.vn` + the production
   storefronts (`*.buyandship.today` / `.cn` / `.com.tw` / `.com.my` /
   `.com.sg` / `.ph` / `.in` / `.co.jp`)
-- **Build Version** → `manifest.json` (its own `content_scripts`
-  entry) — everything Event Console covers except `localhost`, minus
-  `/wp-admin` paths (`exclude_matches`)
+- **Build Version** → `test-*.buynship.com` + `*.buynship.vn` + the
+  production storefronts. Two layers: the `manifest.json`
+  `content_scripts` entry injects on everything Event Console covers
+  except `localhost`, minus `/wp-admin` paths (`exclude_matches`) —
+  match patterns can't express `test-*.` — and `badgeCovers` in
+  `site-scope.js` draws the buynship.com line at runtime (`popup.js`
+  locks the card from the same predicate)
 - **local_rand_0to9** → `manifest.json` (`host_permissions`) —
   `popup.js` (`siteReady`) matches the active tab's host against that
   list via `site-scope.js` (`hostInScope`), so there is no separate list

@@ -5,7 +5,8 @@
 // exercise it). Covers: 2024 detection from the Nuxt inline config text,
 // the default-ON storage read, the storage.onChanged live toggle both
 // ways, the live layout switch, the tab-scoped click-to-hide (survives
-// reload, cleared by toggle off→on), and that localhost stays badge-free.
+// reload, cleared by toggle off→on), the host scope (test-* staging shows
+// it, other buynship.com hosts don't), and that localhost stays badge-free.
 // ponytail: borrows playwright-core + Chromium from the sibling
 // bns-web-member checkout (side-by-side ~/Work layout); skips with exit 0
 // when either is missing. Vendor a dev dep here if that repo ever drops
@@ -60,7 +61,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
     });
     await ctx.route(
-      (url) => ["www.buyandship.today", "localhost"].includes(url.hostname),
+      (url) =>
+        [
+          "www.buyandship.today",
+          "test-my.buynship.com",
+          "www.buynship.com",
+          "localhost",
+        ].includes(url.hostname),
       (route) => route.fulfill({ contentType: "text/html", body: PAGE }),
     );
 
@@ -130,6 +137,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await setFlag(true);
     if (!(await badgeBecomes("2024: v999-test")))
       failures.push("toggle off→on did not clear the tab hide");
+
+    // host scope: test-* staging shows the badge; other buynship.com
+    // hosts load the content script but badgeCovers stops the render
+    await page.goto("https://test-my.buynship.com/");
+    if (!(await badgeBecomes("2024: v999-test")))
+      failures.push("no badge on test-my.buynship.com");
+    await page.goto("https://www.buynship.com/");
+    await wait(600);
+    if ((await badgeText()) !== null)
+      failures.push("badge appeared on www.buynship.com");
 
     // same fixture on localhost: content script not injected, no badge
     await page.goto("http://localhost/");
