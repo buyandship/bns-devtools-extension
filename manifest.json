@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "BNS DevTools",
-  "description": "Dev tools for the BNS web repos: Basic Auth gate header injection, an event_tracking console, and an A/B bucket switcher",
-  "version": "1.8",
+  "description": "Dev tools for the BNS web repos: Basic Auth gate header injection, an event_tracking console, an A/B bucket switcher, and a build-version badge",
+  "version": "1.9",
   "minimum_chrome_version": "111",
   "permissions": [
     "activeTab",
@@ -50,6 +50,22 @@
       ],
       "js": ["event-console.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.buynship.com/*",
+        "*://*.buynship.vn/*",
+        "*://*.buyandship.today/*",
+        "*://*.buyandship.cn/*",
+        "*://*.buyandship.com.tw/*",
+        "*://*.buyandship.com.my/*",
+        "*://*.buyandship.com.sg/*",
+        "*://*.buyandship.ph/*",
+        "*://*.buyandship.in/*",
+        "*://*.buyandship.co.jp/*"
+      ],
+      "exclude_matches": ["*://*/wp-admin*"],
+      "js": ["build-version.js"]
     }
   ],
   "declarative_net_request": {

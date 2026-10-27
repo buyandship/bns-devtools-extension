@@ -25,6 +25,15 @@ toggle:
   reloads it. Toggle OFF
   deletes the cookie so the server-assigned bucket applies again. Greyed
   out on non-BNS tabs. Uses the `cookies` permission.
+- **Build Version** — pins a small `repo: version` badge to the bottom
+  of the page: the 2024 repo's `appVersion` (read from the Nuxt inline
+  config), or the build number in the 2023 / 2019 / MCR asset URLs; red
+  `(not found)` if nothing matches. Runs on `*.buynship.com` and the
+  production storefronts — deliberately not `localhost` (a dev server
+  has no deployed build). Click the badge to hide it for that page
+  load; toggling takes effect on open tabs without a reload (content
+  script `build-version.js`, gated by `chrome.storage.local`, ON by
+  default).
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:
@@ -49,6 +58,9 @@ differences are deliberate; Basic Auth is intentionally narrower):
   `localhost` + all `*.buynship.com` / `*.buynship.vn` + the production
   storefronts (`*.buyandship.today` / `.cn` / `.com.tw` / `.com.my` /
   `.com.sg` / `.ph` / `.in` / `.co.jp`)
+- **Build Version** → `manifest.json` (its own `content_scripts`
+  entry) — everything Event Console covers except `localhost`, minus
+  `/wp-admin` paths (`exclude_matches`)
 - **local_rand_0to9** → `manifest.json` (`host_permissions`) —
   `popup.js` (`siteReady`) matches the active tab's host against that
   list via `site-scope.js` (`hostInScope`), so there is no separate list
@@ -89,6 +101,9 @@ forwards it to a production host, or (b) the request carries its own
 - `node test_event_console.js` — end-to-end check of the Event Console in
   headless Chromium (replays the web repos' `document.dispatchEvent`
   pattern; borrows Playwright from `bns-web-member`, skips if missing).
+- `node test_build_version.js` — end-to-end check of the Build Version
+  badge in headless Chromium (fixture served on a storefront URL via
+  route interception; same borrowed Playwright).
 
 ## Debug
 

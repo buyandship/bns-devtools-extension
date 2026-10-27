@@ -48,4 +48,15 @@ assert.deepStrictEqual(
   ].sort(),
 );
 
+// change detector: the Build Version content script must cover every
+// extension host except localhost — popup.js locks its card from exactly
+// that assumption (SITE.isBns && !SITE.isLocal)
+const badgeEntry = require("./manifest.json").content_scripts.find((e) =>
+  e.js.includes("build-version.js"),
+);
+assert.deepStrictEqual(
+  [...badgeEntry.matches].sort(),
+  patterns.filter((p) => !p.includes("localhost")).sort(),
+);
+
 console.log("site scope OK");

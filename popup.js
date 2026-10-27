@@ -21,6 +21,7 @@ const siteReady = (async () => {
     host: url?.host ?? null,
     origin: isBns ? url.origin : null,
     isBns,
+    isLocal: url?.hostname === "localhost",
     // which Basic Auth rule covers this host (site-scope.js, null = none)
     authRule: url ? authRuleFor(url.hostname) : null,
   };
@@ -52,7 +53,9 @@ function renderHero() {
       SITE.authRule &&
       $(`[data-rule="${SITE.authRule}"]`).checked) ||
     $("#ec").checked ||
-    $("#ab-toggle").checked;
+    $("#ab-toggle").checked ||
+    // badge skips localhost, so its toggle only counts elsewhere
+    ($("#bv-toggle").checked && !SITE.isLocal);
   $("#hero").className = anyActive ? "hero ok" : "hero";
   $("#hero-sub").textContent = "";
 }
@@ -218,6 +221,35 @@ async function initAb() {
   renderAb(cookie ? cookie.value : null);
 }
 
+// --- Build Version: repo/version badge, BNS sites except localhost ---
+async function initBadge() {
+  const [{ buildBadge }] = await Promise.all([
+    chrome.storage.local.get({ buildBadge: true }),
+    siteReady,
+  ]);
+  // no badge on localhost — dev servers have no deployed build to show
+  const covered = SITE.isBns && !SITE.isLocal;
+
+  function renderBadge(on) {
+    $("#bv").classList.toggle("off", !on);
+    $("#bv-summary").textContent = covered
+      ? on
+        ? "showing repo: version"
+        : "off — repo: version"
+      : "not available on this site";
+    renderHero();
+  }
+
+  $("#bv-toggle").checked = buildBadge;
+  $("#bv-toggle").onchange = async (e) => {
+    await chrome.storage.local.set({ buildBadge: e.target.checked });
+    renderBadge(e.target.checked);
+  };
+
+  if (!covered) lockCard($("#bv"));
+  renderBadge(buildBadge);
+}
+
 // --- Cards: shared expand/collapse behavior for every tool card ---
 async function initCards() {
   // remember each card's expand/collapse choice across popup opens
@@ -249,4 +281,5 @@ async function initCards() {
 initAuth();
 initEvents();
 initAb();
+initBadge();
 initCards();
