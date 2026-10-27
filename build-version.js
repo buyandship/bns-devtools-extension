@@ -111,7 +111,7 @@ function render(result) {
   badge.id = BADGE_ID;
   badge.textContent =
     result === null ? "(not found)" : `${result.repo}: ${result.version}`;
-  badge.title = "Click to hide in this tab";
+  badge.title = "Click to hide in this tab · select text to copy";
   applyLayout(badge);
   badge.addEventListener("mouseenter", () => (badge.style.opacity = "1"));
   badge.addEventListener(
@@ -165,6 +165,12 @@ chrome.storage.local
     layout = badgeLayout;
     if (buildBadge) run();
   });
+
+// the popup asks for this tab's version to show in the card's status line;
+// detect on demand so it answers even while the badge is off or click-hidden
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg === "bv-version") sendResponse(detectRepo());
+});
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;

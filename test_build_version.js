@@ -89,6 +89,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!(await badgeBecomes("2024: v999-test")))
       failures.push(`no default-on badge, got ${await badgeText()}`);
 
+    // the popup's status line asks the tab for its version over messaging
+    const detected = await sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        url: "https://www.buyandship.today/*",
+      });
+      return chrome.tabs.sendMessage(tab.id, "bv-version");
+    });
+    if (detected?.repo !== "2024" || detected?.version !== "v999-test")
+      failures.push(`bv-version answered ${JSON.stringify(detected)}`);
+
     // live toggle via storage.onChanged, no reload
     await setFlag(false);
     if (!(await badgeBecomes(null)))

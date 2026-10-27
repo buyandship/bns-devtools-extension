@@ -229,13 +229,19 @@ async function initBadge() {
   ]);
   // no badge on localhost — dev servers have no deployed build to show
   const covered = SITE.isBns && !SITE.isLocal;
+  // the tab's detected version, e.g. "2024: v166" — null when the page has
+  // none or the content script isn't there (tab predates an extension reload)
+  const version = covered
+    ? await chrome.tabs
+        .sendMessage(SITE.tabId, "bv-version")
+        .then((r) => r && `${r.repo}: ${r.version}`)
+        .catch(() => null)
+    : null;
 
   function renderBadge(on) {
     $("#bv").classList.toggle("off", !on);
     $("#bv-summary").textContent = covered
-      ? on
-        ? "showing repo: version"
-        : "off — repo: version"
+      ? `${on ? "" : "off — "}${version ?? "repo: version"}`
       : "not available on this site";
     renderHero();
   }
