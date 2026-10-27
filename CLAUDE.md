@@ -36,7 +36,16 @@ new features slot in without redesign.
   chosen 2026-08 from four prototyped placements. It deliberately never
   shows the forced bucket (`=4 → 7`): forcing doesn't change that cookie,
   and the toggle + orange digit already carry it. The tool itself is
-  explained by the ⓘ `title` tooltip after the title.) Cards remember
+  explained by the ⓘ `title` tooltip after the title.) The **Market
+  Switcher** card (layout chosen 2026-09 from three prototyped bodies: chip
+  grid / market × env matrix / select + env buttons) is the one card
+  without a toggle — an action, not a state — so it's absent from
+  `renderHero()`'s `anyActive` and `lockCard()` tolerates a missing
+  switch. Its orange chip means "this tab is here", deliberately not "last
+  clicked" — don't turn it into a selection. A plain click closes the
+  popup after navigating (review 2026-09): every other card captured the
+  old host at init, so a popup left open is half stale — the A/B card
+  would write its cookie to the origin the tab just left. Cards remember
   their expand/collapse state via
   `chrome.storage.local` `openCards`; the `open` attribute is only the
   first-run default.

@@ -18,6 +18,8 @@ const siteReady = (async () => {
     hostInScope(url.hostname, chrome.runtime.getManifest().host_permissions);
   SITE = {
     tabId: tab?.id,
+    windowId: tab?.windowId,
+    url, // URL object; null off http(s) (chrome:// pages)
     host: url?.host ?? null,
     origin: isBns ? url.origin : null,
     isBns,
@@ -34,7 +36,9 @@ const siteReady = (async () => {
 function lockCard(card) {
   card.classList.add("na");
   for (const el of card.querySelectorAll("input, button")) el.disabled = true;
-  card.querySelector("summary .switch").title = "not available on this site";
+  // the Market Switcher card has no toggle (an action, not a state)
+  const sw = card.querySelector("summary .switch");
+  if (sw) sw.title = "not available on this site";
 }
 
 // One status strip for the whole popup: green dot + host when at least one
@@ -50,7 +54,8 @@ function renderHero() {
     return;
   }
   // new cards: add your toggle here — auth needs the per-rule check, so
-  // this can't be a generic "summary .switch input" scan
+  // this can't be a generic "summary .switch input" scan. (The Market
+  // Switcher has no toggle: it navigates, it is never "on".)
   const anyActive =
     ($("#master").checked &&
       SITE.authRule &&
@@ -292,6 +297,82 @@ async function initBadge() {
   renderBadge(buildBadge);
 }
 
+// --- Market Switcher: open this path on another market / environment ---
+// Layout chosen 2026-09 from three prototypes (chip grid / market × env
+// matrix / select + two env buttons): environment segment, then one chip
+// per market. The orange chip is where this tab is *now* — like the A/B
+// card's digit, not a selection — and is absent while the segment shows
+// the other environment. A plain click navigates the tab and closes the
+// popup: every other card captured the old host at init (the A/B card's
+// cookie origin, the hero, the lock states), so a popup left open would
+// be half stale.
+async function initMarkets() {
+  await siteReady;
+  const seg = $("#mkt-env");
+  const grid = $("#mkt-grid");
+  const hint = $("#mkt-hint");
+  const HINT = hint.textContent;
+  const url = SITE.url;
+  const here = SITE.isBns
+    ? marketFor(url.hostname)
+    : { env: null, market: null };
+  let env = here.env === "production" ? "production" : "staging";
+  const dest = (e, code) => marketUrl(e, code, url);
+
+  function paint() {
+    for (const b of seg.children)
+      b.classList.toggle("on", b.dataset.env === env);
+    for (const b of grid.children)
+      b.classList.toggle(
+        "on",
+        env === here.env && b.dataset.code === here.market,
+      );
+    $("#mkt-summary").textContent = !SITE.isBns
+      ? "not available on this site"
+      : here.env === "local"
+        ? `localhost · ${url.pathname}`
+        : here.env
+          ? `${here.env} · ${here.market} · ${url.pathname}`
+          : `${url.host} · ${url.pathname}`;
+  }
+
+  for (const b of seg.children)
+    b.onclick = () => {
+      env = b.dataset.env;
+      paint();
+    };
+  for (const [code, flag] of MARKETS) {
+    const b = document.createElement("button");
+    b.textContent = code;
+    b.dataset.code = code;
+    b.dataset.flag = flag; // drawn by the ::before in popup.html
+    if (SITE.isBns) {
+      b.onmouseenter = () => (hint.textContent = dest(env, code));
+      b.onmouseleave = () => (hint.textContent = HINT);
+    }
+    b.onclick = async (e) => {
+      const href = dest(env, code);
+      if (e.metaKey || e.ctrlKey) {
+        // background tab beside this one, in this tab's window — the popup
+        // runs in the regular profile, so the default "current window"
+        // would be wrong over an incognito window (see initAb)
+        await chrome.tabs.create({
+          url: href,
+          active: false,
+          openerTabId: SITE.tabId,
+          windowId: SITE.windowId,
+        });
+        return;
+      }
+      await chrome.tabs.update(SITE.tabId, { url: href });
+      window.close();
+    };
+    grid.append(b);
+  }
+  paint();
+  if (!SITE.isBns) lockCard($("#mkt"));
+}
+
 // --- Theme: header toggle cycles auto → light → dark ---
 // "system" leaves data-theme off so the popup.html prefers-color-scheme
 // media query drives it (no flash); light/dark pin data-theme.
@@ -433,6 +514,7 @@ Promise.allSettled([
   initEvents(),
   initAb(),
   initBadge(),
+  initMarkets(),
   initTheme(),
   initCards(),
 ]).then((results) => {

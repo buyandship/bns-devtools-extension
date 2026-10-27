@@ -12,9 +12,9 @@ function hostInScope(hostname, patterns) {
       : hostname === host;
   });
 }
-// test-* staging hosts on buynship.com — shared by the auth-rule map and
-// the badge scope below
-const TEST_HOST = /^test-[a-z0-9-]+\.buynship\.com$/;
+// test-* staging hosts on buynship.com — shared by the auth-rule map, the
+// badge scope below and marketFor (the group is the market code)
+const TEST_HOST = /^test-([a-z0-9-]+)\.buynship\.com$/;
 // production storefronts that live on buynship.com subdomains instead of
 // their own country TLD (found 2026-09: the badge was missing there).
 // Deliberately an explicit list, not a "two-letter subdomain" pattern:
@@ -45,5 +45,62 @@ function badgeCovers(hostname) {
     : true;
 }
 
+// Market Switcher table: code, flag, production host. Staging is always
+// test-<code>.buynship.com. Production hosts were checked against the
+// storefront repos (2026-09); the .buynship.com entries must agree with
+// REGIONAL_HOST above — test_site_scope.js checks every row against the
+// manifest scope, the badge scope and the staging auth rule.
+const MARKETS = [
+  ["hk", "🇭🇰", "www.buyandship.today"],
+  ["tw", "🇹🇼", "www.buyandship.com.tw"],
+  ["sg", "🇸🇬", "www.buyandship.com.sg"],
+  ["my", "🇲🇾", "www.buyandship.com.my"],
+  ["ph", "🇵🇭", "www.buyandship.ph"],
+  ["in", "🇮🇳", "www.buyandship.in"],
+  ["jp", "🇯🇵", "www.buyandship.co.jp"],
+  ["cn", "🇨🇳", "www.buyandship.cn"],
+  ["vn", "🇻🇳", "www.buynship.vn"],
+  ["mo", "🇲🇴", "mo.buynship.com"],
+  ["au", "🇦🇺", "au.buynship.com"],
+  ["uk", "🇬🇧", "uk.buynship.com"],
+  ["ae", "🇦🇪", "ae.buynship.com"],
+  ["global", "🌐", "global.buynship.com"],
+];
+
+function marketHost(env, code) {
+  return env === "production"
+    ? MARKETS.find(([c]) => c === code)[2]
+    : `test-${code}.buynship.com`;
+}
+
+// Market Switcher destination: the same path, query and hash on another
+// market's host (URL object in, string out — popup.js navigates to it).
+// ponytail: the path is carried verbatim — hk's /en locale prefix has no
+// twin on other markets, so those storefronts redirect or 404; strip known
+// prefixes if that bites
+function marketUrl(env, code, url) {
+  return `https://${marketHost(env, code)}${url.pathname}${url.search}${url.hash}`;
+}
+
+// Which market + environment a hostname is. env: "staging" | "production"
+// | "local" (localhost, no market) | null (in scope but neither, e.g.
+// www.buynship.com). A test-<m> host counts as staging even for a market
+// not in MARKETS (future markets are covered automatically, like rule 4).
+function marketFor(hostname) {
+  const m = TEST_HOST.exec(hostname);
+  if (m) return { env: "staging", market: m[1] };
+  const prod = MARKETS.find(([, , host]) => host === hostname);
+  if (prod) return { env: "production", market: prod[0] };
+  return { env: hostname === "localhost" ? "local" : null, market: null };
+}
+
 if (typeof module !== "undefined")
-  module.exports = { hostInScope, authRuleFor, badgeCovers };
+  module.exports = {
+    hostInScope,
+    authRuleFor,
+    badgeCovers,
+    MARKETS,
+    marketHost,
+    marketFor,
+    marketUrl,
+  };

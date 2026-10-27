@@ -2,7 +2,7 @@
 
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
-toggle:
+toggle (the Market Switcher, an action rather than a state, has none):
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
@@ -52,6 +52,17 @@ toggle:
   Toggling takes effect on open tabs without a reload
   (content script `build-version.js`, gated by `chrome.storage.local`,
   ON by default).
+- **Market Switcher** — opens the current path on another market or
+  environment: `test-<market>.buynship.com` for staging, the storefront
+  domain for production (14 markets; the table is `MARKETS` in
+  `site-scope.js`). Pick the environment, then click a market; ⌘/Ctrl-click
+  opens a background tab instead. The orange chip is where the tab is
+  _now_ and only shows while the segment is on the tab's own environment.
+  A plain click navigates the tab and closes the popup, since the other
+  cards captured the old host when it opened. The path is carried
+  verbatim (hk's `/en`
+  prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
+  it's an action, not a state.
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:
@@ -89,6 +100,10 @@ differences are deliberate; Basic Auth is intentionally narrower):
   list via `site-scope.js` (`hostInScope`), so there is no separate list
   to sync. Deliberately not `chrome.permissions.contains()`: the
   `activeTab` grant would make that claim every current tab is covered.
+- **Market Switcher** → `site-scope.js` (`MARKETS`: code, flag,
+  production host; staging is always `test-<code>.buynship.com`).
+  `test_site_scope.js` checks every row against `host_permissions`, the
+  badge scope and the staging auth rule.
 
 Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
@@ -130,8 +145,11 @@ forwards it to a production host, or (b) the request carries its own
 - `npm run test:e2e` (`node test_incognito_ab.e2e.js`) — end-to-end check
   of the A/B card against a real incognito window in headless Chromium
   (per-card scenarios over the shared `e2e_harness.js`).
+- `node test_market.e2e.js` (also run by `npm run test:e2e`) — the Market
+  Switcher over a real incognito window: a plain click must navigate the
+  incognito tab, ⌘-click must open the new tab in the incognito window.
 
-The three browser tests use the repo's Playwright dev dependency: needs
+The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.
 
 ## Debug

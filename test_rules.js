@@ -7,6 +7,12 @@ assert.strictEqual(
   manifest.declarative_net_request.rule_resources[0].path,
   "rules.json",
 );
+// Chrome caps the manifest description at 132 characters; unpacked loads
+// don't check, so it drifted over unnoticed once
+assert(
+  manifest.description.length <= 132,
+  `manifest description is ${manifest.description.length} chars (max 132)`,
+);
 const ids = rules.map((r) => r.id);
 assert.strictEqual(new Set(ids).size, ids.length, "duplicate rule ids");
 
