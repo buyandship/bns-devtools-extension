@@ -271,6 +271,34 @@ async function initBadge() {
   renderBadge(buildBadge);
 }
 
+// --- Theme: header toggle cycles auto → light → dark ---
+// "system" leaves data-theme off so the popup.html prefers-color-scheme
+// media query drives it (no flash); light/dark pin data-theme.
+async function initTheme() {
+  const ORDER = ["system", "light", "dark"];
+  const ICON = { system: "🖥️", light: "☀️", dark: "🌙" };
+  const btn = $("#theme");
+  let theme = (await chrome.storage.local.get({ theme: "system" })).theme;
+
+  function apply() {
+    const root = document.documentElement;
+    if (theme === "system") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", theme);
+    btn.textContent = ICON[theme];
+    const label = `Theme: ${theme === "system" ? "auto" : theme}`;
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+
+  btn.onclick = async () => {
+    theme = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
+    apply();
+    await chrome.storage.local.set({ theme });
+  };
+
+  apply();
+}
+
 // --- Cards: shared expand/collapse behavior for every tool card ---
 async function initCards() {
   // remember each card's expand/collapse choice across popup opens
@@ -384,6 +412,7 @@ Promise.allSettled([
   initEvents(),
   initAb(),
   initBadge(),
+  initTheme(),
   initCards(),
 ]).then((results) => {
   // allSettled absorbs rejections; surface them or a broken init is silent

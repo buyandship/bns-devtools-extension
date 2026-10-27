@@ -41,6 +41,13 @@ new features slot in without redesign.
   locked cards stay draggable on purpose.
 - Adding a feature = adding a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`
-  (`--orange #f97316` accent, `#16181f` background). Wire logic in
+  (`--orange #f97316` accent, `--bg` background). Wire logic in
   `popup.js`, remember MV3 CSP forbids inline scripts/handlers.
+- The popup is themed (auto/light/dark via the header theme toggle, `initTheme`
+  in `popup.js`, persisted as `chrome.storage.local` `theme`). Colors come
+  from the theme tokens defined in `popup.html`'s `:root` (dark) with light
+  overrides in the `prefers-color-scheme` block and `[data-theme="light"]`
+  — keep those two light blocks in sync. New cards must use these tokens
+  (`--card-bg`, `--fg`, `--line`, `--surface`, `--dim`, …), never hardcoded
+  `rgba(255,255,255,…)`/hex, or they break in light mode.
 - Do not introduce tabs, frameworks, a build step, or new styling systems.

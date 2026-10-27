@@ -3,13 +3,74 @@
   <head>
     <meta charset="utf-8" />
     <style>
+      /* dark is the default token set; light overrides below. The two light
+         blocks (media query for "auto", [data-theme] for an explicit pick)
+         must stay in sync — see initTheme in popup.js. */
       :root {
         --orange: #f97316;
         --orange-soft: rgba(249, 115, 22, 0.15);
         --green: #34d399;
+
+        --bg: #16181f;
+        --fg: #e5e7eb;
+        --card-bg: rgba(255, 255, 255, 0.025);
+        --hero-bg: rgba(255, 255, 255, 0.03);
         --line: rgba(255, 255, 255, 0.06);
         --dim: #9ca3af;
         --dimmer: #6b7280;
+        --track-off: #4b5563;
+        --surface: rgba(255, 255, 255, 0.05);
+        --surface-border: rgba(255, 255, 255, 0.08);
+        --hover-border: rgba(255, 255, 255, 0.25);
+        --code: #d1d5db;
+        --grip-hover: rgba(255, 255, 255, 0.04);
+        --na-border: rgba(255, 255, 255, 0.14);
+        --na-opacity: 0.5;
+        --ok-bg: rgba(52, 211, 153, 0.06);
+        --ok-border: rgba(52, 211, 153, 0.3);
+        --shadow: none;
+      }
+      @media (prefers-color-scheme: light) {
+        :root:not([data-theme]) {
+          --bg: #f3f4f6;
+          --fg: #1f2937;
+          --card-bg: #ffffff;
+          --hero-bg: #ffffff;
+          --line: rgba(0, 0, 0, 0.08);
+          --dim: #4b5563;
+          --dimmer: #6b7280;
+          --track-off: #cbd5e1;
+          --surface: #f3f4f6;
+          --surface-border: rgba(0, 0, 0, 0.1);
+          --hover-border: rgba(0, 0, 0, 0.2);
+          --code: #374151;
+          --grip-hover: rgba(0, 0, 0, 0.04);
+          --na-border: rgba(0, 0, 0, 0.32);
+          --na-opacity: 0.75;
+          --ok-bg: rgba(16, 185, 129, 0.1);
+          --ok-border: rgba(16, 185, 129, 0.42);
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+      }
+      :root[data-theme="light"] {
+        --bg: #f3f4f6;
+        --fg: #1f2937;
+        --card-bg: #ffffff;
+        --hero-bg: #ffffff;
+        --line: rgba(0, 0, 0, 0.08);
+        --dim: #4b5563;
+        --dimmer: #6b7280;
+        --track-off: #cbd5e1;
+        --surface: #f3f4f6;
+        --surface-border: rgba(0, 0, 0, 0.1);
+        --hover-border: rgba(0, 0, 0, 0.2);
+        --code: #374151;
+        --grip-hover: rgba(0, 0, 0, 0.04);
+        --na-border: rgba(0, 0, 0, 0.32);
+        --na-opacity: 0.75;
+        --ok-bg: rgba(16, 185, 129, 0.1);
+        --ok-border: rgba(16, 185, 129, 0.42);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
       }
       * {
         box-sizing: border-box;
@@ -25,8 +86,8 @@
         user-select: none;
         font-family:
           -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background: #16181f;
-        color: #e5e7eb;
+        background: var(--bg);
+        color: var(--fg);
         padding-bottom: 6px;
       }
       header {
@@ -59,11 +120,12 @@
         padding: 13px 14px;
         border-radius: 11px;
         border: 1px solid var(--line);
-        background: rgba(255, 255, 255, 0.03);
+        background: var(--hero-bg);
+        box-shadow: var(--shadow);
       }
       .hero.ok {
-        border-color: rgba(52, 211, 153, 0.3);
-        background: rgba(52, 211, 153, 0.06);
+        border-color: var(--ok-border);
+        background: var(--ok-bg);
       }
       .hero.oos {
         border-style: dashed;
@@ -119,7 +181,7 @@
         width: 40px;
         height: 24px;
         border-radius: 12px;
-        background: #4b5563;
+        background: var(--track-off);
         transition: background 0.18s;
       }
       .switch .track::after {
@@ -145,7 +207,8 @@
         margin: 0 12px 10px;
         border: 1px solid var(--line);
         border-radius: 11px;
-        background: rgba(255, 255, 255, 0.025);
+        background: var(--card-bg);
+        box-shadow: var(--shadow);
         overflow: hidden;
         /* keep the gap below a card visible when scrollIntoView lands it
            at the popup's bottom edge (10px margin + 6px body padding) */
@@ -221,7 +284,7 @@
         font-size: 12px;
       }
       .grip:hover {
-        background: rgba(255, 255, 255, 0.04);
+        background: var(--grip-hover);
         color: var(--dim);
       }
       .grip:active {
@@ -256,10 +319,10 @@
       }
       /* tool that can't affect the current site: whole card locked */
       .module.na {
-        opacity: 0.5;
+        opacity: var(--na-opacity);
         filter: grayscale(1);
         border-style: dashed;
-        border-color: rgba(255, 255, 255, 0.14);
+        border-color: var(--na-border);
         background: transparent;
       }
       .module.na .mod-text .s {
@@ -291,7 +354,7 @@
         font-family: ui-monospace, Menlo, monospace;
         font-size: 12px;
         flex: 1;
-        color: #d1d5db;
+        color: var(--code);
       }
       .chips {
         display: flex;
@@ -303,9 +366,9 @@
         font-size: 11px;
         padding: 5px 10px;
         border-radius: 8px;
-        background: rgba(255, 255, 255, 0.05);
+        background: var(--surface);
         color: var(--dim);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--surface-border);
       }
       .hint {
         font-size: 11px;
@@ -325,9 +388,9 @@
         padding: 8px 0;
         border-radius: 8px;
         cursor: pointer;
-        background: rgba(255, 255, 255, 0.05);
+        background: var(--surface);
         color: var(--dim);
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--surface-border);
       }
       .seg button.on {
         background: var(--orange);
@@ -336,12 +399,30 @@
         font-weight: 700;
       }
       .seg button:hover:not(.on) {
-        border-color: rgba(255, 255, 255, 0.25);
+        border-color: var(--hover-border);
       }
       .info {
         color: var(--dimmer);
         cursor: help;
         font-size: 12px;
+      }
+      /* header theme toggle: cycles auto → light → dark (popup.js initTheme) */
+      .theme-icon {
+        flex: none;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        cursor: pointer;
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        color: var(--fg);
+      }
+      .theme-icon:hover {
+        border-color: var(--orange);
       }
     </style>
   </head>
@@ -349,6 +430,7 @@
     <header>
       <div class="logo">B</div>
       <h1>BNS DevTools</h1>
+      <button class="theme-icon" id="theme" aria-label="Theme">🖥️</button>
     </header>
 
     <div class="hero" id="hero">
