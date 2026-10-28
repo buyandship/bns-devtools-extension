@@ -1,0 +1,143 @@
+// Promo image generator: renders the real popup.html in light + dark (chrome.*
+// stubbed, same trick as test_contrast.e2e.js), lays both into promo.html and
+// screenshots it.
+//   promo/bns-devtools.png        English, 1440px — the README image (committed)
+//   promo/out/bns-devtools-*.png  zh + en at 2x for Slack (gitignored)
+// Rerun after visible popup changes, not on every version bump.
+// Run: npm run promo   (needs Node >= 22 + npx playwright install chromium)
+// Regenerate on macOS: the emoji nudges below are measured against Apple
+// Color Emoji, and promo.html's font stack expects -apple-system/PingFang.
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+
+const REPO = path.join(__dirname, "..");
+const OUT = path.join(__dirname, "out");
+const manifest = JSON.parse(fs.readFileSync(REPO + "/manifest.json", "utf8"));
+
+// the state the screenshots show: a staging tab with every tool live, an A/B
+// bucket forced, and the two cards with a body worth showing expanded
+const stub = ({ scheme, hostPerms, version, rules }) => {
+  const store = {
+    theme: scheme,
+    eventConsole: true,
+    buildBadge: true,
+    badgeLayout: "corner",
+    openCards: { auth: false, ab: true, bv: false, mkt: true, events: false },
+  };
+  const get = async (d) =>
+    typeof d === "string"
+      ? { [d]: store[d] }
+      : Array.isArray(d)
+        ? Object.fromEntries(d.map((k) => [k, store[k]]))
+        : Object.fromEntries(
+            Object.entries(d).map(([k, v]) => [k, store[k] ?? v]),
+          );
+  const cookies = { local_rand_0to9_force: "7", local_rand_0to9: "4" };
+  globalThis.chrome = {
+    runtime: {
+      // fetch() of a file:// rules.json fails, so hand popup.js a data URL
+      getURL: (p) =>
+        p === "rules.json"
+          ? "data:application/json," + encodeURIComponent(rules)
+          : "./" + p,
+      getManifest: () => ({ host_permissions: hostPerms, version }),
+    },
+    tabs: {
+      query: async () => [
+        { id: 1, windowId: 1, url: "https://test-tw.buynship.com/shop" },
+      ],
+      sendMessage: async () => ({ repo: "2024", version: "v166" }),
+      reload: async () => {},
+      create: async () => {},
+      update: async () => {},
+    },
+    declarativeNetRequest: {
+      getEnabledRulesets: async () => ["rules"],
+      getDisabledRuleIds: async () => [],
+      updateStaticRules: async () => {},
+      updateEnabledRulesets: async () => {},
+    },
+    action: { setIcon: async () => {}, setTitle: async () => {} },
+    cookies: {
+      getAllCookieStores: async () => [{ id: "0", tabIds: [1] }],
+      get: async ({ name }) =>
+        cookies[name] ? { name, value: cookies[name] } : null,
+      set: async () => {},
+      remove: async () => {},
+    },
+    storage: {
+      local: { get, set: async (o) => Object.assign(store, o) },
+    },
+  };
+};
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+
+  for (const scheme of ["light", "dark"]) {
+    const page = await browser.newPage({
+      colorScheme: scheme,
+      viewport: { width: 360, height: 1200 },
+      deviceScaleFactor: 3,
+    });
+    // popup.js's Promise.allSettled turns a failed card init (e.g. a chrome.*
+    // call this stub lacks) into a console.error and still clears preload —
+    // without this the half-rendered card would be screenshotted silently
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.addInitScript(stub, {
+      scheme,
+      hostPerms: manifest.host_permissions,
+      version: manifest.version,
+      rules: fs.readFileSync(REPO + "/rules.json", "utf8"),
+    });
+    await page.goto("file://" + path.join(REPO, "popup.html"));
+    await page.waitForFunction(
+      () => !document.body.classList.contains("preload"),
+    );
+    // Capture-only nudge, popup.html is untouched: Apple Color Emoji paints
+    // ~2px left and ~1.2px low of its box at 15px (☀️ 1.8px low, 🌙 1.5px)
+    // — invisible at 1x, obvious at 3x. Padding moves a grid-centred glyph
+    // by half its value. Flags only get the horizontal fix: their vertical
+    // slot is shared with the market code under them.
+    await page.addStyleTag({
+      content: `
+        #theme { padding: 0 0 ${scheme === "dark" ? 3 : 3.66}px 3.66px; }
+        .mod-icon { padding: 0 0 2.4px 4px; }
+        .mkt-grid button::before { position: relative; left: 2px; }
+      `,
+    });
+    await page.waitForTimeout(300);
+    if (errors.length)
+      throw new Error(
+        `${scheme} popup failed to render:\n  ${errors.join("\n  ")}`,
+      );
+    await page.locator("body").screenshot({
+      path: path.join(OUT, `popup-${scheme}.png`),
+    });
+    await page.close();
+  }
+
+  for (const [lang, scale, file] of [
+    ["zh", 2, path.join(OUT, "bns-devtools-zh.png")],
+    ["en", 2, path.join(OUT, "bns-devtools-en.png")],
+    // GitHub shows README images at ~900px max — 1x keeps the repo light
+    ["en", 1, path.join(__dirname, "bns-devtools.png")],
+  ]) {
+    const page = await browser.newPage({ deviceScaleFactor: scale });
+    await page.goto(
+      `file://${path.join(__dirname, "promo.html")}?v=${manifest.version}&lang=${lang}`,
+    );
+    await page.waitForLoadState("networkidle");
+    await page.locator("#canvas").screenshot({ path: file });
+    await page.close();
+    console.log("wrote", path.relative(REPO, file));
+  }
+  await browser.close();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

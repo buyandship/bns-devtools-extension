@@ -1,5 +1,7 @@
 # BNS DevTools
 
+![BNS DevTools popup in light and dark mode](promo/bns-devtools.png)
+
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
 toggle (the Market Switcher, an action rather than a state, has none):
@@ -127,6 +129,12 @@ marks `export-ignore`), posts it to Slack with the
 ordinary pushes post nothing. A failed post leaves no tag: fix the cause
 and rerun it from the Actions tab (**Run workflow**) — also how a version
 that was never bumped through a push (the first one) goes out.
+
+The README image is a real render of `popup.html` (chrome.\* stubbed):
+`npm run promo` rewrites `promo/bns-devtools.png` plus zh/en Slack-size
+copies in `promo/out/`. Rerun it after visible popup changes, not on every
+version bump — the image doesn't need the latest version number. Run it on
+macOS: its emoji centering and fonts are tuned to Apple's.
 
 One-time setup: the Slack app's bot token (`files:write` scope) as the repo
 secret `SLACK_BOT_TOKEN`, the channel ID as the repo variable

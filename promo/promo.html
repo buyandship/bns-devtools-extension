@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #000;
+      }
+      #canvas {
+        width: 1440px;
+        padding: 72px 76px 80px;
+        display: flex;
+        gap: 64px;
+        align-items: center;
+        font-family: -apple-system, "PingFang TC", "Helvetica Neue", sans-serif;
+        color: #eaeef4;
+        background:
+          radial-gradient(
+            900px 600px at 0% 0%,
+            rgba(249, 115, 22, 0.28),
+            transparent 60%
+          ),
+          radial-gradient(
+            700px 500px at 100% 100%,
+            rgba(249, 115, 22, 0.14),
+            transparent 60%
+          ),
+          linear-gradient(160deg, #1b1e27 0%, #0e1015 100%);
+        position: relative;
+        overflow: hidden;
+      }
+      /* faint dot grid */
+      #canvas::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(
+          rgba(255, 255, 255, 0.06) 1px,
+          transparent 1px
+        );
+        background-size: 22px 22px;
+        pointer-events: none;
+      }
+      .copy {
+        flex: 1;
+        position: relative;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .logo {
+        width: 52px;
+        height: 52px;
+        border-radius: 15px;
+        background: #f97316;
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 26px;
+        box-shadow: 0 10px 30px rgba(249, 115, 22, 0.45);
+      }
+      .brand .name {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      .brand .ver {
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+        color: #f97316;
+        background: rgba(249, 115, 22, 0.14);
+        border: 1px solid rgba(249, 115, 22, 0.35);
+        padding: 3px 8px;
+        border-radius: 999px;
+        margin-left: 4px;
+      }
+      h1 {
+        margin-top: 34px;
+        font-size: 46px;
+        line-height: 1.22;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      h1 em {
+        font-style: normal;
+        color: #f97316;
+      }
+      .sub {
+        margin-top: 16px;
+        font-size: 18px;
+        color: #a9b1be;
+        line-height: 1.6;
+      }
+      .feats {
+        margin-top: 36px;
+        display: grid;
+        gap: 12px;
+      }
+      .feat {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 13px 16px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.045);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      /* Apple Color Emoji paints ~1.5px left / 0.7px down of its box at
+         19px; padding shifts it back by half */
+      .feat .ic {
+        padding: 0 0 1.4px 3px;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        font-size: 19px;
+        background: rgba(249, 115, 22, 0.15);
+      }
+      .feat b {
+        font-size: 16px;
+        font-weight: 700;
+        display: block;
+      }
+      .feat span {
+        font-size: 14px;
+        color: #a9b1be;
+      }
+      .cta {
+        margin-top: 30px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16px;
+        color: #eaeef4;
+      }
+      .cta code {
+        font:
+          600 15px ui-monospace,
+          Menlo,
+          monospace;
+        background: #f97316;
+        color: #fff;
+        padding: 7px 12px;
+        border-radius: 9px;
+      }
+
+      .shots {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+        position: relative;
+      }
+      .shot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+      .shot.dark {
+        margin-top: 56px;
+      }
+      .frame {
+        width: 360px;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow:
+          0 30px 70px rgba(0, 0, 0, 0.55),
+          0 0 0 1px rgba(255, 255, 255, 0.1);
+      }
+      /* dark popup on a dark canvas: lift it with a brighter edge + glow */
+      .dark .frame {
+        box-shadow:
+          0 30px 70px rgba(0, 0, 0, 0.6),
+          0 0 0 1px rgba(255, 255, 255, 0.22),
+          0 0 60px rgba(249, 115, 22, 0.18);
+      }
+      .frame img {
+        display: block;
+        width: 100%;
+      }
+      .tag {
+        font:
+          600 13px ui-monospace,
+          Menlo,
+          monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 6px 14px;
+        border-radius: 999px;
+      }
+      .light .tag {
+        background: #f3f4f6;
+        color: #1f2937;
+      }
+      .dark .tag {
+        background: #16181f;
+        color: #eaeef4;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas">
+      <div class="copy">
+        <div class="brand">
+          <div class="logo">B</div>
+          <div class="name">BNS DevTools</div>
+          <div class="ver" id="ver"></div>
+        </div>
+        <h1 data-k="h1">
+          開發、PM、QA<br />都能用的
+          <em style="white-space: nowrap">Chrome 插件</em>
+        </h1>
+        <p class="sub" data-k="sub">
+          點一下工具列 icon，常用的測試小工具都在同一個面板裡。
+        </p>
+        <div class="feats">
+          <div class="feat">
+            <div class="ic">🔑</div>
+            <div>
+              <b>Basic Auth</b
+              ><span data-k="f0">localhost / staging 不用再輸入帳密</span>
+            </div>
+          </div>
+          <div class="feat">
+            <div class="ic">🧪</div>
+            <div>
+              <b>A/B bucket</b><span data-k="f1">一鍵切換 0–9 實驗組別</span>
+            </div>
+          </div>
+          <div class="feat">
+            <div class="ic">🏷️</div>
+            <div>
+              <b>Build Version</b
+              ><span data-k="f2">頁面上直接看到部署版本</span>
+            </div>
+          </div>
+          <div class="feat">
+            <div class="ic">🌏</div>
+            <div>
+              <b>Market Switcher</b
+              ><span data-k="f3">同一頁快速切換 market 與環境</span>
+            </div>
+          </div>
+          <div class="feat">
+            <div class="ic">📡</div>
+            <div>
+              <b>Event Console</b
+              ><span data-k="f4">GA tracking 事件直接印在 console</span>
+            </div>
+          </div>
+        </div>
+        <div class="cta" data-k="cta">
+          加入 <code>#bns-dev-extension</code> 下載安裝
+        </div>
+      </div>
+      <div class="shots">
+        <div class="shot light">
+          <div class="frame"><img src="out/popup-light.png" /></div>
+          <div class="tag">☀︎ Light</div>
+        </div>
+        <div class="shot dark">
+          <div class="frame"><img src="out/popup-dark.png" /></div>
+          <div class="tag">☾ Dark</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      document.getElementById("ver").textContent = "v" + q.get("v");
+      const EN = {
+        h1: 'One extension for<br /><em style="white-space: nowrap">Devs, PMs &amp; QA</em>',
+        sub: "Everyday testing tools, one click away in your toolbar.",
+        f0: "No more typing credentials on localhost / staging",
+        f1: "Force any A/B bucket (0–9) in one click",
+        f2: "See the deployed build right on the page",
+        f3: "Jump to the same page across markets &amp; envs",
+        f4: "GA tracking events, logged to the console",
+        cta: "Join <code>#bns-dev-extension</code> to install",
+      };
+      if (q.get("lang") === "en") {
+        document.documentElement.lang = "en";
+        for (const el of document.querySelectorAll("[data-k]"))
+          el.innerHTML = EN[el.dataset.k];
+      }
+    </script>
+  </body>
+</html>
