@@ -88,7 +88,7 @@ jobs:
             printf '%s' "$res"
           }
           upload=$(api files.getUploadURLExternal --data-urlencode "filename=$zip" -d "length=$(stat -c %s "$zip")")
-          curl -sSf --data-binary @"$zip" "$(jq -r .upload_url <<< "$upload")" > /dev/null
+          curl -sSf --retry 3 --data-binary @"$zip" "$(jq -r .upload_url <<< "$upload")" > /dev/null
           api files.completeUploadExternal \
             --data-urlencode "files=[{\"id\":\"$(jq -r .file_id <<< "$upload")\"}]" \
             --data-urlencode "channel_id=$SLACK_CHANNEL_ID" \
