@@ -1,0 +1,13 @@
+# kept out of the release zip (git archive in release.yml): colleagues get
+# the extension + README only
+test_*.js export-ignore
+e2e_harness.js export-ignore
+package.json export-ignore
+package-lock.json export-ignore
+CLAUDE.md export-ignore
+quick-lint-js.config export-ignore
+*.svg export-ignore
+.github export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+.prettierignore export-ignore

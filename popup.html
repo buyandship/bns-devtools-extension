@@ -548,7 +548,7 @@
       <div class="mod-body">
         <div class="label">Scopes</div>
         <div class="row">
-          <code>localhost</code>
+          <code>localhost (all ports)</code>
           <label class="switch"
             ><input type="checkbox" data-rule="1" data-label="localhost" /><span
               class="track"
@@ -563,8 +563,12 @@
             ></span
           ></label>
         </div>
-        <div class="label">Excluded paths</div>
+        <div class="label">Excluded paths (localhost)</div>
         <div class="chips" id="chips"></div>
+        <div class="hint">
+          Replaces any Authorization header sent to these hosts — switch
+          localhost off while another local app needs its own.
+        </div>
       </div>
     </details>
 
@@ -582,12 +586,12 @@
         <span class="grip">⋮⋮</span>
       </summary>
       <div class="mod-body">
-        <div class="label">Window event</div>
+        <div class="label">Listens for</div>
         <div class="chips"><span class="chip">event_tracking</span></div>
         <div class="hint">
-          Logs the event detail to the page console on localhost, *.buynship.com
-          and the production storefronts. Takes effect on open tabs without
-          reloading.
+          Logs each event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on
+          localhost, *.buynship.com and the storefronts. Applies to open tabs
+          live — reload them once after installing or updating.
         </div>
       </div>
     </details>
@@ -600,7 +604,7 @@
             local_rand_0to9_force
             <span
               class="info"
-              title="Sets the local_rand_0to9_force override cookie on the active BNS tab (localhost, staging, production storefronts) and reloads it. The storefronts use it as the bucket while local_rand_0to9 itself keeps the server-assigned value. Toggle off deletes the override, so the server-assigned bucket applies again."
+              title="Forces your A/B bucket on this site: sets the local_rand_0to9_force cookie and reloads the tab. Switching on keeps your current bucket until you pick a digit. The status line shows your server-assigned bucket, which forcing doesn't change. Toggle off to go back to it."
               >ⓘ</span
             >
           </div>
@@ -642,12 +646,10 @@
           ><span class="chip">2019</span><span class="chip">MCR</span>
         </div>
         <div class="hint">
-          Pins a repo: version badge to the bottom of test-*.buynship.com, the
-          regional mo/au/uk/ae/global storefronts and the production storefronts
-          — not localhost or /wp-admin pages. Click the badge to hide it for
-          that site in that tab (until the tab closes); flipping the toggle off
-          and on brings it back in open storefront tabs. Takes effect on open
-          tabs without reloading.
+          Shows the deployed repo and build at the bottom of staging (test-*)
+          and storefront pages — not localhost or /wp-admin. Click the badge to
+          hide it in that tab; toggle off and on to bring it back. Applies to
+          open tabs live — reload them once after installing or updating.
         </div>
       </div>
     </details>

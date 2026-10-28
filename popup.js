@@ -27,8 +27,12 @@ const siteReady = (async () => {
     // which Basic Auth rule covers this host (site-scope.js, null = none)
     authRule: url ? authRuleFor(url.hostname) : null,
     // Build Version badge scope: test-* staging + production storefronts,
-    // never localhost (badgeCovers, site-scope.js)
-    badgeCovered: isBns && badgeCovers(url.hostname),
+    // never localhost (badgeCovers, site-scope.js) nor /wp-admin (the
+    // manifest's exclude_matches keeps the content script off it)
+    badgeCovered:
+      isBns &&
+      badgeCovers(url.hostname) &&
+      !url.pathname.startsWith("/wp-admin"),
   };
 })();
 
@@ -38,7 +42,7 @@ function lockCard(card) {
   for (const el of card.querySelectorAll("input, button")) el.disabled = true;
   // the Market Switcher card has no toggle (an action, not a state)
   const sw = card.querySelector("summary .switch");
-  if (sw) sw.title = "not available on this site";
+  if (sw) sw.title = "not available here";
 }
 
 // One status strip for the whole popup: green dot + host when at least one
@@ -85,20 +89,6 @@ async function initAuth() {
     ":",
   )[0];
 
-  // default icon only — bg.js owns the tab-scoped overrides (grey out of
-  // scope, plain where no auth rule covers the host); this card is only
-  // unlocked on covered tabs, which have no override, so the swap shows
-  // through live. Keep the paths + title template in sync with bg.js
-  // refreshIcon.
-  async function refreshIcon(on) {
-    await chrome.action.setIcon({
-      path: on ? "icon-dot-128.png" : "icon-128.png",
-    });
-    await chrome.action.setTitle({
-      title: `BNS DevTools — Basic Auth ${on ? "ON" : "OFF"}`,
-    });
-  }
-
   function renderAuth(on) {
     $("#auth").classList.toggle("off", !on);
     const scopes = scopeInputs()
@@ -106,7 +96,7 @@ async function initAuth() {
       .map((i) => i.dataset.label);
     $("#summary").textContent = SITE.authRule
       ? `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`
-      : "not available on this site";
+      : "not available here";
     renderHero();
   }
 
@@ -127,6 +117,13 @@ async function initAuth() {
           Number(input.dataset.rule),
         ],
       });
+      // mirrored for bg.js: DNR forgets disabled rules on every update, and
+      // the write also triggers bg.js's toolbar icon refresh
+      await chrome.storage.local.set({
+        authDisabledRules: scopeInputs()
+          .filter((i) => !i.checked)
+          .map((i) => Number(i.dataset.rule)),
+      });
       renderAuth($("#master").checked);
     };
   }
@@ -136,8 +133,9 @@ async function initAuth() {
     await chrome.declarativeNetRequest.updateEnabledRulesets(
       on ? { enableRulesetIds: [RULESET] } : { disableRulesetIds: [RULESET] },
     );
+    // same mirror as the scope switches (bg.js restoreAuth / refreshAll)
+    await chrome.storage.local.set({ authOn: on });
     renderAuth(on);
-    await refreshIcon(on);
   };
 
   if (!SITE.authRule) lockCard($("#auth"));
@@ -150,9 +148,9 @@ async function initEvents() {
     $("#events").classList.toggle("off", !on);
     $("#ec-summary").textContent = SITE.isBns
       ? on
-        ? "logging event_tracking"
+        ? "logging → page console"
         : "off — event_tracking"
-      : "not available on this site";
+      : "not available here";
     renderHero();
   }
 
@@ -230,7 +228,14 @@ async function initAb() {
       return;
     }
     if (e.target.checked) {
-      await setBucket("0");
+      // pin the server-assigned bucket, so switching on changes nothing
+      // until a digit is picked (0 when the tab has none)
+      const rand = await chrome.cookies.get({
+        url: abOrigin,
+        name: RAND,
+        storeId,
+      });
+      await setBucket(/^\d$/.test(rand?.value) ? rand.value : "0");
     } else {
       await chrome.cookies.remove({ url: abOrigin, name: COOKIE, storeId });
       await chrome.tabs.reload(SITE.tabId);
@@ -239,7 +244,7 @@ async function initAb() {
   };
 
   if (!abOrigin) {
-    $("#ab-summary").textContent = "not available on this site";
+    $("#ab-summary").textContent = "not available here";
     lockCard($("#ab"));
     renderAb(null);
     return;
@@ -262,20 +267,21 @@ async function initBadge() {
     siteReady,
   ]);
   const covered = SITE.badgeCovered;
-  // the tab's detected version, e.g. "2024: v166" — null when the page has
-  // none or the content script isn't there (tab predates an extension reload)
+  // the tab's detected version, e.g. "2024: v166". No answer at all means
+  // the content script isn't there: Chrome doesn't inject into tabs opened
+  // before the extension was installed or updated
   const version = covered
     ? await chrome.tabs
         .sendMessage(SITE.tabId, "bv-version")
-        .then((r) => r && `${r.repo}: ${r.version}`)
-        .catch(() => null)
+        .then((r) => (r ? `${r.repo}: ${r.version}` : "no build found"))
+        .catch(() => "reload to detect")
     : null;
 
   function renderBadge(on) {
     $("#bv").classList.toggle("off", !on);
     $("#bv-summary").textContent = covered
-      ? `${on ? "" : "off — "}${version ?? "repo: version"}`
-      : "not available on this site";
+      ? `${on ? "" : "off — "}${version}`
+      : "not available here";
     renderHero();
   }
 
@@ -328,7 +334,7 @@ async function initMarkets() {
         env === here.env && b.dataset.code === here.market,
       );
     $("#mkt-summary").textContent = !SITE.isBns
-      ? "not available on this site"
+      ? "not available here"
       : here.env === "local"
         ? `localhost · ${url.pathname}`
         : here.env

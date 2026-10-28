@@ -61,7 +61,7 @@ new features slot in without redesign.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
   dashed border), every control disabled, and the status line replaced by
-  an italic "not available on this site". Per-site coverage comes from
+  an italic "not available here". Per-site coverage comes from
   `SITE`/`siteReady` in `popup.js` — new cards must decide their coverage
   there, call `lockCard()` when out of scope, and add their toggle to
   `renderHero()`'s `anyActive` check (deliberately not a generic DOM

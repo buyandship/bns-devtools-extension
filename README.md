@@ -7,11 +7,13 @@ toggle (the Market Switcher, an action rather than a state, has none):
 - **Basic Auth** — injects the test-env Basic Auth gate header
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
   you never retype the credentials. Per-scope switches (`localhost` /
-  `test-*.buynship.com`) plus the excluded paths. The toolbar icon
-  mirrors this card's toggle: green dot on the logo = ON, plain logo =
-  OFF. On tabs the extension can't touch at all (non-BNS sites,
-  `chrome://` pages) the whole icon greys out instead — same meaning as
-  the popup's "not a BNS site — extension inactive" line.
+  `test-*.buynship.com`) plus the excluded paths. The `localhost` scope
+  covers every port and _replaces_ any `Authorization` header sent there —
+  switch it off while another local app needs its own. The toolbar icon
+  shows it per tab: green dot = Basic Auth injecting on this tab; plain
+  logo = off, or Basic Auth doesn't apply here (production storefronts);
+  grey = not a BNS site (`chrome://` pages included) — same meaning as the
+  popup's "not a BNS site — extension inactive" line.
 - **Event Console** — logs `event_tracking` CustomEvents (the GA
   tracking events the web repos dispatch via `createCustomEvent`) to the
   page console. Each event is one collapsed group line —
@@ -22,13 +24,16 @@ toggle (the Market Switcher, an action rather than a state, has none):
   Works on `localhost`, `*.buynship.com` and the production
   storefronts (`*.buyandship.today` etc. — full list under Configure);
   toggling takes effect on already-open tabs without a reload (content
-  script `event-console.js`, gated by `chrome.storage.local`).
-- **local_rand_0to9_force** — one-tap 0–9 row that sets the `local_rand_0to9_force`
+  script `event-console.js`, gated by `chrome.storage.local`) — except
+  tabs opened before the extension was installed or updated, which need
+  one reload.
+- **A/B bucket (`local_rand_0to9_force`)** — one-tap 0–9 row that sets the `local_rand_0to9_force`
   override cookie (the storefronts — revamp2024/2023/2019, bns-web-member —
   read it as the experiment bucket ahead of the real `local_rand_0to9`, which
   keeps the server-assigned `X-Rand-Group` value) on the active
   `localhost`/`buynship.com`/production-storefront tab, then
-  reloads it. Toggle OFF
+  reloads it. Toggle ON pins your current server-assigned bucket (0 if
+  there is none), so nothing changes until you pick a digit; toggle OFF
   deletes the cookie so the server-assigned bucket applies again. The
   card's status line shows the current `local_rand_0to9` value read-only
   (it doesn't change while forcing — the storefront just reads the
@@ -51,7 +56,9 @@ toggle (the Market Switcher, an action rather than a state, has none):
   toggle off and on to bring it back in open storefront tabs.
   Toggling takes effect on open tabs without a reload
   (content script `build-version.js`, gated by `chrome.storage.local`,
-  ON by default).
+  ON by default) — tabs opened before an install or update need one
+  reload first; until then the card's status line says "reload to
+  detect".
 - **Market Switcher** — opens the current path on another market or
   environment: `test-<market>.buynship.com` for staging, the storefront
   domain for production (14 markets; the table is `MARKETS` in
@@ -79,11 +86,15 @@ Get the folder: download the latest `bns-devtools-v<version>.zip` from the
 1. Open `chrome://extensions`
 2. Turn on **Developer mode** (top right) — and leave it on: since Chrome
    134, switching it off disables every unpacked extension
-3. **Load unpacked** → select the folder
+3. **Load unpacked** → select the `bns-devtools-extension` folder (the one
+   containing `manifest.json` — Windows' "Extract All" wraps it in an
+   extra `bns-devtools-v<version>` folder)
 4. Pin "BNS DevTools" via the puzzle-piece toolbar menu
-5. For the A/B card in incognito windows: the extension's card →
+5. To use it in incognito windows at all: the extension's card →
    **Details** → **Allow in Incognito** (per user; no Chrome policy can
    pre-set it)
+6. Reload any BNS tabs that were already open — Chrome doesn't add the
+   Event Console / Build Version scripts to them
 
 The extension ID is pinned by `key` in `manifest.json`, so it is the same
 for every checkout and survives moving or re-downloading the folder — don't
@@ -99,15 +110,20 @@ to the `#bns-dev-extension` Slack channel as a zip. The popup header shows the
 running version, so "am I on the latest?" is a glance at the popup versus
 the last post.
 
-To update: download the new zip, replace the folder's contents in place
-with its `bns-devtools-extension/` contents (or `git pull`), then hit the
-refresh icon on the extension's card in `chrome://extensions`.
+To update: download the new zip, unzip it, swap the new
+`bns-devtools-extension` folder in at the old path (or `git pull`), click
+the ⟳ refresh icon on BNS DevTools in `chrome://extensions` — don't
+**Remove** it, that wipes your settings — then reload open BNS tabs.
+Your Basic Auth switches survive the update: Chrome resets them to the
+manifest default on every update, so `bg.js` re-applies the choices
+`popup.js` mirrors into `chrome.storage.local`.
 
 ## Release
 
 Bump `version` in `manifest.json` and push to `main`.
 `.github/workflows/release.yml` then runs the dependency-free tests, zips
-the committed tree (`git archive`), posts it to Slack with the
+the committed tree (`git archive`, minus the dev files `.gitattributes`
+marks `export-ignore`), posts it to Slack with the
 `feat`/`fix`/`perf` commit subjects since the last release, and tags
 `v<version>`. A version that already has a tag never posts again, so
 ordinary pushes post nothing. A failed post leaves no tag: fix the cause
@@ -139,7 +155,7 @@ differences are deliberate; Basic Auth is intentionally narrower):
   match patterns can't express `test-*.` — and `badgeCovers` in
   `site-scope.js` draws the buynship.com line at runtime (`popup.js`
   locks the card from the same predicate)
-- **local_rand_0to9_force** → `manifest.json` (`host_permissions`) —
+- **A/B bucket** → `manifest.json` (`host_permissions`) —
   `popup.js` (`siteReady`) matches the active tab's host against that
   list via `site-scope.js` (`hostInScope`), so there is no separate list
   to sync. Deliberately not `chrome.permissions.contains()`: the
@@ -153,7 +169,8 @@ Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
 - **Rules 1 & 4** — the injection, one rule per scope (1 = localhost,
   4 = `test-*.buynship.com`) so the popup can toggle each scope
-  individually via `updateStaticRules` (persists across restarts).
+  individually via `updateStaticRules` (Chrome keeps that across
+  restarts but not updates — `bg.js` `restoreAuth` re-applies it).
   `value` holds the credential (base64 of `user:pass`; regenerate with
   `printf 'user:pass' | base64` — keep it identical in both rules,
   `test_rules.js` enforces this).
@@ -192,6 +209,9 @@ forwards it to a production host, or (b) the request carries its own
 - `node test_market.e2e.js` (also run by `npm run test:e2e`) — the Market
   Switcher over a real incognito window: a plain click must navigate the
   incognito tab, ⌘-click must open the new tab in the incognito window.
+- `node test_auth_persist.e2e.js` (also run by `npm run test:e2e`) — the
+  toolbar icon follows the Basic Auth scope switches, and the switches
+  survive an extension update (`chrome.runtime.reload()`, same as ⟳).
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.

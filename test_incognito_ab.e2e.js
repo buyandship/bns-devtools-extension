@@ -94,12 +94,20 @@ runIncognitoTest(async ({ ext, sitePage, SITE, openPopup, sleep }) => {
     regularJarOff?.value ?? "(unset)",
   );
 
+  // toggle back ON — pins the server-assigned bucket (the incognito jar's
+  // local_rand_0to9=4), not 0
+  await popup.evaluate(`document.querySelector('#ab-toggle').click()`);
+  await sleep(1500); // cookies.get + cookies.set + tabs.reload
+  const pageCookieOn = await sitePage.evaluate(() => document.cookie);
+  console.log("after toggle on — incognito page cookie:", pageCookieOn);
+
   return (
     shownOnOpen === "(none)" && // didn't display the regular jar's "3"
     shownRand === `${RAND}=4` && // status line shows the incognito jar's bucket
     pageCookie.includes(`${COOKIE}=7`) && // switch reached the page
     regularJar?.value === "3" && // regular jar untouched
     !pageCookieOff.includes(COOKIE) && // toggle off removed the right cookie
-    regularJarOff?.value === "3" // ...and left the regular jar alone
+    regularJarOff?.value === "3" && // ...and left the regular jar alone
+    pageCookieOn.includes(`${COOKIE}=4`) // toggle on kept the server bucket
   );
 });
