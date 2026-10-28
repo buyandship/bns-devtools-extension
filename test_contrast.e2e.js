@@ -10,9 +10,11 @@
 // extension install: the popup is a plain page once chrome.* is stubbed.
 // Run: npm run test:contrast   (needs Node >= 22 + npx playwright install chromium)
 const { chromium } = require("playwright");
+const fs = require("fs");
 const path = require("path");
 
 const POPUP = "file://" + path.join(__dirname, "popup.html");
+const RULES = fs.readFileSync(path.join(__dirname, "rules.json"), "utf8");
 const FLOOR = 4.5;
 
 // documented exception: white on --orange #f97316 is 2.80:1 and the accent is
@@ -21,7 +23,7 @@ const BRAND = "rgb(249, 115, 22)";
 
 // enough of chrome.* for popup.js to reach the end of its init; the card
 // states themselves are forced below rather than coaxed out of the stub
-const stub = (scheme) => {
+const stub = ({ scheme, rules }) => {
   const store = { theme: scheme, eventConsole: true, buildBadge: true };
   const get = async (d) =>
     typeof d === "string"
@@ -33,7 +35,13 @@ const stub = (scheme) => {
           );
   globalThis.chrome = {
     runtime: {
-      getURL: (p) => "./" + p,
+      // fetch() of a file:// rules.json fails, and initAuth would reject
+      // silently (Promise.allSettled) — leaving the Basic Auth card's status
+      // line and path chips unrendered and unmeasured
+      getURL: (p) =>
+        p === "rules.json"
+          ? "data:application/json," + encodeURIComponent(rules)
+          : "./" + p,
       getManifest: () => ({ host_permissions: ["https://*.buynship.com/*"] }),
     },
     tabs: {
@@ -137,7 +145,7 @@ const STATES = [
         colorScheme: scheme,
         viewport: { width: 400, height: 900 },
       });
-      await page.addInitScript(stub, scheme);
+      await page.addInitScript(stub, { scheme, rules: RULES });
       await page.goto(POPUP);
       await page.waitForFunction(
         () => !document.body.classList.contains("preload"),
