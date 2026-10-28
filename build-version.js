@@ -9,10 +9,6 @@
 // file — draws the line at runtime).
 // Ported from the bns-build-version.user.js Tampermonkey script.
 const BADGE_ID = "bns-appversion-badge";
-// click-to-hide scope: set in the tab's sessionStorage, so it survives
-// reloads and SPA navigations but dies with the tab; flipping the popup
-// toggle off→on clears it (the deliberate "bring it back" path)
-const HIDDEN_KEY = "bns-appversion-hidden";
 
 // The 2024 repo (Nuxt) serializes its runtime config into an inline
 // <script> — window.__NUXT__.config={…appVersion:"v166"…}. The isolated
@@ -131,7 +127,7 @@ function render(result) {
   badge.id = BADGE_ID;
   badge.textContent =
     result === null ? "(not found)" : `${result.repo}: ${result.version}`;
-  badge.title = "Click to hide in this tab · select text to copy";
+  badge.title = "Click to hide until reload · select text to copy";
   applyLayout(badge);
   badge.addEventListener("mouseenter", () => (badge.style.opacity = "1"));
   badge.addEventListener(
@@ -141,7 +137,7 @@ function render(result) {
   badge.addEventListener("click", () => {
     // a drag-select copies the version; only a plain click dismisses
     if (getSelection().toString()) return;
-    sessionStorage.setItem(HIDDEN_KEY, "1");
+    // not persisted: a reload (fresh content script) brings it back;
     // stop(), not remove(): the retry timer would resurrect the badge
     stop();
   });
@@ -163,7 +159,6 @@ function run() {
   // XML pages (sitemap.xml, feeds): createElement yields style-less
   // XML-namespace elements there, so the badge can't render — skip
   if (document.contentType !== "text/html") return;
-  if (sessionStorage.getItem(HIDDEN_KEY)) return; // hidden in this tab
   stop(); // toggle off→on: drop any leftover badge/timer before re-detecting
   const result = detectRepo();
   render(result);
@@ -205,7 +200,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (changes.buildBadge) {
     if (changes.buildBadge.newValue) {
-      sessionStorage.removeItem(HIDDEN_KEY);
       run();
     } else {
       stop();

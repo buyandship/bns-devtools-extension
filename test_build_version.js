@@ -4,8 +4,7 @@
 // content script deliberately skips localhost, so a local server can't
 // exercise it). Covers: 2024 detection from the Nuxt inline config text,
 // the default-ON storage read, the storage.onChanged live toggle both
-// ways, the live layout switch, the tab-scoped click-to-hide (survives
-// reload, cleared by toggle off→on), the host scope (test-* staging shows
+// ways, the live layout switch, click-to-hide (back after a reload), the host scope (test-* staging shows
 // it, other buynship.com hosts don't), and that localhost stays badge-free.
 // Uses the repo's playwright dev dependency (package.json; setup once with
 // `npm install && npx playwright install chromium`).
@@ -112,19 +111,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!(await becomes(badgeLeft, "50%")))
       failures.push("center layout did not apply live");
 
-    // click-to-hide is tab-scoped: survives a reload, cleared by toggle
-    // off→on (the "bring it back" path)
+    // click-to-hide lasts until reload only
     await page.click(`#${BADGE}`);
     if (!(await badgeBecomes(null)))
       failures.push("click did not hide the badge");
     await page.reload();
-    await wait(600);
-    if ((await badgeText()) !== null)
-      failures.push("hidden badge returned after reload");
-    await setFlag(false);
-    await setFlag(true);
     if (!(await badgeBecomes("2024: v999-test")))
-      failures.push("toggle off→on did not clear the tab hide");
+      failures.push("hidden badge did not return after reload");
 
     // host scope: test-* staging shows the badge; other buynship.com
     // hosts load the content script but badgeCovers stops the render

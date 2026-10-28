@@ -50,10 +50,8 @@ toggle (the Market Switcher, an action rather than a state, has none):
   hosts and the production storefronts (incl. `*.buynship.vn` and the
   regional `mo`/`au`/`uk`/`ae`/`global.buynship.com`) —
   deliberately not `localhost` (a dev server has no deployed build)
-  nor other `buynship.com` hosts. Click the badge to hide it for that site in
-  that tab — the hide survives reloads and navigation
-  (`sessionStorage`) and ends when the tab closes; flip the card's
-  toggle off and on to bring it back in open storefront tabs.
+  nor other `buynship.com` hosts. Click the badge to hide it until the page
+  reloads; flipping the card's toggle off and on also brings it back.
   Toggling takes effect on open tabs without a reload
   (content script `build-version.js`, gated by `chrome.storage.local`,
   ON by default) — tabs opened before an install or update need one
