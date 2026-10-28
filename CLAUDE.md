@@ -19,10 +19,14 @@ add a `test_<tool>.e2e.js` scenario against it — `test_incognito_ab.e2e.js`
 Format with `npx prettier --write .` (default config; `.prettierignore`
 excludes Chrome's `_metadata/`) before committing.
 
-Distribution is the private GitHub repo + Load unpacked (decided 2026-09
-over the Web Store: fee + review for a dozen users); releases are announced
-by hand in Slack. The manifest `key` pins the extension ID;
-keep it.
+Distribution is Load unpacked (decided 2026-09 over the Web Store: fee +
+review for a dozen users) from a zip that `.github/workflows/release.yml`
+posts to the `#bns-dev-extension` Slack channel (chosen 2026-10 so
+teammates need no repo access). It runs on any push to `main` touching
+`manifest.json` and posts when that `version` has no `v<version>` tag yet —
+so releasing = bumping `version`, and an untagged version goes out with the
+next `manifest.json` edit even without a bump.
+The manifest `key` pins the extension ID; keep it.
 
 ## Popup design — fixed, do not redesign
 

@@ -71,8 +71,10 @@ injection.
 
 ## Install
 
-Get the folder: **Code → Download ZIP** on the repo (or `git clone`) and
-unzip it somewhere it can stay — Chrome loads it from that path.
+Get the folder: download the latest `bns-devtools-v<version>.zip` from the
+`#bns-dev-extension` Slack channel (no repo access needed; repo members can
+`git clone` instead) and unzip it somewhere it can stay — Chrome loads the
+`bns-devtools-extension` folder from that path.
 
 1. Open `chrome://extensions`
 2. Turn on **Developer mode** (top right) — and leave it on: since Chrome
@@ -92,17 +94,31 @@ half exists; unpacked loads never need the private key.
 
 Unpacked extensions don't auto-update — Chrome only fetches updates for
 Web Store or policy-installed ones, and the Web Store route was rejected
-2026-09 (fee + review for a dozen users). Releases are announced in the
-`#bns-devtools` Slack channel instead: bump `version` in `manifest.json`,
-push to `main`, then post the version, what changed and the Download ZIP
-link there. (Optional: the GitHub Slack app can post GitHub Releases for
-you — `/github subscribe buyandship/bns-devtools-extension releases` in the
-channel.) The popup header shows the running version, so "am I on the
-latest?" is a glance at the popup versus the last post.
+2026-09 (fee + review for a dozen users). Instead, CI posts each release
+to the `#bns-dev-extension` Slack channel as a zip. The popup header shows the
+running version, so "am I on the latest?" is a glance at the popup versus
+the last post.
 
-To update: download the ZIP again (or `git pull`), replace the folder's
-contents in place, then hit the refresh icon on the extension's card in
-`chrome://extensions`.
+To update: download the new zip, replace the folder's contents in place
+with its `bns-devtools-extension/` contents (or `git pull`), then hit the
+refresh icon on the extension's card in `chrome://extensions`.
+
+## Release
+
+Bump `version` in `manifest.json` and push to `main`.
+`.github/workflows/release.yml` then runs the dependency-free tests, zips
+the committed tree (`git archive`), posts it to Slack with the
+`feat`/`fix`/`perf` commit subjects since the last release, and tags
+`v<version>`. A version that already has a tag never posts again, so
+ordinary pushes post nothing. A failed post leaves no tag: fix the cause
+and rerun it from the Actions tab (**Run workflow**) — also how a version
+that was never bumped through a push (the first one) goes out.
+
+One-time setup: the Slack app's bot token (`files:write` scope) as the repo
+secret `SLACK_BOT_TOKEN`, the channel ID as the repo variable
+`SLACK_CHANNEL_ID`, and the bot invited to the channel
+(`/invite @<app name>`) — without the invite the upload fails with
+`not_in_channel`.
 
 ## Configure
 
@@ -202,7 +218,8 @@ rsvg-convert -w 128 -h 128 icon-grey.svg -o icon-grey-128.png
 
 ## Sharing
 
-Point colleagues at this repo — **Install** above is the whole flow, and
-**Update** keeps them current. If you hand over a zip by hand instead,
-exclude `_metadata/` — Chrome creates that folder itself and refuses to
+Point colleagues at the `#bns-dev-extension` Slack channel — **Install**
+above is the whole flow, and **Update** keeps them current. The CI zip
+never contains `_metadata/` (it is untracked); if you hand over a zip by
+hand instead, exclude it — Chrome creates that folder itself and refuses to
 load an unpacked extension that contains one.

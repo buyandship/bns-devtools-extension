@@ -1,0 +1,86 @@
+name: Release
+
+# Bumping "version" in manifest.json and pushing to main is the release
+# signal: zip the tree, post it to the Slack channel, then tag v<version> so
+# the same version never posts twice. Teammates install from the Slack zip,
+# so they need no repo access. Run it manually to post a version that has no
+# tag yet (the first release, or a retry after a failed post).
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags + history for the changelog
+
+      - id: version
+        run: |
+          version=$(jq -r .version manifest.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::notice::v$version is already released — bump version in manifest.json to release"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ponytail: only the dependency-free tests; the rest need Playwright + Chromium
+      - if: steps.version.outputs.released != 'true'
+        run: node test_rules.js && node test_site_scope.js
+
+      - if: steps.version.outputs.released != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+        run: |
+          set -u
+          : "${SLACK_BOT_TOKEN:?set the SLACK_BOT_TOKEN repo secret}"
+          : "${SLACK_CHANNEL_ID:?set the SLACK_CHANNEL_ID repo variable}"
+
+          zip="bns-devtools-v$VERSION.zip"
+          git archive --format=zip --prefix=bns-devtools-extension/ -o "$zip" HEAD
+
+          # User-facing commits since the last release, escaped for Slack mrkdwn
+          prev=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)
+          if [ -n "$prev" ]; then
+            changes=$(git log --no-merges --format='• %s' "$prev..HEAD" |
+              grep -E '^• (feat|fix|perf)(\(.+\))?!?:' || true)
+            changes=${changes:-Maintenance release.}
+          else
+            changes="First release posted by CI."
+          fi
+          changes=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$changes")
+          msg="*BNS DevTools v$VERSION*
+          $changes
+
+          Update: replace your folder's contents with this zip's, then hit ⟳ on BNS DevTools in chrome://extensions. First install: README.md inside the zip."
+
+          # Slack replies 200 with ok:false on errors, so check the body
+          api() {
+            local res
+            res=$(curl -sS -H "Authorization: Bearer $SLACK_BOT_TOKEN" "https://slack.com/api/$1" "${@:2}")
+            if ! jq -e .ok <<< "$res" > /dev/null; then
+              echo "::error::Slack $1 failed: $res" >&2
+              return 1
+            fi
+            printf '%s' "$res"
+          }
+          upload=$(api files.getUploadURLExternal --data-urlencode "filename=$zip" -d "length=$(stat -c %s "$zip")")
+          curl -sSf --data-binary @"$zip" "$(jq -r .upload_url <<< "$upload")" > /dev/null
+          api files.completeUploadExternal \
+            --data-urlencode "files=[{\"id\":\"$(jq -r .file_id <<< "$upload")\"}]" \
+            --data-urlencode "channel_id=$SLACK_CHANNEL_ID" \
+            --data-urlencode "initial_comment=$msg" > /dev/null
+
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
