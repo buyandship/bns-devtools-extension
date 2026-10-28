@@ -57,16 +57,25 @@ jobs:
             changes=$(git log --no-merges --format='• %s' "$prev..HEAD" |
               grep -E '^• (feat|fix|perf)(\(.+\))?!?:' |
               sed -E 's/^• [a-z]+(\([^)]*\))?!?: /• /' || true)
-            changes=${changes:-Maintenance release.}
+            changes=${changes:-• Under-the-hood changes only — nothing new to notice.}
           else
-            changes="First release posted by CI."
+            changes="• First release."
           fi
-          changes=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$changes")
-          msg="*BNS DevTools v$VERSION*
-          $changes
+          # ponytail: a section's text caps at 3000 chars; a longer changelog is cut
+          changes=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$changes" | head -c 2900)
 
-          Update: unzip, swap the new bns-devtools-extension folder in at the old path, click ⟳ on BNS DevTools in chrome://extensions (don't Remove — that wipes your settings), then reload open BNS tabs.
-          New here? Unzip somewhere permanent → chrome://extensions → Developer mode on → Load unpacked → pick the bns-devtools-extension folder. Full steps: README.md inside the zip."
+          # Header + changelog, then the how-to as small grey context lines.
+          # Slack drops blocks whenever initial_comment is sent, so there is none.
+          blocks=$(jq -nc --arg v "$VERSION" --arg changes "$changes" '[
+            {type: "header", text: {type: "plain_text", emoji: true,
+              text: ":package: BNS DevTools v\($v)"}},
+            {type: "section", text: {type: "mrkdwn",
+              text: "*What\u2019s new*\n\($changes)"}},
+            {type: "context", elements: [{type: "mrkdwn",
+              text: ":arrows_counterclockwise: *Update:* unzip, swap the new `bns-devtools-extension` folder in at the old path, click ⟳ on BNS DevTools in `chrome://extensions`, then reload open BNS tabs. Don\u2019t click *Remove* — that wipes your settings."}]},
+            {type: "context", elements: [{type: "mrkdwn",
+              text: ":wave: *New here?* Unzip somewhere permanent → `chrome://extensions` → turn on *Developer mode* → *Load unpacked* → pick the `bns-devtools-extension` folder. Full steps: `README.md` inside the zip."}]}
+          ]')
 
           # Slack replies 200 with ok:false on errors, so check the body
           api() {
@@ -83,7 +92,7 @@ jobs:
           api files.completeUploadExternal \
             --data-urlencode "files=[{\"id\":\"$(jq -r .file_id <<< "$upload")\"}]" \
             --data-urlencode "channel_id=$SLACK_CHANNEL_ID" \
-            --data-urlencode "initial_comment=$msg" > /dev/null
+            --data-urlencode "blocks=$blocks" > /dev/null
 
           git tag "v$VERSION"
           git push origin "v$VERSION"
