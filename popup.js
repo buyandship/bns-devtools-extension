@@ -84,18 +84,13 @@ async function initAuth() {
   ]);
   const initialOn = enabledRulesets.includes(RULESET);
 
-  const inject = rules.find((r) => r.action.type === "modifyHeaders");
-  const user = atob(inject.action.requestHeaders[0].value.split(" ")[1]).split(
-    ":",
-  )[0];
-
   function renderAuth(on) {
     $("#auth").classList.toggle("off", !on);
     const scopes = scopeInputs()
       .filter((i) => i.checked)
       .map((i) => i.dataset.label);
     $("#summary").textContent = SITE.authRule
-      ? `${on ? "" : "off — "}${user}:•••• on ${scopes.join(", ") || "nothing"}`
+      ? `${on ? "" : "off — "}${scopes.join(", ") || "no scopes"}`
       : "not available here";
     renderHero();
   }
