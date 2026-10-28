@@ -103,14 +103,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       failures.push("badge did not return on live-toggle on");
 
     // layout switch restyles the visible badge live (default is the
-    // centered pill, left 50%; corner tab sits flush at left 0)
+    // corner tab, flush at left 0; centered pill sits at left 50%)
     await sw.evaluate(() =>
-      chrome.storage.local.set({ badgeLayout: "corner" }),
+      chrome.storage.local.set({ badgeLayout: "center" }),
     );
     const badgeLeft = () =>
       page.evaluate((id) => document.getElementById(id)?.style.left, BADGE);
-    if (!(await becomes(badgeLeft, "0px")))
-      failures.push("corner layout did not apply live");
+    if (!(await becomes(badgeLeft, "50%")))
+      failures.push("center layout did not apply live");
 
     // click-to-hide is tab-scoped: survives a reload, cleared by toggle
     // off→on (the "bring it back" path)

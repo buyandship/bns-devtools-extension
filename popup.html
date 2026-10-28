@@ -532,7 +532,7 @@
       <div class="hero-sub" id="hero-sub"></div>
     </div>
 
-    <details class="module" id="auth" open>
+    <details class="module" id="auth">
       <summary>
         <div class="mod-icon">🔑</div>
         <div class="mod-text">
@@ -568,30 +568,6 @@
         <div class="hint">
           Replaces any Authorization header sent to these hosts — switch
           localhost off while another local app needs its own.
-        </div>
-      </div>
-    </details>
-
-    <details class="module" id="events">
-      <summary>
-        <div class="mod-icon">📡</div>
-        <div class="mod-text">
-          <div class="t">Event Console</div>
-          <div class="s" id="ec-summary"></div>
-        </div>
-        <label class="switch"
-          ><input type="checkbox" id="ec" /><span class="track"></span
-        ></label>
-        <span class="chev">▶</span>
-        <span class="grip">⋮⋮</span>
-      </summary>
-      <div class="mod-body">
-        <div class="label">Listens for</div>
-        <div class="chips"><span class="chip">event_tracking</span></div>
-        <div class="hint">
-          Logs each event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on
-          localhost, *.buynship.com and the storefronts. Applies to open tabs
-          live — reload them once after installing or updating.
         </div>
       </div>
     </details>
@@ -681,6 +657,30 @@
         <div class="mkt-grid" id="mkt-grid"></div>
         <div class="hint" id="mkt-hint">
           Click opens here · ⌘/Ctrl-click opens a background tab
+        </div>
+      </div>
+    </details>
+
+    <details class="module" id="events">
+      <summary>
+        <div class="mod-icon">📡</div>
+        <div class="mod-text">
+          <div class="t">Event Console</div>
+          <div class="s" id="ec-summary"></div>
+        </div>
+        <label class="switch"
+          ><input type="checkbox" id="ec" /><span class="track"></span
+        ></label>
+        <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
+      </summary>
+      <div class="mod-body">
+        <div class="label">Listens for</div>
+        <div class="chips"><span class="chip">event_tracking</span></div>
+        <div class="hint">
+          Logs each event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on
+          localhost, *.buynship.com and the storefronts. Applies to open tabs
+          live — reload them once after installing or updating.
         </div>
       </div>
     </details>

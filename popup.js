@@ -258,7 +258,7 @@ async function initAb() {
 // --- Build Version: repo/version badge, test-* staging + storefronts ---
 async function initBadge() {
   const [{ buildBadge, badgeLayout }] = await Promise.all([
-    chrome.storage.local.get({ buildBadge: true, badgeLayout: "center" }),
+    chrome.storage.local.get({ buildBadge: true, badgeLayout: "corner" }),
     siteReady,
   ]);
   const covered = SITE.badgeCovered;

@@ -100,7 +100,7 @@ const LAYOUTS = {
     opacity: "0.65",
   },
 };
-let layout = "center";
+let layout = "corner";
 let lastResult = null;
 
 function applyLayout(badge) {
@@ -184,7 +184,7 @@ function run() {
 }
 
 chrome.storage.local
-  .get({ buildBadge: true, badgeLayout: "center" })
+  .get({ buildBadge: true, badgeLayout: "corner" })
   .then(({ buildBadge, badgeLayout }) => {
     layout = badgeLayout;
     if (buildBadge) run();

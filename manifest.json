@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "BNS DevTools",
   "description": "Dev tools for the BNS web repos: Basic Auth gate header, event_tracking console, A/B bucket override, build badge, market switcher",
-  "version": "1.14",
+  "version": "1.15",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA25g2gpNkauqyxmnO97nYmIl7cePyX4IrbqHk1lW8UPmB9eMB563TsBSN1OSqyUSNFvYGShtis6e3iKOYC1+db0y5DfiOPlG/aHKjzVvlMAzRzOEjwSMmuGX4Bn0FGZqKwHHuhm8Q5NXSXHIOdCM1fccSPAURB3ThsuzSfgP4iZliofS5LxCxj2g69oDRuTxEQz5nGpRQoGCdPZ5xCtaK8UFx708AziEUTu6L05fQgoQzBusr3UBDy8CeJOPT9/r5otg39ux1yaMjwOiihN4e/W3cYhgnhcmSBmtHyLD2yXJ4jzU7bmkvLTZkKd7GNEwvZApSGNtgPJEyWwFODUyECQIDAQAB",
   "minimum_chrome_version": "111",
   "permissions": [
@@ -12,13 +12,17 @@
     "storage",
     "cookies"
   ],
-  "icons": { "128": "icon-128.png" },
+  "icons": {
+    "128": "icon-128.png"
+  },
   "action": {
     "default_title": "BNS DevTools",
     "default_icon": "icon-128.png",
     "default_popup": "popup.html"
   },
-  "background": { "service_worker": "bg.js" },
+  "background": {
+    "service_worker": "bg.js"
+  },
   "host_permissions": [
     "http://localhost/*",
     "https://localhost/*",
@@ -49,7 +53,9 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "js": ["event-console.js"],
+      "js": [
+        "event-console.js"
+      ],
       "run_at": "document_start"
     },
     {
@@ -65,11 +71,22 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "exclude_matches": ["*://*/wp-admin*"],
-      "js": ["site-scope.js", "build-version.js"]
+      "exclude_matches": [
+        "*://*/wp-admin*"
+      ],
+      "js": [
+        "site-scope.js",
+        "build-version.js"
+      ]
     }
   ],
   "declarative_net_request": {
-    "rule_resources": [{ "id": "rules", "enabled": true, "path": "rules.json" }]
+    "rule_resources": [
+      {
+        "id": "rules",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
   }
 }
