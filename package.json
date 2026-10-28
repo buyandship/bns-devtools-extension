@@ -6,7 +6,7 @@
   },
   "description": "Test tooling only — the extension itself has no build step and no dependencies",
   "scripts": {
-    "test:e2e": "node test_incognito_ab.e2e.js && node test_market.e2e.js && node test_auth_persist.e2e.js",
+    "test:e2e": "node test_incognito_ab.e2e.js && node test_market.e2e.js && node test_auth_persist.e2e.js && node test_card_restore.e2e.js",
     "test:contrast": "node test_contrast.e2e.js"
   },
   "devDependencies": {

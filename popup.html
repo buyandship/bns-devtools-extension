@@ -53,6 +53,9 @@
         --ok-bg: rgba(52, 211, 153, 0.08);
         --ok-border: rgba(52, 211, 153, 0.44);
         --shadow: none;
+        /* native parts (the reserved scrollbar gutter) follow the theme;
+           without it the gutter paints white beside the dark cards */
+        color-scheme: dark;
       }
       @media (prefers-color-scheme: light) {
         :root:not([data-theme]) {
@@ -81,6 +84,7 @@
           --ok-bg: rgba(16, 185, 129, 0.1);
           --ok-border: rgba(16, 185, 129, 0.42);
           --shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
+          color-scheme: light;
         }
       }
       :root[data-theme="light"] {
@@ -109,6 +113,7 @@
         --ok-bg: rgba(16, 185, 129, 0.1);
         --ok-border: rgba(16, 185, 129, 0.42);
         --shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
+        color-scheme: light;
       }
       * {
         box-sizing: border-box;

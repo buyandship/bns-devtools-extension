@@ -428,18 +428,22 @@ async function initCards() {
   const noGhost = document.createElement("canvas");
   noGhost.width = noGhost.height = 1;
 
-  // the restore below queues toggle events too — those shouldn't scroll
-  let restoring = true;
-  setTimeout(() => (restoring = false));
   for (const d of cards) {
-    d.open = openCards[d.id] ?? d.open;
+    // the restore queues a toggle event too, which shouldn't scroll; it fires
+    // after a setTimeout(0), so skip it per card instead of by timer
+    const want = openCards[d.id] ?? d.open;
+    let restoring = want !== d.open;
+    d.open = want;
     d.addEventListener("toggle", () => {
       openCards[d.id] = d.open;
       chrome.storage.local.set({ openCards });
+      if (restoring) {
+        restoring = false;
+        return;
+      }
       // a card expanded near the bottom can overflow the popup viewport;
       // scroll just enough to fully reveal it
-      if (d.open && !restoring)
-        d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (d.open) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
 
     // one view-transition group per card so reorders slide (see dragover)

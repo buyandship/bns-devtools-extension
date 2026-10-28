@@ -44,9 +44,9 @@ toggle (the Market Switcher, an action rather than a state, has none):
   deploys ship an empty one, so an amber `Preview - <buildId>` shows
   instead), or the build number in the 2023 / 2019 / MCR asset URLs; red
   `(not found)` if nothing matches. Two layouts, picked in the popup
-  card and applied to open tabs live: a bottom-center pill (default)
-  or a dimmed bottom-left corner tab that stays clear of cookie
-  banners and chat widgets. Shows on the `test-*.buynship.com` staging
+  card and applied to open tabs live: a dimmed bottom-left corner tab
+  (default) that stays clear of cookie banners and chat widgets, or a
+  bottom-center pill. Shows on the `test-*.buynship.com` staging
   hosts and the production storefronts (incl. `*.buynship.vn` and the
   regional `mo`/`au`/`uk`/`ae`/`global.buynship.com`) —
   deliberately not `localhost` (a dev server has no deployed build)
