@@ -388,7 +388,10 @@
       }
       .switch input:disabled,
       .seg button:disabled,
-      .mkt-grid button:disabled {
+      .mkt-grid button:disabled,
+      .acct-row button:disabled,
+      .acct-add button:disabled,
+      .acct-add input:disabled {
         cursor: not-allowed;
       }
       .label {
@@ -452,7 +455,9 @@
         margin-top: 12px;
       }
       .seg button,
-      .mkt-grid button {
+      .mkt-grid button,
+      .acct-row button,
+      .acct-add button {
         font-family: ui-monospace, Menlo, monospace;
         font-size: 12px;
         flex: 1;
@@ -464,15 +469,62 @@
         border: 1px solid var(--surface-border);
       }
       .seg button.on,
-      .mkt-grid button.on {
+      .mkt-grid button.on,
+      .acct-row button.on {
         background: var(--orange);
         border-color: var(--orange);
         color: #fff;
         font-weight: 700;
       }
       .seg button:hover:not(.on),
-      .mkt-grid button:hover:not(.on) {
+      .mkt-grid button:hover:not(.on),
+      .acct-row button:hover:not(.on),
+      .acct-add button:hover {
         border-color: var(--hover-border);
+      }
+      /* Test Accounts: one row per saved account (email = log in, ✕ =
+         forget), then the add form. Orange row = the account the tab is
+         signed in as, like the market chip — not a selection */
+      .acct-row {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 4px;
+      }
+      .acct-row .use {
+        text-align: left;
+        padding: 8px 10px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .acct-row .del,
+      .acct-add button {
+        flex: none;
+        padding: 8px 11px;
+      }
+      .acct-add {
+        display: flex;
+        gap: 4px;
+        margin-top: 8px;
+      }
+      .acct-add input {
+        flex: 1;
+        min-width: 0;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--surface-border);
+        user-select: text;
+      }
+      .acct-add input::placeholder {
+        color: var(--dimmer);
+      }
+      .acct-add input:focus {
+        outline: none;
+        border-color: var(--orange);
       }
       /* Market Switcher chips: flag over code, seven per row (14 markets =
          two rows). The flag is a ::before so the button's only child is the
@@ -662,6 +714,55 @@
         <div class="mkt-grid" id="mkt-grid"></div>
         <div class="hint" id="mkt-hint">
           Click opens here · ⌘/Ctrl-click opens a background tab
+        </div>
+      </div>
+    </details>
+
+    <details class="module" id="acct">
+      <summary>
+        <div class="mod-icon">👤</div>
+        <div class="mod-text">
+          <div class="t">
+            Test Accounts
+            <span
+              class="info"
+              title="Signs localhost (MCR dev server) in as a staging test account: logs in fresh on test-<region>.buynship.com, copies the session to localhost and reloads. The region also picks which staging backend the dev server proxies to. Clicking a region keeps the current account."
+              >ⓘ</span
+            >
+          </div>
+          <div class="s" id="acct-summary"></div>
+        </div>
+        <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
+      </summary>
+      <div class="mod-body">
+        <div class="label">Region</div>
+        <div class="mkt-grid" id="acct-region"></div>
+        <div class="label">Account</div>
+        <div id="acct-list"></div>
+        <form class="acct-add" id="acct-add">
+          <input
+            type="email"
+            id="acct-email"
+            placeholder="email"
+            autocomplete="off"
+            required
+          />
+          <input
+            type="password"
+            id="acct-pass"
+            placeholder="password"
+            autocomplete="new-password"
+            required
+          />
+          <button type="submit">add</button>
+        </form>
+        <div class="seg">
+          <button id="acct-out">sign out of localhost</button>
+        </div>
+        <div class="hint" id="acct-msg">
+          Passwords are kept unencrypted in this Chrome profile — staging test
+          accounts only.
         </div>
       </div>
     </details>

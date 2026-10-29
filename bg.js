@@ -109,6 +109,196 @@ chrome.storage.onChanged.addListener((changes, area) => {
     refreshAll();
 });
 
+// Test Accounts switch (initAccounts in popup.js) runs here, not in the
+// popup: the popup document dies on blur, which would cut the sequence off
+// mid-way — dropping the staging-jar restore, or leaving localhost
+// half-switched. The service worker runs it through. It shares the regular
+// profile's jar, so the login lands there whatever the tab is — no storeId
+// on the staging calls; the localhost writes use the tab's storeId, which
+// the popup resolves (tabStoreId). The profile's own staging login is
+// snapshotted first and put back in the finally (failed logins too); only
+// the jar entries change — the new session stays valid server-side, so the
+// copy on localhost keeps working.
+async function login({ host, email, password, basic }) {
+  const staging = async () =>
+    (await chrome.cookies.getAll({ domain: host })).filter((c) =>
+      SESSION_COOKIE.test(c.name),
+    );
+  const before = await staging();
+  try {
+    const res = await fetch(`https://${host}/api/sessions`, {
+      method: "POST",
+      // must land in the jar: fetch hides Set-Cookie, so the jar is the
+      // only place the session can be read from
+      credentials: "include",
+      headers: {
+        Authorization: basic,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "Accept-Language": "en",
+      },
+      body: JSON.stringify({ provider: "basic", email, password }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(
+        `${host}: ${body.message ?? body.error?.message ?? `HTTP ${res.status}`}`,
+      );
+    }
+    const cookies = await staging();
+    if (!cookies.length)
+      throw new Error(`${host}: no session cookie came back`);
+    // the account's real id and names, asked while the new session is still
+    // in the jar: MCR keys its per-user cookies and localStorage by user_id
+    // and shows the names, and locally only learns them from the
+    // bns_dev_settings cookie
+    const me = await fetch(`https://${host}/api/users/me`, {
+      credentials: "include",
+      headers: { Authorization: basic, Accept: "application/json" },
+    });
+    const user = me.ok ? (await me.json()).data : null;
+    if (!user?.user_id)
+      throw new Error(`${host}: no user_id from /api/users/me`);
+    const { user_id, first_name, last_name, full_name } = user;
+    return { cookies, user: { user_id, first_name, last_name, full_name } };
+  } finally {
+    const url = (c) => `https://${host}${c.path}`;
+    for (const c of await staging())
+      await chrome.cookies.remove({ url: url(c), name: c.name });
+    for (const c of before)
+      await chrome.cookies.set({
+        url: url(c),
+        ...(c.hostOnly ? {} : { domain: c.domain }),
+        path: c.path,
+        name: c.name,
+        value: c.value,
+        secure: c.secure,
+        httpOnly: c.httpOnly,
+        sameSite: c.sameSite,
+        expirationDate: c.expirationDate, // undefined = session cookie
+      });
+  }
+}
+
+// The region's real values for the settings MCR's local stage otherwise
+// hardcodes (bns-web-member merges them over its defaults, see
+// getDevSettings there): country, language, currency, site URLs. Public —
+// no session, so it stays out of the jar. current_country also routes the
+// dev server's /api proxy (its vite.config.ts)
+async function regionSettings(host, basic) {
+  const res = await fetch(
+    `https://${host}/api/settings?k[]=current_country&k[]=current_language`,
+    {
+      credentials: "omit",
+      headers: { Authorization: basic, Accept: "application/json" },
+    },
+  );
+  const data = res.ok ? (await res.json()).data : null;
+  if (!data?.current_country?.id || !data.current_language)
+    throw new Error(`${host}: no current_country from /api/settings`);
+  const country = { ...data.current_country };
+  // global's ~1.6 KB list of countries would push the cookie toward its
+  // 4 KB cap; MCR reads only id/name/currency_decimal off current_country2
+  // and takes that list from all_countries
+  delete country.countries;
+  const language = data.current_language;
+  return {
+    current_country: country.id,
+    current_language: language,
+    current_country2: country,
+    root_url: country.url,
+    base_url: country.languages?.[language]?.url ?? country.url,
+  };
+}
+
+// per-user tokens MCR mints from the session, keyed by user_id. On an MCR
+// checkout that doesn't read bns_dev_settings every account shares the
+// hardcoded TWSIJELK, so one left over from the previous account would
+// silently act as that account
+const TOKEN = /^token(Buyforyou|GameEngine|ProductSharing)_/;
+const LOCAL = "http://localhost";
+
+// account null = signed out on that region. Both staging calls finish
+// before localhost is touched, so a failed switch leaves it as it was.
+// Sequential on purpose: under Promise.all a failed settings fetch would end
+// the switch while login() is still restoring the staging jar, letting the
+// queue start the next login mid-restore
+async function switchAccount({ account, region, basic, storeId, tabId }) {
+  const host = `test-${region}.buynship.com`;
+  const settings = await regionSettings(host, basic);
+  const { cookies: session, user } = account
+    ? await login({ host, ...account, basic })
+    : { cookies: [] };
+  const jar = await chrome.cookies.getAll({ domain: "localhost", storeId });
+  for (const c of jar)
+    if (
+      SESSION_COOKIE.test(c.name) ||
+      TOKEN.test(c.name) ||
+      // rewritten below; also clears the per-key bns_dev_region /
+      // _user_id / _*_name cookies older versions set
+      c.name.startsWith("bns_dev_")
+    )
+      await chrome.cookies.remove({
+        url: LOCAL + c.path,
+        name: c.name,
+        storeId,
+      });
+  // host-only on localhost, not Secure (the dev server is plain http)
+  for (const c of session)
+    await chrome.cookies.set({
+      url: LOCAL + c.path,
+      path: c.path,
+      name: c.name,
+      value: c.value,
+      httpOnly: c.httpOnly,
+      expirationDate: c.expirationDate,
+      storeId,
+    });
+  const dev = (name, value) =>
+    chrome.cookies.set({
+      url: LOCAL,
+      path: "/",
+      name,
+      value,
+      storeId,
+      expirationDate: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365,
+    });
+  // one JSON object keyed like MCR's window.BUYANDSHIP.settings, merged over
+  // its stage defaults (src/services/index.ts). The region outlives
+  // sign-out; the account's id and names don't. URI-encoded: JSON's commas
+  // and quotes aren't cookie-safe, and names can hold spaces/CJK. A missing
+  // name is "" so it shows empty rather than falling back to "Charlie"
+  const identity = account && {
+    user_id: user.user_id,
+    user_first_name: user.first_name ?? "",
+    user_last_name: user.last_name ?? "",
+    user_full_name: user.full_name ?? "",
+  };
+  await dev(
+    "bns_dev_settings",
+    encodeURIComponent(JSON.stringify({ ...settings, ...identity })),
+  );
+  if (account) await dev("bns_dev_account", account.email);
+  await chrome.tabs.reload(tabId);
+}
+
+// One switch at a time across every popup: two logins through the one
+// staging jar snapshot and restore each other's session, leaving the
+// profile signed in as the test account (reproduced 2026-10 with a second
+// login fired mid-way through the first). A queue in the popup can't cover
+// it — each popup opening starts a fresh one.
+let switchQueue = Promise.resolve();
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (!msg?.switchAccount) return;
+  const run = switchQueue.then(() => switchAccount(msg.switchAccount));
+  switchQueue = run.catch(() => {});
+  run.then(
+    () => sendResponse({ ok: true }),
+    (e) => sendResponse({ error: e.message }),
+  );
+  return true; // sendResponse is called after the handler returns
+});
+
 // Debug trace: logs every rule match (injections AND exclusions) in the
 // service worker console — chrome://extensions → this card → "service worker".
 // onRuleMatchedDebug only exists for unpacked extensions, hence the guard —

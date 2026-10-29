@@ -36,6 +36,17 @@ const siteReady = (async () => {
   };
 })();
 
+// the active tab's cookie jar: incognito tabs keep a separate one, and the
+// popup itself always runs in the regular profile — without an explicit
+// storeId, chrome.cookies would read/write the regular jar even for an
+// incognito tab
+async function tabStoreId() {
+  await siteReady;
+  return (await chrome.cookies.getAllCookieStores()).find((s) =>
+    s.tabIds.includes(SITE.tabId),
+  )?.id;
+}
+
 // grey out + freeze a card whose tool cannot affect the current site
 function lockCard(card) {
   card.classList.add("na");
@@ -172,14 +183,7 @@ async function initAb() {
   const RAND = "local_rand_0to9";
   await siteReady;
   const abOrigin = SITE.origin;
-  // incognito tabs keep a separate cookie jar, and the popup itself always
-  // runs in the regular profile — without an explicit storeId, chrome.cookies
-  // would read/write the regular jar even for an incognito tab
-  const storeId = abOrigin
-    ? (await chrome.cookies.getAllCookieStores()).find((s) =>
-        s.tabIds.includes(SITE.tabId),
-      )?.id
-    : undefined;
+  const storeId = abOrigin ? await tabStoreId() : undefined;
 
   const seg = $("#ab-seg");
   for (let n = 0; n < 10; n++) {
@@ -374,6 +378,157 @@ async function initMarkets() {
   if (!SITE.isBns) lockCard($("#mkt"));
 }
 
+// --- Test Accounts: sign localhost (MCR dev server) in as a staging account ---
+// No saved sessions: every click logs in fresh through the storefront's
+// POST /api/sessions on test-<region>.buynship.com, so an account never
+// goes stale. fetch can't read Set-Cookie, so the session is picked up from
+// this profile's staging jar and copied onto localhost — the
+// scripts/derive-local-auth.mjs trick from bns-web-member, live. The
+// profile's own staging login is snapshotted first and put back after, so
+// only localhost changes (2026-10; signing staging tabs in too was tried
+// and dropped). The dev server's Vite
+// proxy forwards the cookies to the backend named by current_country in
+// bns_dev_settings (bns-web-member vite.config.ts), which also carries the
+// region's language/currency/URLs and the account's id and names for MCR's
+// stage settings; without the cookie it uses .env.stage.
+// Like the Market Switcher this is an action, not a state: no toggle, and
+// absent from renderHero's anyActive.
+async function initAccounts() {
+  // ponytail: .env.stage's committed region; reading the dev server's real
+  // default would need an endpoint on it
+  const DEFAULT_REGION = "hk";
+  const HINT = $("#acct-msg").textContent;
+
+  const [{ accounts: saved }, rules] = await Promise.all([
+    chrome.storage.local.get({ accounts: [] }),
+    fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
+    siteReady,
+  ]);
+  let accounts = saved;
+  // the staging gate's credentials: rule 4 is the test-* scope
+  // (authRuleFor in site-scope.js). Sent explicitly so login works even
+  // with the Basic Auth card switched off
+  const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
+  const storeId = SITE.isLocal ? await tabStoreId() : undefined;
+  const msg = (text) => ($("#acct-msg").textContent = text);
+
+  // who the tab is signed in as, from its own jar (incognito-correct, and
+  // a cleared jar reads as signed out)
+  async function current() {
+    if (!SITE.isLocal) return { email: null, region: DEFAULT_REGION };
+    const jar = await chrome.cookies.getAll({ domain: "localhost", storeId });
+    const val = (name) => jar.find((c) => c.name === name)?.value ?? null;
+    const signedIn = jar.some((c) => SESSION_COOKIE.test(c.name));
+    let region = null;
+    try {
+      region = JSON.parse(
+        decodeURIComponent(val("bns_dev_settings")),
+      )?.current_country;
+    } catch {} // absent or malformed: the dev server's default
+    return {
+      email: signedIn ? val("bns_dev_account") : null,
+      region: region ?? DEFAULT_REGION,
+    };
+  }
+  let state = await current();
+
+  // account null = signed out on that region. The whole switch — staging
+  // login, localhost cookies, reload — runs in bg.js (switchAccount), so it
+  // completes even if this popup closes mid-way; this only reports back
+  async function run(account, region) {
+    msg(
+      account
+        ? `Signing in ${account.email} on test-${region}…`
+        : `Signing out of localhost (region ${region})…`,
+    );
+    const reply = await chrome.runtime
+      .sendMessage({
+        switchAccount: {
+          account,
+          region,
+          basic: BASIC,
+          storeId,
+          tabId: SITE.tabId,
+        },
+      })
+      .catch((e) => ({ error: e.message }));
+    if (!reply?.ok) {
+      msg(`⚠ ${reply?.error ?? "no reply from bg.js"}`);
+      return;
+    }
+    state = await current();
+    render();
+    msg(HINT);
+  }
+  // clicks queue so the status line follows them in order (bg.js
+  // serializes the switches themselves, across popups). pick reads state
+  // when its turn comes, not at click time — a click made mid-switch would
+  // otherwise undo that switch
+  let chain = Promise.resolve();
+  const apply = (pick) => (chain = chain.then(() => run(...pick())));
+
+  function render() {
+    for (const b of $("#acct-region").children)
+      b.classList.toggle("on", SITE.isLocal && b.dataset.code === state.region);
+    $("#acct-list").replaceChildren(
+      ...accounts.map((a) => {
+        const row = document.createElement("div");
+        row.className = "acct-row";
+        const use = document.createElement("button");
+        use.className = "use";
+        use.textContent = a.email;
+        use.classList.toggle("on", a.email === state.email);
+        use.onclick = () => apply(() => [a, state.region]);
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "✕";
+        del.title = `Forget ${a.email}`;
+        del.onclick = async () => {
+          accounts = accounts.filter((x) => x !== a);
+          await chrome.storage.local.set({ accounts });
+          render();
+        };
+        row.append(use, del);
+        return row;
+      }),
+    );
+    $("#acct-summary").textContent = !SITE.isLocal
+      ? "not available here"
+      : `${state.email ?? "signed out"} · ${state.region}`;
+  }
+
+  for (const [code, flag] of MARKETS) {
+    const b = document.createElement("button");
+    b.textContent = code;
+    b.dataset.code = code;
+    b.dataset.flag = flag; // drawn by the ::before in popup.html
+    // switching region keeps the account (it re-logs in over there)
+    b.onclick = () =>
+      apply(() => [
+        accounts.find((a) => a.email === state.email) ?? null,
+        code,
+      ]);
+    $("#acct-region").append(b);
+  }
+  $("#acct-out").onclick = () => apply(() => [null, state.region]);
+  $("#acct-add").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $("#acct-email").value.trim();
+    // re-adding an email replaces its password
+    accounts = [
+      ...accounts.filter((a) => a.email !== email),
+      { email, password: $("#acct-pass").value },
+    ];
+    await chrome.storage.local.set({ accounts });
+    e.target.reset();
+    render();
+  };
+
+  // rows first: lockCard only disables the controls that exist
+  render();
+  if (!SITE.isLocal) lockCard($("#acct"));
+}
+
 // --- Theme: header toggle cycles auto → light → dark ---
 // "system" leaves data-theme off so the popup.html prefers-color-scheme
 // media query drives it (no flash); light/dark pin data-theme.
@@ -524,6 +679,7 @@ Promise.allSettled([
   initAb(),
   initBadge(),
   initMarkets(),
+  initAccounts(),
   initTheme(),
   initCards(),
 ]).then((results) => {

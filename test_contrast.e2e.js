@@ -24,7 +24,13 @@ const BRAND = "rgb(249, 115, 22)";
 // enough of chrome.* for popup.js to reach the end of its init; the card
 // states themselves are forced below rather than coaxed out of the stub
 const stub = ({ scheme, rules }) => {
-  const store = { theme: scheme, eventConsole: true, buildBadge: true };
+  const store = {
+    theme: scheme,
+    eventConsole: true,
+    buildBadge: true,
+    // a saved account, so the Test Accounts rows render and get measured
+    accounts: [{ email: "qa@example.com", password: "x" }],
+  };
   const get = async (d) =>
     typeof d === "string"
       ? { [d]: store[d] }

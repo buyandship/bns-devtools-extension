@@ -21,6 +21,12 @@ const TEST_HOST = /^test-([a-z0-9-]+)\.buynship\.com$/;
 // nothing but knowing the storefronts separates these from www or a
 // *-test worker origin, and th.buynship.com resolves but is dead.
 const REGIONAL_HOST = /^(mo|au|uk|ae|global)\.buynship\.com$/;
+// Test Accounts session cookies: what staging's POST /api/sessions sets —
+// enough on its own (/api/users/me answers with just these; laravel_session
+// isn't needed). One definition for bg.js, which copies them to localhost,
+// and popup.js, which reads them as "signed in" — a name in only one copy
+// would be copied but never cleared on a switch, or never copied.
+const SESSION_COOKIE = /^(_bns_logged_in|wordpress_(logged_in|sec)_\w+)$/;
 
 // Which Basic Auth injection rule covers a hostname (null = none).
 // Mirrors the modifyHeaders regexFilters in rules.json — test_site_scope.js

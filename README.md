@@ -70,6 +70,31 @@ toggle (the Market Switcher, an action rather than a state, has none):
   verbatim (hk's `/en`
   prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
+- **Test Accounts** — signs the MCR dev server on `localhost` in as a
+  staging test account. Save accounts (email + password) in the card, pick
+  a region chip, click an account: the extension logs in fresh through
+  `POST /api/sessions` on `test-<region>.buynship.com`, copies the session
+  cookies onto `localhost` (dropping the previous account's
+  `tokenBuyforyou_*` / `tokenGameEngine_*`) and reloads — so a saved
+  account never goes stale. Clicking another region keeps the account;
+  "sign out of localhost" drops it. It also sets a `bns_dev_settings`
+  cookie, a JSON object that bns-web-member merges over its local stage
+  settings so localhost behaves as that region's site: `current_country`,
+  `current_language`, `current_country2`, `root_url` and `base_url` (from
+  the region's `/api/settings`), plus the account's `user_id` and
+  `user_first_name` / `_last_name` / `_full_name` (from `/api/users/me`) in
+  place of the hardcoded `TWSIJELK` / "Charlie", so each account keeps its
+  own token cookies and localStorage flags and shows its own name. Its
+  `current_country` also makes the dev server's `vite.config.ts` proxy
+  `/api` and `/inapp` to that region. On a bns-web-member checkout that
+  doesn't read the cookie, the dev server stays on `.env.stage`'s region,
+  so pick that one. Your own
+  staging login is left as it was: the login has to pass through the
+  browser's cookie jar (`fetch` can't read `Set-Cookie`), so the card
+  snapshots that staging site's session cookies first and restores them
+  after. Passwords sit unencrypted in `chrome.storage.local` — staging
+  test accounts only. Locked on every tab but `localhost`. No
+  toggle — an action, like the Market Switcher.
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:

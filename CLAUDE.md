@@ -47,10 +47,30 @@ new features slot in without redesign.
   and the toggle + orange digit already carry it. The tool itself is
   explained by the ⓘ `title` tooltip after the title.) The **Market
   Switcher** card (layout chosen 2026-09 from three prototyped bodies: chip
-  grid / market × env matrix / select + env buttons) is the one card
-  without a toggle — an action, not a state — so it's absent from
-  `renderHero()`'s `anyActive` and `lockCard()` tolerates a missing
-  switch. Its orange chip means "this tab is here", deliberately not "last
+  grid / market × env matrix / select + env buttons) and the **Test
+  Accounts** card are the cards without a toggle — actions, not states —
+  so they're absent from `renderHero()`'s `anyActive` and `lockCard()`
+  tolerates a missing switch. Test Accounts (localhost only, added
+  2026-10) logs in fresh via `POST /api/sessions` on every click rather
+  than saving sessions, so accounts never go stale, and restores the
+  profile's own staging cookies afterwards (the login must pass through
+  the jar — `fetch` hides `Set-Cookie`). The whole switch (login, localhost
+  cookies, reload) runs in `bg.js` `switchAccount`, because the popup dies
+  on blur and would cut it off mid-way, and `bg.js` queues switches across
+  popups — two overlapping logins snapshot and restore each other's
+  session (reproduced 2026-10). The session cookie pattern is
+  `SESSION_COOKIE` in `site-scope.js`, shared by both. It writes one
+  `bns_dev_settings` cookie (URI-encoded JSON keyed like MCR's
+  `window.BUYANDSHIP.settings`): the region's `current_country` /
+  `current_language` / `current_country2` / `root_url` / `base_url` from
+  its public `/api/settings` (`regionSettings` in `bg.js`), plus the
+  account's `user_id` / `user_*_name` from `/api/users/me`. bns-web-member
+  merges it over its stage settings (`getDevSettings`) and its
+  `vite.config.ts` proxy routes by `current_country`. Keep it under the
+  4 KB cookie cap — `global`'s `countries` list is dropped for that; its e2e
+  test hits real staging (`npm run test:accounts` with `BNS_TEST_EMAIL` /
+  `BNS_TEST_PASSWORD`, kept out of `test:e2e`). The Market Switcher's
+  orange chip means "this tab is here", deliberately not "last
   clicked" — don't turn it into a selection. A plain click closes the
   popup after navigating (review 2026-09): every other card captured the
   old host at init, so a popup left open is half stale — the A/B card
