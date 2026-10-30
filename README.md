@@ -95,6 +95,14 @@ toggle (the Market Switcher, an action rather than a state, has none):
   after. Passwords sit unencrypted in `chrome.storage.local` — staging
   test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
+- **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
+  every request to the `host_permissions` domains (production included),
+  which our Cloudflare bot detection lets through. No card and no toggle:
+  it's always on. Page JS still sees the plain `navigator.userAgent`, which
+  doesn't matter because Cloudflare reads only the header. It lives in its
+  own `ua_rules.json` ruleset so the Basic Auth master toggle (which
+  disables the whole `rules` ruleset) can't turn it off, and its
+  priority 3 outranks the localhost proxy exclusions.
 
 Staging hosts are matched by pattern — `test-<anything>.buynship.com` —
 so a new staging market is covered automatically. One matching gotcha:
@@ -243,6 +251,8 @@ forwards it to a production host, or (b) the request carries its own
 - `node test_auth_persist.e2e.js` (also run by `npm run test:e2e`) — the
   toolbar icon follows the Basic Auth scope switches, and the switches
   survive an extension update (`chrome.runtime.reload()`, same as ⟳).
+- `node test_ua.e2e.js` (also run by `npm run test:e2e`) — page loads and
+  fetches reach the server with `P5B0EU` appended to the real User-Agent.
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.

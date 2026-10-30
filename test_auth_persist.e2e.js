@@ -117,12 +117,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     sw = await next;
     await sleep(1500); // onInstalled → restoreAuth → refreshAll
 
+    // Basic Auth's master switch must not take the Cloudflare UA ruleset down
     expect(
       "enabled rulesets after update",
       await sw.evaluate(() =>
         chrome.declarativeNetRequest.getEnabledRulesets(),
       ),
-      [],
+      ["ua"],
     );
     expect(
       "disabled rules after update",

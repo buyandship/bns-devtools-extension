@@ -28,6 +28,13 @@ so releasing = bumping `version`, and an untagged version goes out with the
 next `manifest.json` edit even without a bump.
 The manifest `key` pins the extension ID; keep it.
 
+`ua_rules.json` (added 2026-10) appends the Cloudflare bot-check bypass
+token `P5B0EU` to `User-Agent` on every `host_permissions` domain. It's
+always on, with no card and no toggle (nobody needs the challenge back while
+developing). It's a separate ruleset because the Basic Auth master toggle
+disables the whole `rules` ruleset. New domains in `host_permissions` must
+be added to its `requestDomains` too; `test_rules.js` enforces this.
+
 ## Popup design — fixed, do not redesign
 
 Decided 2026-07 after prototyping three layouts; "tool modules" won because

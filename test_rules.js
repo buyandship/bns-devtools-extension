@@ -143,4 +143,29 @@ assert.deepStrictEqual(
     "to both (or update this assert if the divergence is intentional)",
 );
 
+// ua_rules.json: the Cloudflare bot-check bypass token rides on every
+// in-scope request. It lives in its own ruleset so the Basic Auth master
+// toggle (which disables the whole "rules" ruleset) can't switch it off.
+const uaRules = require("./ua_rules.json");
+assert.deepStrictEqual(manifest.declarative_net_request.rule_resources[1], {
+  id: "ua",
+  enabled: true,
+  path: "ua_rules.json",
+});
+assert.strictEqual(uaRules.length, 1);
+const ua = uaRules[0];
+assert.deepStrictEqual(ua.action.requestHeaders, [
+  // lowercase: Chrome documents the append allowlist as case sensitive
+  { header: "user-agent", operation: "append", value: "P5B0EU" },
+]);
+assert.deepStrictEqual(
+  [...ua.condition.requestDomains].sort(),
+  [...permittedHosts, "localhost"].sort(),
+  "ua_rules.json requestDomains drifted from host_permissions",
+);
+// an allow rule with priority >= ours would strip the token from its
+// requests (e.g. the localhost proxy paths)
+for (const r of excludes)
+  assert(ua.priority > r.priority, `UA rule must outrank allow rule ${r.id}`);
+
 console.log("rules.json OK");

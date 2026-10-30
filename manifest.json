@@ -53,9 +53,7 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "js": [
-        "event-console.js"
-      ],
+      "js": ["event-console.js"],
       "run_at": "document_start"
     },
     {
@@ -71,13 +69,8 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "exclude_matches": [
-        "*://*/wp-admin*"
-      ],
-      "js": [
-        "site-scope.js",
-        "build-version.js"
-      ]
+      "exclude_matches": ["*://*/wp-admin*"],
+      "js": ["site-scope.js", "build-version.js"]
     }
   ],
   "declarative_net_request": {
@@ -86,6 +79,11 @@
         "id": "rules",
         "enabled": true,
         "path": "rules.json"
+      },
+      {
+        "id": "ua",
+        "enabled": true,
+        "path": "ua_rules.json"
       }
     ]
   }

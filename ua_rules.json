@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "priority": 3,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "user-agent",
+          "operation": "append",
+          "value": "P5B0EU"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "localhost",
+        "buynship.com",
+        "buynship.vn",
+        "buyandship.today",
+        "buyandship.cn",
+        "buyandship.com.tw",
+        "buyandship.com.my",
+        "buyandship.com.sg",
+        "buyandship.ph",
+        "buyandship.in",
+        "buyandship.co.jp"
+      ],
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "stylesheet",
+        "script",
+        "image",
+        "font",
+        "object",
+        "xmlhttprequest",
+        "ping",
+        "csp_report",
+        "media",
+        "websocket",
+        "other"
+      ]
+    }
+  }
+]
