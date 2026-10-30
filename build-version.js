@@ -58,7 +58,8 @@ function find2019Version() {
 }
 
 function findMCRVersion() {
-  if (!location.pathname.startsWith("/account/v2020")) return null;
+  // markets with a language prefix serve it under /<lang>/account/v2020
+  if (!/^(\/[^/]+)?\/account\/v2020(\/|$)/.test(location.pathname)) return null;
   const build = findLinkBuild(/buyandship-member\/builds\/(\d+)\//);
   return build ? { repo: "MCR", version: build } : null;
 }
