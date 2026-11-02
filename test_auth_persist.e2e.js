@@ -104,6 +104,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(what);
     };
 
+    // fresh install: Basic Auth on, the Cloudflare bypass off
+    expect(
+      "enabled rulesets on install",
+      await sw.evaluate(() =>
+        chrome.declarativeNetRequest.getEnabledRulesets(),
+      ),
+      ["rules"],
+    );
     expect(
       "tooltip, all on",
       await siteTitle(),

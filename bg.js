@@ -88,18 +88,17 @@ async function refreshAll() {
 
 // DNR resets the enabled rulesets and the disabled rule ids to the manifest
 // default on every extension update — including ⟳ on chrome://extensions,
-// which is how colleagues update — so a Basic Auth or Cloudflare bypass OFF
-// would silently come back ON. popup.js mirrors the toggles into storage
-// (authOn, authDisabledRules, uaOn); put them back before anything reads
-// the state.
+// which is how colleagues update — so a Basic Auth OFF would silently come
+// back ON, and a Cloudflare bypass ON (off by default since 2026-11) would
+// silently go OFF. popup.js mirrors the toggles into storage (authOn,
+// authDisabledRules, uaOn); put them back before anything reads the state.
 async function restoreRulesets() {
   const {
     authOn = true,
     authDisabledRules = [],
-    uaOn = true,
+    uaOn = false,
   } = await chrome.storage.local.get(["authOn", "authDisabledRules", "uaOn"]);
-  if (!uaOn)
-    await dnr.updateEnabledRulesets({ disableRulesetIds: [UA_RULESET] });
+  if (uaOn) await dnr.updateEnabledRulesets({ enableRulesetIds: [UA_RULESET] });
   if (authDisabledRules.length)
     await dnr.updateStaticRules({
       rulesetId: RULESET,

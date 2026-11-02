@@ -11,7 +11,13 @@ const { runIncognitoTest } = require("./e2e_harness");
 
 const TOKEN = "P5B0EU";
 
-runIncognitoTest(async ({ sitePage }) => {
+runIncognitoTest(async ({ ext, sitePage }) => {
+  // the bypass ships off; switch it on the way the settings menu does
+  await ext.evaluate(() =>
+    chrome.declarativeNetRequest.updateEnabledRulesets({
+      enableRulesetIds: ["ua"],
+    }),
+  );
   const seen = [];
   const server = http.createServer((req, res) => {
     seen.push(`${req.url} ${req.headers["user-agent"]}`);

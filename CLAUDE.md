@@ -29,10 +29,11 @@ next `manifest.json` edit even without a bump.
 The manifest `key` pins the extension ID; keep it.
 
 `ua_rules.json` (added 2026-10) appends the Cloudflare bot-check bypass
-token `P5B0EU` to `User-Agent` on every `host_permissions` domain. It's on
-by default with no card — its switch lives in the ⚙️ settings menu (added
-2026-11), mirrored to `chrome.storage.local` `uaOn` because DNR re-enables
-the ruleset on every update (`bg.js` `restoreRulesets`). It's a separate
+token `P5B0EU` to `User-Agent` on every `host_permissions` domain. It's off
+by default (user call 2026-11, before it was ever released) with no card —
+its switch lives in the ⚙️ settings menu, mirrored to
+`chrome.storage.local` `uaOn` because DNR resets the ruleset to the
+manifest's `enabled: false` on every update (`bg.js` `restoreRulesets`). It's a separate
 ruleset because the Basic Auth master toggle disables the whole `rules`
 ruleset. New domains in `host_permissions` must
 be added to its `requestDomains` too; `test_rules.js` enforces this.

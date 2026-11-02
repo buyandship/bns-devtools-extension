@@ -82,7 +82,7 @@
       },
       {
         "id": "ua",
-        "enabled": true,
+        "enabled": false,
         "path": "ua_rules.json"
       }
     ]

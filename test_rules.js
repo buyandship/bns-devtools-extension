@@ -144,12 +144,13 @@ assert.deepStrictEqual(
 );
 
 // ua_rules.json: the Cloudflare bot-check bypass token rides on every
-// in-scope request. It lives in its own ruleset so the Basic Auth master
+// in-scope request once switched on in the settings menu (off by default
+// since 2026-11). It lives in its own ruleset so the Basic Auth master
 // toggle (which disables the whole "rules" ruleset) can't switch it off.
 const uaRules = require("./ua_rules.json");
 assert.deepStrictEqual(manifest.declarative_net_request.rule_resources[1], {
   id: "ua",
-  enabled: true,
+  enabled: false,
   path: "ua_rules.json",
 });
 assert.strictEqual(uaRules.length, 1);

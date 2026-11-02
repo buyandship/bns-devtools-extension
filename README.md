@@ -102,8 +102,8 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   Localhost Accounts card.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
-  which our Cloudflare bot detection lets through. On by default, with a
-  switch in the ⚙️ settings menu instead of a card. Page JS still sees the plain `navigator.userAgent`, which
+  which our Cloudflare bot detection lets through. Off by default; switch
+  it on in the ⚙️ settings menu (there is no card). Page JS still sees the plain `navigator.userAgent`, which
   doesn't matter because Cloudflare reads only the header. It lives in its
   own `ua_rules.json` ruleset so the Basic Auth master toggle (which
   disables the whole `rules` ruleset) can't turn it off, and its
