@@ -56,11 +56,12 @@ new features slot in without redesign.
   and the toggle + orange digit already carry it. The tool itself is
   explained by the ⓘ `title` tooltip after the title.) The **Market
   Switcher** card (layout chosen 2026-09 from three prototyped bodies: chip
-  grid / market × env matrix / select + env buttons) and the **Test
+  grid / market × env matrix / select + env buttons) and the **Localhost
   Accounts** card are the cards without a toggle — actions, not states —
   so they're absent from `renderHero()`'s `anyActive` and `lockCard()`
-  tolerates a missing switch. Test Accounts (localhost only, added
-  2026-10) logs in fresh via `POST /api/sessions` on every click rather
+  tolerates a missing switch. Localhost Accounts (localhost only, added
+  2026-10; named Test Accounts until 2026-11 — renamed so it reads as an
+  MCR-localhost convenience) logs in fresh via `POST /api/sessions` on every click rather
   than saving sessions, so accounts never go stale, and restores the
   profile's own staging cookies afterwards (the login must pass through
   the jar — `fetch` hides `Set-Cookie`). The whole switch (login, localhost
@@ -110,7 +111,7 @@ new features slot in without redesign.
   per-site tools: the Event Console (a bare on/off, moved out of its card
   2026-11 — it's global, not per-tab, so it is never locked), the Cloudflare
   bypass, and **developer options** — unlocked Android-style by tapping the
-  header version 7 times, holding the Test Accounts card (hidden by default
+  header version 7 times, holding the Localhost Accounts card (hidden by default
   since 2026-11; most people never sign localhost in). It's clutter
   control, not access control. `initSettings` in `popup.js`; its state is
   `eventConsole` / `uaOn` / `devMode` / `showAccounts` in

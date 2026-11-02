@@ -353,7 +353,7 @@ async function initMarkets() {
   if (!SITE.isBns) lockCard($("#mkt"));
 }
 
-// --- Test Accounts: sign localhost (MCR dev server) in as a staging account ---
+// --- Localhost Accounts: sign localhost (MCR dev server) in as a staging account ---
 // No saved sessions: every click logs in fresh through the storefront's
 // POST /api/sessions on test-<region>.buynship.com, so an account never
 // goes stale. fetch can't read Set-Cookie, so the session is picked up from
@@ -535,7 +535,7 @@ async function initTheme() {
 // --- Settings menu (⚙️ in the header): popup-wide config, not per-site ---
 // Not locked off BNS sites: these change the extension, not the tab.
 // Developer options unlock Android-style — tap the version 7 times — and
-// hold the Test Accounts card, hidden by default since 2026-11 (most
+// hold the Localhost Accounts card, hidden by default since 2026-11 (most
 // people never sign localhost in).
 async function initSettings() {
   const [stored, enabledRulesets] = await Promise.all([

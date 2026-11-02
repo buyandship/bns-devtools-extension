@@ -28,7 +28,7 @@ const stub = ({ scheme, rules }) => {
     theme: scheme,
     eventConsole: true,
     buildBadge: true,
-    // a saved account, so the Test Accounts rows render and get measured
+    // a saved account, so the Localhost Accounts rows render and get measured
     // (the card itself is behind developer options)
     accounts: [{ email: "qa@example.com", password: "x" }],
     devMode: true,

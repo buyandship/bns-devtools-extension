@@ -118,7 +118,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     refreshAll();
 });
 
-// Test Accounts switch (initAccounts in popup.js) runs here, not in the
+// Localhost Accounts switch (initAccounts in popup.js) runs here, not in the
 // popup: the popup document dies on blur, which would cut the sequence off
 // mid-way — dropping the staging-jar restore, or leaving localhost
 // half-switched. The service worker runs it through. It shares the regular

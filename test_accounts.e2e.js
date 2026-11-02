@@ -1,4 +1,4 @@
-// E2E check for the Test Accounts card on an INCOGNITO localhost tab,
+// E2E check for the Localhost Accounts card on an INCOGNITO localhost tab,
 // against REAL staging: a card click has bg.js log in on
 // test-<region>.buynship.com (landing in the regular profile's jar — the
 // extension runs there) and copy the session into the incognito tab's jar,

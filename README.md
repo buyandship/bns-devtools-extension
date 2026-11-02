@@ -4,7 +4,7 @@
 
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
-toggle (the Market Switcher and Test Accounts, actions rather than states,
+toggle (the Market Switcher and Localhost Accounts, actions rather than states,
 have none), plus a ⚙️ menu for the simple on/off settings:
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
@@ -71,7 +71,7 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   verbatim (hk's `/en`
   prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
-- **Test Accounts** — hidden until developer options are on (tap the
+- **Localhost Accounts** — hidden until developer options are on (tap the
   version next to the title 7 times, then enable the card in ⚙️). Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick
   a region chip, click an account: the extension logs in fresh through
@@ -99,7 +99,7 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   toggle — an action, like the Market Switcher.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console and the
   Cloudflare bypass below, and, once developer options are unlocked, the
-  Test Accounts card.
+  Localhost Accounts card.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. On by default, with a
