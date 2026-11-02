@@ -2,7 +2,7 @@
 // tooltip) follows the per-scope switches, and the switches survive an
 // extension update. Chrome
 // resets DNR's enabled rulesets / disabled rule ids on every update (⟳ on
-// chrome://extensions included — how colleagues update); bg.js restoreAuth
+// chrome://extensions included — how colleagues update); bg.js restoreRulesets
 // re-applies what popup.js mirrored into chrome.storage.local.
 //
 // Setup once: npm install && npx playwright install chromium
@@ -55,11 +55,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     const site = await ctx.newPage();
     await site.goto(SITE);
-    const popup = await ctx.newPage();
-    await popup.goto(`chrome-extension://${extId}/popup.html`);
-    await popup.waitForFunction(
-      () => document.querySelector("#chips").childElementCount,
-    );
+    let popup;
+    const openPopup = async () => {
+      popup = await ctx.newPage();
+      await popup.goto(`chrome-extension://${extId}/popup.html`);
+      await popup.waitForFunction(
+        () => document.querySelector("#chips").childElementCount,
+      );
+    };
+    await openPopup();
 
     // popup.html in a tab sees itself as the active tab — not a BNS site — so
     // the card is locked (inputs disabled); call the handlers directly
@@ -81,6 +85,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const tab = tabs.find((t) => t.url?.startsWith(SITE));
         return chrome.action.getTitle({ tabId: tab.id });
       }, SITE);
+    };
+
+    // reload the extension the way colleagues update it; the popup tab
+    // closes with it
+    const update = async () => {
+      const next = ctx.waitForEvent("serviceworker", { timeout: 15000 });
+      await sw
+        .evaluate(() => setTimeout(() => chrome.runtime.reload(), 50))
+        .catch(() => {});
+      sw = await next;
+      await sleep(1500); // onInstalled → restoreRulesets → refreshAll
     };
 
     const failures = [];
@@ -107,23 +122,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       "BNS DevTools — Basic Auth ON",
     );
 
-    // switch both off, then update the extension the way colleagues do
+    // switch both off, plus the Cloudflare bypass in the settings menu,
+    // then update the extension the way colleagues do
     await flip('[data-rule="1"]', false);
     await flip("#master", false);
-    const next = ctx.waitForEvent("serviceworker", { timeout: 15000 });
-    await sw
-      .evaluate(() => setTimeout(() => chrome.runtime.reload(), 50))
-      .catch(() => {});
-    sw = await next;
-    await sleep(1500); // onInstalled → restoreAuth → refreshAll
+    await flip("#set-ua", false);
+    await update();
 
-    // Basic Auth's master switch must not take the Cloudflare UA ruleset down
     expect(
       "enabled rulesets after update",
       await sw.evaluate(() =>
         chrome.declarativeNetRequest.getEnabledRulesets(),
       ),
-      ["ua"],
+      [],
     );
     expect(
       "disabled rules after update",
@@ -136,6 +147,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       "tooltip after update",
       await siteTitle(),
       "BNS DevTools — Basic Auth OFF",
+    );
+
+    // Basic Auth's master switch must not take the Cloudflare UA ruleset
+    // down: with only the bypass back on, it alone survives the next update
+    await openPopup();
+    await flip("#set-ua", true);
+    await update();
+    expect(
+      "enabled rulesets after update, bypass back on",
+      await sw.evaluate(() =>
+        chrome.declarativeNetRequest.getEnabledRulesets(),
+      ),
+      ["ua"],
     );
 
     console.log(failures.length ? `FAIL: ${failures.join("; ")}` : "PASS");

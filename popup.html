@@ -39,7 +39,7 @@
         --track-off: #555e6b;
         --surface: rgba(255, 255, 255, 0.13);
         --surface-border: rgba(255, 255, 255, 0.1);
-        /* resting edge for a control with no card behind it (.theme-icon);
+        /* resting edge for a control with no card behind it (.icon-btn);
            --hover-border is hover feedback only — keep them separate so
            tuning one doesn't restyle the other */
         --control-border: rgba(255, 255, 255, 0.34);
@@ -134,6 +134,8 @@
         padding-bottom: 6px;
       }
       header {
+        /* anchors the settings menu and the unlock toast */
+        position: relative;
         display: flex;
         align-items: center;
         gap: 10px;
@@ -552,8 +554,9 @@
         cursor: help;
         font-size: 12px;
       }
-      /* header theme toggle: cycles auto → light → dark (popup.js initTheme) */
-      .theme-icon {
+      /* header icon buttons: the theme toggle (cycles auto → light → dark,
+         popup.js initTheme) and the ⚙️ settings menu (initSettings) */
+      .icon-btn {
         flex: none;
         width: 30px;
         height: 30px;
@@ -564,14 +567,80 @@
         font-size: 15px;
         cursor: pointer;
         background: var(--surface);
-        /* the only control sitting on --bg rather than on a card, so the
-           fill has nothing to separate against — this one keeps a real edge
+        /* the only controls sitting on --bg rather than on a card, so the
+           fill has nothing to separate against — these keep a real edge
            where the card controls make do with a hairline */
         border: 1px solid var(--control-border);
         color: var(--fg);
       }
-      .theme-icon:hover {
+      .icon-btn:hover {
         border-color: var(--orange);
+      }
+      /* settings menu (popup.js initSettings): a popover off the ⚙️ button,
+         chosen 2026-11 from four prototyped variants — switch rows match
+         the cards' own toggles, the theme stays one click, nothing reflows */
+      .menu {
+        position: absolute;
+        top: 52px;
+        right: 12px;
+        z-index: 20;
+        width: 300px;
+        padding: 6px;
+        border-radius: 11px;
+        background: var(--bg);
+        border: 1px solid var(--control-border);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      }
+      .menu-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .menu-item:hover {
+        background: var(--grip-hover);
+      }
+      .menu-sep {
+        height: 1px;
+        background: var(--line);
+        margin: 4px 2px 0;
+      }
+      .menu .label {
+        margin: 10px 8px 2px;
+      }
+      .menu-off {
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 8px;
+        font: inherit;
+        font-size: 12px;
+        color: var(--dim);
+        background: none;
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .menu-off:hover {
+        background: var(--grip-hover);
+        color: var(--fg);
+      }
+      /* developer-options unlock countdown (7 taps on the version) */
+      .toast {
+        position: absolute;
+        left: 50%;
+        top: 50px;
+        transform: translateX(-50%);
+        z-index: 30;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--fg);
+        color: var(--bg);
+        font-size: 12px;
+        white-space: nowrap;
+        pointer-events: none;
       }
     </style>
   </head>
@@ -579,7 +648,62 @@
     <header>
       <div class="logo">B</div>
       <h1>BNS DevTools <span class="ver" id="ver"></span></h1>
-      <button class="theme-icon" id="theme" aria-label="Theme">🖥️</button>
+      <button class="icon-btn" id="theme" aria-label="Theme">🖥️</button>
+      <button
+        class="icon-btn"
+        id="menu-btn"
+        title="Settings"
+        aria-label="Settings"
+        aria-haspopup="true"
+        aria-expanded="false"
+      >
+        ⚙️
+      </button>
+      <div class="menu" id="menu" hidden>
+        <label
+          class="menu-item"
+          title="Logs each event_tracking event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on every BNS site. Applies to open tabs live — reload them once after installing or updating."
+        >
+          <span>📡</span>
+          <div class="mod-text">
+            <div class="t">Event Console</div>
+            <div class="s">event_tracking → console</div>
+          </div>
+          <span class="switch"
+            ><input type="checkbox" id="ec" /><span class="track"></span
+          ></span>
+        </label>
+        <label class="menu-item">
+          <span>☁️</span>
+          <div class="mod-text">
+            <div class="t">Cloudflare bypass</div>
+            <div class="s">P5B0EU in User-Agent</div>
+          </div>
+          <span class="switch"
+            ><input type="checkbox" id="set-ua" /><span class="track"></span
+          ></span>
+        </label>
+        <div id="dev-group" hidden>
+          <div class="menu-sep"></div>
+          <div class="label">Developer</div>
+          <label class="menu-item">
+            <span>👤</span>
+            <div class="mod-text">
+              <div class="t">Test Accounts card</div>
+              <div class="s">localhost staging logins</div>
+            </div>
+            <span class="switch"
+              ><input type="checkbox" id="set-accts" /><span
+                class="track"
+              ></span
+            ></span>
+          </label>
+          <button class="menu-off" id="dev-off">
+            Turn off developer options
+          </button>
+        </div>
+      </div>
+      <div class="toast" id="toast" hidden></div>
     </header>
 
     <div class="hero" id="hero">
@@ -718,7 +842,8 @@
       </div>
     </details>
 
-    <details class="module" id="acct">
+    <!-- hidden until developer options enable it (initSettings) -->
+    <details class="module" id="acct" hidden>
       <summary>
         <div class="mod-icon">👤</div>
         <div class="mod-text">
@@ -763,30 +888,6 @@
         <div class="hint" id="acct-msg">
           Passwords are kept unencrypted in this Chrome profile — staging test
           accounts only.
-        </div>
-      </div>
-    </details>
-
-    <details class="module" id="events">
-      <summary>
-        <div class="mod-icon">📡</div>
-        <div class="mod-text">
-          <div class="t">Event Console</div>
-          <div class="s" id="ec-summary"></div>
-        </div>
-        <label class="switch"
-          ><input type="checkbox" id="ec" /><span class="track"></span
-        ></label>
-        <span class="chev">▶</span>
-        <span class="grip">⋮⋮</span>
-      </summary>
-      <div class="mod-body">
-        <div class="label">Listens for</div>
-        <div class="chips"><span class="chip">event_tracking</span></div>
-        <div class="hint">
-          Logs each event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on
-          localhost, *.buynship.com and the storefronts. Applies to open tabs
-          live — reload them once after installing or updating.
         </div>
       </div>
     </details>

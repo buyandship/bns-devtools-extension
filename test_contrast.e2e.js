@@ -29,7 +29,10 @@ const stub = ({ scheme, rules }) => {
     eventConsole: true,
     buildBadge: true,
     // a saved account, so the Test Accounts rows render and get measured
+    // (the card itself is behind developer options)
     accounts: [{ email: "qa@example.com", password: "x" }],
+    devMode: true,
+    showAccounts: true,
   };
   const get = async (d) =>
     typeof d === "string"
@@ -76,6 +79,8 @@ const stub = ({ scheme, rules }) => {
 // node against its real composited backdrop
 const probe = (args) => {
   const { classes, brand } = args;
+  // the settings menu, developer group included (the stub has devMode on)
+  document.getElementById("menu").hidden = false;
   for (const d of document.querySelectorAll("details.module")) {
     d.classList.remove("na", "off");
     for (const c of classes) d.classList.add(c);

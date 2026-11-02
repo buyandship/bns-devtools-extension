@@ -23,7 +23,7 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
     eventConsole: true,
     buildBadge: true,
     badgeLayout: "corner",
-    openCards: { auth: false, ab: true, bv: false, mkt: true, events: false },
+    openCards: { auth: false, ab: true, bv: false, mkt: true },
   };
   const get = async (d) =>
     typeof d === "string"
@@ -106,6 +106,7 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
     await page.addStyleTag({
       content: `
         #theme { padding: 0 0 ${scheme === "dark" ? 3 : 3.66}px 3.66px; }
+        #menu-btn { padding: 0 0 2.4px 4px; }
         .mod-icon { padding: 0 0 2.4px 4px; }
         .mkt-grid button::before { position: relative; left: 2px; }
       `,

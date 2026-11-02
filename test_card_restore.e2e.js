@@ -58,9 +58,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // the restore guard must not swallow a real expand: opening the bottom
     // card still scrolls it into view
     const last = await popup.evaluate(async () => {
-      const ids = [...document.querySelectorAll("details.module")].map(
-        (d) => d.id,
-      );
+      const ids = [...document.querySelectorAll("details.module")]
+        .filter((d) => !d.hidden)
+        .map((d) => d.id);
       const last = ids.at(-1);
       await chrome.storage.local.set({
         openCards: Object.fromEntries(ids.map((id) => [id, id !== last])),

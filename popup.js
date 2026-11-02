@@ -1,4 +1,5 @@
 const RULESET = "rules";
+const UA_RULESET = "ua"; // Cloudflare bypass (ua_rules.json)
 const $ = (sel) => document.querySelector(sel);
 
 // --- Current site: which tools can even touch the active tab -------------
@@ -59,8 +60,8 @@ function lockCard(card) {
 // One status strip for the whole popup: green dot + host when at least one
 // tool is running on the current site (the locked cards below explain the
 // rest); the sub line only appears on non-BNS tabs to say why everything
-// is grey. Reads the live summary toggles, so each card's render function
-// calls this after updating its own toggle.
+// is grey. Reads the live toggles (card summaries plus the settings menu's
+// Event Console), so whatever updates one of them calls this afterwards.
 function renderHero() {
   $("#hero-host").textContent = SITE.host ?? "this tab";
   if (!SITE.isBns) {
@@ -139,39 +140,13 @@ async function initAuth() {
     await chrome.declarativeNetRequest.updateEnabledRulesets(
       on ? { enableRulesetIds: [RULESET] } : { disableRulesetIds: [RULESET] },
     );
-    // same mirror as the scope switches (bg.js restoreAuth / refreshAll)
+    // same mirror as the scope switches (bg.js restoreRulesets / refreshAll)
     await chrome.storage.local.set({ authOn: on });
     renderAuth(on);
   };
 
   if (!SITE.authRule) lockCard($("#auth"));
   renderAuth(initialOn);
-}
-
-// --- Event Console: log event_tracking to the page console ---
-async function initEvents() {
-  function renderEvents(on) {
-    $("#events").classList.toggle("off", !on);
-    $("#ec-summary").textContent = SITE.isBns
-      ? on
-        ? "logging → page console"
-        : "off — event_tracking"
-      : "not available here";
-    renderHero();
-  }
-
-  const [{ eventConsole }] = await Promise.all([
-    chrome.storage.local.get({ eventConsole: false }),
-    siteReady,
-  ]);
-  $("#ec").checked = eventConsole;
-  $("#ec").onchange = async (e) => {
-    await chrome.storage.local.set({ eventConsole: e.target.checked });
-    renderEvents(e.target.checked);
-  };
-
-  if (!SITE.isBns) lockCard($("#events"));
-  renderEvents(eventConsole);
 }
 
 // --- A/B Experiments: local_rand_0to9_force override cookie on the active BNS tab ---
@@ -557,6 +532,101 @@ async function initTheme() {
   apply();
 }
 
+// --- Settings menu (⚙️ in the header): popup-wide config, not per-site ---
+// Not locked off BNS sites: these change the extension, not the tab.
+// Developer options unlock Android-style — tap the version 7 times — and
+// hold the Test Accounts card, hidden by default since 2026-11 (most
+// people never sign localhost in).
+async function initSettings() {
+  const [stored, enabledRulesets] = await Promise.all([
+    chrome.storage.local.get({
+      eventConsole: false,
+      devMode: false,
+      showAccounts: false,
+    }),
+    chrome.declarativeNetRequest.getEnabledRulesets(),
+    siteReady,
+  ]);
+  const s = { ...stored, uaOn: enabledRulesets.includes(UA_RULESET) };
+
+  function render() {
+    $("#acct").hidden = !(s.devMode && s.showAccounts);
+    $("#ec").checked = s.eventConsole;
+    $("#set-ua").checked = s.uaOn;
+    $("#set-accts").checked = s.showAccounts;
+    $("#dev-group").hidden = !s.devMode;
+  }
+  async function save(patch) {
+    Object.assign(s, patch);
+    render();
+    await chrome.storage.local.set(patch);
+  }
+
+  const menu = $("#menu");
+  const showMenu = (open) => {
+    menu.hidden = !open;
+    $("#menu-btn").setAttribute("aria-expanded", open);
+  };
+  $("#menu-btn").onclick = () => showMenu(menu.hidden);
+  // pointerdown, not click: disabled controls (every locked card's) never
+  // fire click, so clicking one left the menu open
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest("#menu, #menu-btn")) showMenu(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") showMenu(false);
+  });
+
+  // Event Console: content script event-console.js follows eventConsole
+  // live; moved here from its own card (2026-11) — a bare on/off
+  $("#ec").onchange = async (e) => {
+    await save({ eventConsole: e.target.checked });
+    renderHero();
+  };
+  $("#set-ua").onchange = async (e) => {
+    const on = e.target.checked;
+    await chrome.declarativeNetRequest.updateEnabledRulesets(
+      on
+        ? { enableRulesetIds: [UA_RULESET] }
+        : { disableRulesetIds: [UA_RULESET] },
+    );
+    // mirrored for bg.js restoreRulesets: DNR re-enables it on every update
+    await save({ uaOn: on });
+  };
+  $("#set-accts").onchange = (e) => save({ showAccounts: e.target.checked });
+  // like Android, turning developer options off resets what they enabled
+  $("#dev-off").onclick = () => save({ devMode: false, showAccounts: false });
+
+  const toast = $("#toast");
+  let toastTimer;
+  const say = (msg) => {
+    toast.textContent = msg;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast.hidden = true), 1600);
+  };
+  // countdown from the 4th tap; a 2s pause starts the count over
+  let taps = 0;
+  let lastTap = 0;
+  $("#ver").onclick = async () => {
+    if (s.devMode) return say("Developer options are already on");
+    const now = Date.now();
+    taps = now - lastTap > 2000 ? 1 : taps + 1;
+    lastTap = now;
+    if (taps >= 7) {
+      taps = 0;
+      say("Developer options on — see ⚙️");
+      await save({ devMode: true });
+    } else if (taps >= 4) {
+      const n = 7 - taps;
+      say(`${n} more tap${n > 1 ? "s" : ""} to enable developer options`);
+    }
+  };
+
+  render();
+  renderHero(); // the hero counts Event Console as active
+}
+
 // --- Cards: shared expand/collapse behavior for every tool card ---
 async function initCards() {
   // remember each card's expand/collapse choice across popup opens
@@ -675,12 +745,12 @@ $("#ver").textContent = `v${chrome.runtime.getManifest().version}`;
 // (renderHero reads the live DOM), so they run concurrently
 Promise.allSettled([
   initAuth(),
-  initEvents(),
   initAb(),
   initBadge(),
   initMarkets(),
   initAccounts(),
   initTheme(),
+  initSettings(),
   initCards(),
 ]).then((results) => {
   // allSettled absorbs rejections; surface them or a broken init is silent

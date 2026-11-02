@@ -29,10 +29,12 @@ next `manifest.json` edit even without a bump.
 The manifest `key` pins the extension ID; keep it.
 
 `ua_rules.json` (added 2026-10) appends the Cloudflare bot-check bypass
-token `P5B0EU` to `User-Agent` on every `host_permissions` domain. It's
-always on, with no card and no toggle (nobody needs the challenge back while
-developing). It's a separate ruleset because the Basic Auth master toggle
-disables the whole `rules` ruleset. New domains in `host_permissions` must
+token `P5B0EU` to `User-Agent` on every `host_permissions` domain. It's on
+by default with no card — its switch lives in the ⚙️ settings menu (added
+2026-11), mirrored to `chrome.storage.local` `uaOn` because DNR re-enables
+the ruleset on every update (`bg.js` `restoreRulesets`). It's a separate
+ruleset because the Basic Auth master toggle disables the whole `rules`
+ruleset. New domains in `host_permissions` must
 be added to its `requestDomains` too; `test_rules.js` enforces this.
 
 ## Popup design — fixed, do not redesign
@@ -101,6 +103,19 @@ new features slot in without redesign.
   saved on drop, cards missing from the array (new tools) sort last. New
   cards must include the grip span as the last element in `<summary>`;
   locked cards stay draggable on purpose.
+- The ⚙️ **settings menu** (chosen 2026-11 from four prototyped variants:
+  popover / full sheet / inline pills / native checkmark menu — the
+  popover won because its switch rows match the cards, the theme stays a
+  one-click button, and nothing reflows) holds popup-wide config, never
+  per-site tools: the Event Console (a bare on/off, moved out of its card
+  2026-11 — it's global, not per-tab, so it is never locked), the Cloudflare
+  bypass, and **developer options** — unlocked Android-style by tapping the
+  header version 7 times, holding the Test Accounts card (hidden by default
+  since 2026-11; most people never sign localhost in). It's clutter
+  control, not access control. `initSettings` in `popup.js`; its state is
+  `eventConsole` / `uaOn` / `devMode` / `showAccounts` in
+  `chrome.storage.local`. No off-state markers (no dot on ⚙️, no warning
+  line) — removed 2026-11 as noise for deliberate choices.
 - Adding a feature = adding a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`
   (`--orange #f97316` accent, `--bg` background). Wire logic in

@@ -4,7 +4,8 @@
 
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
-toggle (the Market Switcher, an action rather than a state, has none):
+toggle (the Market Switcher and Test Accounts, actions rather than states,
+have none), plus a ⚙️ menu for the simple on/off settings:
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
@@ -16,7 +17,7 @@ toggle (the Market Switcher, an action rather than a state, has none):
   logo = off, or Basic Auth doesn't apply here (production storefronts);
   grey = not a BNS site (`chrome://` pages included) — same meaning as the
   popup's "not a BNS site — extension inactive" line.
-- **Event Console** — logs `event_tracking` CustomEvents (the GA
+- **Event Console** (switch in the ⚙️ menu) — logs `event_tracking` CustomEvents (the GA
   tracking events the web repos dispatch via `createCustomEvent`) to the
   page console. Each event is one collapsed group line —
   `[BNS event_tracking] #n <name> · /route {detail preview}` —
@@ -70,8 +71,9 @@ toggle (the Market Switcher, an action rather than a state, has none):
   verbatim (hk's `/en`
   prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
-- **Test Accounts** — signs the MCR dev server on `localhost` in as a
-  staging test account. Save accounts (email + password) in the card, pick
+- **Test Accounts** — hidden until developer options are on (tap the
+  version next to the title 7 times, then enable the card in ⚙️). Signs
+  the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick
   a region chip, click an account: the extension logs in fresh through
   `POST /api/sessions` on `test-<region>.buynship.com`, copies the session
   cookies onto `localhost` (dropping the previous account's
@@ -95,10 +97,13 @@ toggle (the Market Switcher, an action rather than a state, has none):
   after. Passwords sit unencrypted in `chrome.storage.local` — staging
   test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
+- **Settings menu (⚙️)** — popup-wide switches: the Event Console and the
+  Cloudflare bypass below, and, once developer options are unlocked, the
+  Test Accounts card.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
-  which our Cloudflare bot detection lets through. No card and no toggle:
-  it's always on. Page JS still sees the plain `navigator.userAgent`, which
+  which our Cloudflare bot detection lets through. On by default, with a
+  switch in the ⚙️ settings menu instead of a card. Page JS still sees the plain `navigator.userAgent`, which
   doesn't matter because Cloudflare reads only the header. It lives in its
   own `ua_rules.json` ruleset so the Basic Auth master toggle (which
   disables the whole `rules` ruleset) can't turn it off, and its
@@ -209,7 +214,7 @@ Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 - **Rules 1 & 4** — the injection, one rule per scope (1 = localhost,
   4 = `test-*.buynship.com`) so the popup can toggle each scope
   individually via `updateStaticRules` (Chrome keeps that across
-  restarts but not updates — `bg.js` `restoreAuth` re-applies it).
+  restarts but not updates — `bg.js` `restoreRulesets` re-applies it).
   `value` holds the credential (base64 of `user:pass`; regenerate with
   `printf 'user:pass' | base64` — keep it identical in both rules,
   `test_rules.js` enforces this).
