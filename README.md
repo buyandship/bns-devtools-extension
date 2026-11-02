@@ -71,6 +71,12 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   verbatim (hk's `/en`
   prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
+- **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
+  on every page load of a BNS site (content script `onboarding.js`, gated
+  by `chrome.storage.local` `onboarding`, OFF by default). The 2023/2024
+  onboarding page redirects home without that flag and clears it once
+  used, so this keeps `/onboarding` revisitable without signing up again.
+  Applies to open tabs live; switching off also removes the flag there.
 - **Localhost Accounts** — hidden until developer options are on (tap the
   version next to the title 7 times, then enable the card in ⚙️). Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick

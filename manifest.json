@@ -53,7 +53,7 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "js": ["event-console.js"],
+      "js": ["event-console.js", "onboarding.js"],
       "run_at": "document_start"
     },
     {

@@ -10,6 +10,7 @@ matching `manifest.json`'s `version` and refuses to release without one.
 - **⚙️ Settings menu** in the header, for settings that apply to the whole popup rather than one site.
 - **Event Console moved** from its card into ⚙️. Same on/off switch; your setting is kept.
 - **Cloudflare bypass** (new, off by default): turn it on in ⚙️ if bot checks block you on BNS sites. It adds a bypass token to your browser's User-Agent on BNS domains.
+- **Onboarding page** (new, off by default): switch it on in ⚙️ and every BNS page load sets `show_onboarding_page` in localStorage, so you can open /onboarding as often as you like instead of being sent home. Normally only a fresh signup gets that. Turn it off when you're done.
 - **Localhost Accounts** (new, hidden): signs your local MCR dev server into a staging test account you've saved in the card, against the staging region you pick. To show it, tap the version number in the header 7 times, then switch on **Localhost Accounts card** in ⚙️.
 
 ### Fixes

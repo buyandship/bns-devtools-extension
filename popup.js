@@ -78,6 +78,7 @@ function renderHero() {
       $(`[data-rule="${SITE.authRule}"]`).checked) ||
     $("#ec").checked ||
     $("#ab-toggle").checked ||
+    $("#set-ob").checked ||
     // badge toggle only counts on hosts the badge covers
     ($("#bv-toggle").checked && SITE.badgeCovered);
   $("#hero").className = anyActive ? "hero ok" : "hero";
@@ -541,6 +542,7 @@ async function initSettings() {
   const [stored, enabledRulesets] = await Promise.all([
     chrome.storage.local.get({
       eventConsole: false,
+      onboarding: false,
       devMode: false,
       showAccounts: false,
     }),
@@ -553,6 +555,7 @@ async function initSettings() {
     $("#acct").hidden = !(s.devMode && s.showAccounts);
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
+    $("#set-ob").checked = s.onboarding;
     $("#set-accts").checked = s.showAccounts;
     $("#dev-group").hidden = !s.devMode;
   }
@@ -593,6 +596,14 @@ async function initSettings() {
     // mirrored for bg.js restoreRulesets: DNR re-enables it on every update
     await save({ uaOn: on });
   };
+  // Onboarding page: content script onboarding.js follows onboarding live
+  $("#set-ob").onchange = async (e) => {
+    await save({ onboarding: e.target.checked });
+    renderHero();
+  };
+  // a menu row is a <label>: clicking its ⓘ would flip the switch
+  for (const i of menu.querySelectorAll(".info"))
+    i.onclick = (e) => e.preventDefault();
   $("#set-accts").onchange = (e) => save({ showAccounts: e.target.checked });
   // like Android, turning developer options off resets what they enabled
   $("#dev-off").onclick = () => save({ devMode: false, showAccounts: false });
@@ -624,7 +635,7 @@ async function initSettings() {
   };
 
   render();
-  renderHero(); // the hero counts Event Console as active
+  renderHero(); // the hero counts Event Console and Onboarding page as active
 }
 
 // --- Cards: shared expand/collapse behavior for every tool card ---

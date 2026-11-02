@@ -120,12 +120,16 @@ new features slot in without redesign.
   one-click button, and nothing reflows) holds popup-wide config, never
   per-site tools: the Event Console (a bare on/off, moved out of its card
   2026-11 — it's global, not per-tab, so it is never locked), the Cloudflare
-  bypass, and **developer options** — unlocked Android-style by tapping the
+  bypass, the Onboarding page flag (a bare on/off like Event Console,
+  menu over a card chosen 2026-11),
+  and **developer options** — unlocked Android-style by tapping the
   header version 7 times, holding the Localhost Accounts card (hidden by default
   since 2026-11; most people never sign localhost in). It's clutter
   control, not access control. `initSettings` in `popup.js`; its state is
-  `eventConsole` / `uaOn` / `devMode` / `showAccounts` in
-  `chrome.storage.local`. No off-state markers (no dot on ⚙️, no warning
+  `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` in
+  `chrome.storage.local`. A row's explainer is an ⓘ `title` after its
+  name, like the cards' — rows are `<label>`s, so `initSettings` stops ⓘ
+  clicks flipping the switch. No off-state markers (no dot on ⚙️, no warning
   line) — removed 2026-11 as noise for deliberate choices.
 - Adding a feature = adding a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`

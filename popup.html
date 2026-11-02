@@ -660,13 +660,17 @@
         ⚙️
       </button>
       <div class="menu" id="menu" hidden>
-        <label
-          class="menu-item"
-          title="Logs each event_tracking event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on every BNS site. Applies to open tabs live — reload them once after installing or updating."
-        >
+        <label class="menu-item">
           <span>📡</span>
           <div class="mod-text">
-            <div class="t">Event Console</div>
+            <div class="t">
+              Event Console
+              <span
+                class="info"
+                title="Logs each event_tracking event to the page's DevTools console (⌥⌘J / Ctrl+Shift+J) on every BNS site. Applies to open tabs live — reload them once after installing or updating."
+                >ⓘ</span
+              >
+            </div>
             <div class="s">event_tracking → console</div>
           </div>
           <span class="switch"
@@ -681,6 +685,23 @@
           </div>
           <span class="switch"
             ><input type="checkbox" id="set-ua" /><span class="track"></span
+          ></span>
+        </label>
+        <label class="menu-item">
+          <span>👋</span>
+          <div class="mod-text">
+            <div class="t">
+              Onboarding page
+              <span
+                class="info"
+                title="Sets localStorage show_onboarding_page to 'true' on every BNS page load, so /onboarding shows instead of redirecting home — normally only a fresh signup gets it. Applies to open tabs live (switching off removes it there) — reload them once after installing or updating."
+                >ⓘ</span
+              >
+            </div>
+            <div class="s">show_onboarding_page=true</div>
+          </div>
+          <span class="switch"
+            ><input type="checkbox" id="set-ob" /><span class="track"></span
           ></span>
         </label>
         <div id="dev-group" hidden>
