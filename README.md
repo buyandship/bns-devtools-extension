@@ -158,13 +158,15 @@ manifest default on every update, so `bg.js` re-applies the choices
 
 ## Release
 
-Bump `version` in `manifest.json` and push to `main`.
-`.github/workflows/release.yml` then runs the dependency-free tests, zips
-the committed tree (`git archive`, minus the dev files `.gitattributes`
-marks `export-ignore`), posts it to Slack with the
-`feat`/`fix`/`perf` commit subjects since the last release, and tags
-`v<version>`. A version that already has a tag never posts again, so
-ordinary pushes post nothing. A failed post leaves no tag: fix the cause
+Bump `version` in `manifest.json`, add a matching `## <version>` section
+to `CHANGELOG.md` (what changed for people using the popup), and push to
+`main`. `.github/workflows/release.yml` then runs the dependency-free
+tests, zips the committed tree (`git archive`, minus the dev files
+`.gitattributes` marks `export-ignore`), posts it to Slack with that
+changelog section, and tags `v<version>`. No section, no release: the run
+fails, and pushing the section retries it (the workflow also runs on
+`CHANGELOG.md` changes). A version that already has a tag never posts
+again, so ordinary pushes post nothing. A failed post leaves no tag: fix the cause
 and rerun it from the Actions tab (**Run workflow**) — also how a version
 that was never bumped through a push (the first one) goes out.
 

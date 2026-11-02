@@ -1,14 +1,17 @@
 name: Release
 
 # Bumping "version" in manifest.json and pushing to main is the release
-# signal: zip the tree, post it to the Slack channel, then tag v<version> so
+# signal: zip the tree, post it to the Slack channel with that version's
+# CHANGELOG.md section (required — release notes are written for readers,
+# not derived from commit subjects), then tag v<version> so
 # the same version never posts twice. Teammates install from the Slack zip,
 # so they need no repo access. Run it manually to post a version that has no
 # tag yet (the first release, or a retry after a failed post).
 on:
   push:
     branches: [main]
-    paths: [manifest.json]
+    # CHANGELOG.md too, so committing a missing section retries the release
+    paths: [manifest.json, CHANGELOG.md]
   workflow_dispatch:
 
 concurrency: release
@@ -22,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # tags + history for the changelog
+          fetch-depth: 0 # tags, for the already-released check
 
       - id: version
         run: |
@@ -31,6 +34,9 @@ jobs:
           if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
             echo "::notice::v$version is already released — bump version in manifest.json to release"
             echo "released=true" >> "$GITHUB_OUTPUT"
+          elif ! grep -qxF "## $version" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $version' section — write the release notes there"
+            exit 1
           fi
 
       # ponytail: only the dependency-free tests; the rest need Playwright + Chromium
@@ -50,19 +56,16 @@ jobs:
           zip="bns-devtools-v$VERSION.zip"
           git archive --format=zip --prefix=bns-devtools-extension/ -o "$zip" HEAD
 
-          # User-facing commits since the last release, escaped for Slack mrkdwn
-          prev=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)
-          if [ -n "$prev" ]; then
-            # the type prefix means nothing to readers, so strip it after the filter
-            changes=$(git log --no-merges --format='• %s' "$prev..HEAD" |
-              grep -E '^• (feat|fix|perf)(\(.+\))?!?:' |
-              sed -E 's/^• [a-z]+(\([^)]*\))?!?: /• /' || true)
-            changes=${changes:-• Under-the-hood changes only — nothing new to notice.}
-          else
-            changes="• First release."
-          fi
+          # This version's CHANGELOG.md section (up to the next "## ", leading
+          # blank lines dropped; $() drops trailing ones), escaped for Slack
+          # mrkdwn, then markdown → mrkdwn: "- " bullets, **bold** → *bold*,
+          # "### Fixes" → a bold line.
+          # ponytail: only those three; links and nested lists post as-is
+          changes=$(awk -v h="## $VERSION" '$0 == h {on = 1; next} on && /^## / {exit} on' CHANGELOG.md |
+            sed -e '/./,$!d' |
+            sed -E 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/^- /• /; s/\*\*/*/g; s/^### (.*)/*\1*/')
           # ponytail: a section's text caps at 3000 chars; a longer changelog is cut
-          changes=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$changes" | head -c 2900)
+          changes=$(head -c 2900 <<< "$changes")
 
           # Header + changelog, then the how-to as small grey context lines.
           # Slack drops blocks whenever initial_comment is sent, so there is none.
