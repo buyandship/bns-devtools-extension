@@ -13,6 +13,8 @@ matching `manifest.json`'s `version` and refuses to release without one.
 - **Onboarding page** (new, off by default): switch it on in ⚙️ and every BNS page load sets `show_onboarding_page` in localStorage, so you can open the post-signup onboarding page (/onboarding or /onboarding2) as often as you like instead of being sent home. Normally only a fresh signup gets that. It applies from the next page load; turn it off when you're done.
 - **Localhost Accounts** (new, hidden): signs your local MCR dev server into a staging test account you've saved in the card, against the staging region you pick. To show it, tap the version number in the header 7 times, then switch on **Localhost Accounts card** in ⚙️.
 
+- **WP Editor** (new, hidden): on a staging or production page, opens the WordPress editor for that page on every market you pick, as one group of tabs next to yours (hk opens twice, zh-HK and English). Your browser must already be logged in as the editor on each market; markets without an edit link are listed as "no page" in the card. Nothing is saved until you click Update in a tab. To show it, tap the version number in the header 7 times, then switch on **WP Editor card** in ⚙️. This is why the update asks for the new tab groups permission.
+
 ### Fixes
 
 - Build detection now works on markets with a language prefix in the path (e.g. test-hk `/en/…`), which used to show "(not found)".

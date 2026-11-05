@@ -11,7 +11,8 @@
     "declarativeNetRequestFeedback",
     "storage",
     "cookies",
-    "scripting"
+    "scripting",
+    "tabGroups"
   ],
   "icons": {
     "128": "icon-128.png"

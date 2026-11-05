@@ -9,6 +9,9 @@ const {
   marketHost,
   marketFor,
   marketUrl,
+  editLink,
+  editPath,
+  editTargets,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -135,5 +138,103 @@ assert.strictEqual(
   marketUrl("staging", "hk", new URL("http://localhost:3000/mercari?q=a%20b")),
   "https://test-hk.buynship.com/mercari?q=a%20b",
 );
+
+// WP Editor: the edit link comes from the logged-in admin bar — inside the
+// ?format=json body's footer on 2024 pages, anywhere in the HTML on
+// WordPress-rendered old-template pages — resolved against the market host
+const STAGING_TW = "https://test-tw.buynship.com";
+assert.strictEqual(
+  editLink(
+    JSON.stringify({
+      content: { body: "<a href='/wp-admin/post.php?post=1&action=edit'>" },
+      footer: {
+        scripts: "",
+        admin_bar:
+          '<li id="wp-admin-bar-edit"><a class="ab-item" href="https://test-tw.buynship.com/wp-admin/post.php?post=4821&#038;action=edit">Edit Page</a></li>',
+      },
+    }),
+    STAGING_TW,
+  ),
+  "https://test-tw.buynship.com/wp-admin/post.php?post=4821&action=edit",
+);
+assert.strictEqual(
+  editLink(
+    "<html><body><div id=\"wpadminbar\"><ul><li role='group' id='wp-admin-bar-edit'><a class='ab-item' href='/wp-admin/post.php?post=77&amp;action=edit'>Edit Page</a></li></ul></div></body></html>",
+    STAGING_TW,
+  ),
+  "https://test-tw.buynship.com/wp-admin/post.php?post=77&action=edit",
+);
+// only the admin bar's own Edit item counts: a content edit link belongs to
+// another post, and a page whose admin bar has no edit item has no editable
+// page
+assert.strictEqual(
+  editLink(
+    '<article><a class="post-edit-link" href="/wp-admin/post.php?post=55&amp;action=edit">Edit</a></article><div id="wpadminbar"><li id="wp-admin-bar-edit"><a href="/wp-admin/post.php?post=77&#038;action=edit">Edit Page</a></li></div>',
+    STAGING_TW,
+  ),
+  "https://test-tw.buynship.com/wp-admin/post.php?post=77&action=edit",
+);
+assert.strictEqual(
+  editLink(
+    '<article><a class="post-edit-link" href="/wp-admin/post.php?post=55&amp;action=edit">Edit</a></article><div id="wpadminbar"><li id="wp-admin-bar-site-name"></li></div>',
+    STAGING_TW,
+  ),
+  null,
+);
+// since WordPress 5.4 the admin bar is printed at the top of <body>
+// (wp_body_open) — on a category archive its edit item is a term.php link,
+// and the content's post edit links come after it
+assert.strictEqual(
+  editLink(
+    "<body><div id=\"wpadminbar\"><ul><li role='group' id='wp-admin-bar-edit'><a class='ab-item' href='https://test-tw.buynship.com/wp-admin/term.php?taxonomy=category&#038;tag_ID=3'>Edit Category</a></li></ul></div><article><a class=\"post-edit-link\" href=\"/wp-admin/post.php?post=55&amp;action=edit\">Edit</a></article>",
+    STAGING_TW,
+  ),
+  null,
+);
+// PHP's json_encode escapes slashes
+assert.strictEqual(
+  editLink(
+    String.raw`{"footer":{"admin_bar":"<li role='group' id='wp-admin-bar-edit'><a href=\"https:\/\/test-tw.buynship.com\/wp-admin\/post.php?post=9&#038;action=edit\">Edit Page<\/a>"}}`,
+    STAGING_TW,
+  ),
+  "https://test-tw.buynship.com/wp-admin/post.php?post=9&action=edit",
+);
+// anonymous / 404 / not-an-editor: no admin bar, no link
+assert.strictEqual(
+  editLink(
+    JSON.stringify({ content: {}, footer: { scripts: "", script_files: [] } }),
+    STAGING_TW,
+  ),
+  null,
+);
+assert.strictEqual(
+  editLink("<!DOCTYPE html><h1>Not found</h1>", STAGING_TW),
+  null,
+);
+
+// the batch's path: hk's /en locale prefix dropped (no other market has
+// one), the trailing slash kept for the page fetch
+assert.strictEqual(editPath("/en/shipping/pricing/"), "/shipping/pricing/");
+assert.strictEqual(editPath("/shipping/pricing/"), "/shipping/pricing/");
+assert.strictEqual(editPath("/terms"), "/terms");
+assert.strictEqual(editPath("/en/"), "/");
+assert.strictEqual(editPath("/en"), "/");
+assert.strictEqual(editPath("/"), "/");
+assert.strictEqual(editPath("/english-day/"), "/english-day/"); // not a prefix
+
+// fan-out in market order: hk twice (zh-HK post + English post), deselected
+// markets absent
+assert.deepStrictEqual(editTargets("staging", ["tw", "hk", "vn"], "/terms/"), [
+  { market: "hk", url: "https://test-hk.buynship.com/terms/" },
+  { market: "hk", url: "https://test-hk.buynship.com/en/terms/" },
+  { market: "tw", url: "https://test-tw.buynship.com/terms/" },
+  { market: "vn", url: "https://test-vn.buynship.com/terms/" },
+]);
+assert.deepStrictEqual(editTargets("production", ["hk", "mo"], "/"), [
+  { market: "hk", url: "https://www.buyandship.today/" },
+  { market: "hk", url: "https://www.buyandship.today/en/" },
+  { market: "mo", url: "https://mo.buynship.com/" },
+]);
+assert.deepStrictEqual(editTargets("staging", [], "/terms/"), []);
 
 console.log("site scope OK");

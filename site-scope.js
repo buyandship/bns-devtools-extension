@@ -100,6 +100,47 @@ function marketFor(hostname) {
   return { env: hostname === "localhost" ? "local" : null, market: null };
 }
 
+// WP Editor (bg.js editOnMarkets): the page's "Edit Page" link from the
+// WordPress admin bar, which only a logged-in editor gets — WordPress REST
+// is off everywhere, so it's the only source of the post id. body is the
+// page fetched with ?format=json: JSON on 2024 pages (admin bar HTML in
+// footer.admin_bar; parsing also undoes JSON's \/ escaping), HTML on
+// WordPress-rendered old-template pages. Only the admin bar's own Edit
+// item counts: content can carry other posts' edit links, on either side
+// of the bar (since WordPress 5.4 it's printed at the top of <body>, with
+// the footer as fallback). Core renders that item as
+// <li … id='wp-admin-bar-edit'><a class='ab-item' href='…'>; on an archive
+// or author page it links term.php / user-edit.php, which is no page here.
+// WordPress writes & as &#038; (esc_url) or &amp;. null = no editable page.
+const EDIT_ITEM =
+  /id=["']wp-admin-bar-edit["'][^>]*>\s*<a\b[^>]*?href=["']([^"']*post\.php\?post=\d+(?:&|&amp;|&#0?38;)action=edit)["']/;
+function editLink(body, origin) {
+  let html = body;
+  try {
+    html = JSON.parse(body)?.footer?.admin_bar ?? "";
+  } catch {} // not JSON: an old-template HTML page
+  const m = EDIT_ITEM.exec(html);
+  return m ? new URL(m[1].replace(/&amp;|&#0?38;/, "&"), origin).href : null;
+}
+
+// The WP Editor batch's path: a leading /en dropped (hk's English prefix is
+// the only locale prefix in the storefronts, unlike the Market Switcher's
+// verbatim marketUrl), the trailing slash kept for the page fetch.
+function editPath(pathname) {
+  return pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+}
+
+// One page per selected market, in MARKETS order: hk's zh-HK and English
+// pages are separate Polylang posts, so hk yields both.
+function editTargets(env, codes, path) {
+  return MARKETS.filter(([code]) => codes.includes(code)).flatMap(([code]) =>
+    (code === "hk" ? [path, `/en${path}`] : [path]).map((p) => ({
+      market: code,
+      url: `https://${marketHost(env, code)}${p}`,
+    })),
+  );
+}
+
 if (typeof module !== "undefined")
   module.exports = {
     hostInScope,
@@ -109,4 +150,7 @@ if (typeof module !== "undefined")
     marketHost,
     marketFor,
     marketUrl,
+    editLink,
+    editPath,
+    editTargets,
   };

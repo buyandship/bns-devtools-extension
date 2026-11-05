@@ -344,18 +344,103 @@ async function switchAccount({ account, region, basic, storeId, tabId }) {
   await chrome.tabs.reload(tabId);
 }
 
-// One switch at a time across every popup: two logins through the one
+// WP Editor card (initWpEditor in popup.js): open the WordPress editor for
+// one storefront page on every selected market, as background tabs right
+// of the source tab, grouped. Here rather than in the popup for the same
+// reason as switchAccount — the popup dies on blur, and the batch must
+// finish. The page fetches run in parallel (each carries the regular
+// profile's cookies, so a market where this browser is logged in as an
+// editor gets the admin bar); the tabs open afterwards, in market order.
+// Reply: { env, path, results }, one { market, post } or { market, error }
+// result per page (hk twice), also kept in storage.session for the next
+// popup — focusing the first editor closes this one before the reply lands.
+// ponytail: production fetches may meet Cloudflare's bot check — send the
+// ua_rules.json token on them if "fetch failed" shows up there
+async function editOnMarkets({ env, markets, path, basic, tabId, windowId }) {
+  const page = editPath(path);
+  const pages = await Promise.all(
+    editTargets(env, markets, page).map(async ({ market, url }) => {
+      try {
+        const res = await fetch(`${url}?format=json`, {
+          credentials: "include",
+          headers: env === "staging" ? { Authorization: basic } : {},
+          // one stalled market would hold up every tab, the report and the
+          // shared queue — and Chrome may stop a worker whose fetch
+          // response takes over 30s. Also bounds reading the body
+          signal: AbortSignal.timeout(20_000),
+        });
+        // a 404 has no admin bar either; anything else is worth reporting
+        if (!res.ok && res.status !== 404)
+          return { market, error: `fetch failed: HTTP ${res.status}` };
+        const link = editLink(await res.text(), new URL(url).origin);
+        return link ? { market, link } : { market, error: "no page" };
+      } catch (e) {
+        return { market, error: `fetch failed: ${e.message}` };
+      }
+    }),
+  );
+  let index = (await chrome.tabs.get(tabId)).index + 1;
+  const opened = [];
+  for (const p of pages)
+    if (p.link)
+      opened.push(
+        await chrome.tabs.create({
+          url: p.link,
+          active: false,
+          windowId,
+          index: index++,
+        }),
+      );
+  const report = {
+    env,
+    path: page,
+    results: pages.map(({ market, link, error }) =>
+      link
+        ? { market, post: new URL(link).searchParams.get("post") }
+        : { market, error },
+    ),
+  };
+  await chrome.storage.session.set({ wpeReport: report });
+  if (opened.length) {
+    const groupId = await chrome.tabs.group({
+      tabIds: opened.map((t) => t.id),
+      createProperties: { windowId },
+    });
+    await chrome.tabGroups.update(groupId, {
+      title: `WP edit · ${page} · ${env}`,
+    });
+    await chrome.tabs.update(opened[0].id, { active: true });
+  }
+  return report;
+}
+
+// One job at a time across every popup: two logins through the one
 // staging jar snapshot and restore each other's session, leaving the
 // profile signed in as the test account (reproduced 2026-10 with a second
 // login fired mid-way through the first). A queue in the popup can't cover
-// it — each popup opening starts a fresh one.
-let switchQueue = Promise.resolve();
+// it — each popup opening starts a fresh one. The WP Editor batch shares
+// the queue: it reads the same staging jar.
+// A popup reopened mid-batch doesn't know one is running; its click joins
+// the identical batch already queued or running instead of opening every
+// editor twice. In memory only, so a worker restart can't leave it stuck.
+const JOBS = { switchAccount, editOnMarkets };
+let jobQueue = Promise.resolve();
+const editBatches = new Map(); // request JSON → its run
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!msg?.switchAccount) return;
-  const run = switchQueue.then(() => switchAccount(msg.switchAccount));
-  switchQueue = run.catch(() => {});
+  const name = Object.keys(JOBS).find((k) => msg?.[k]);
+  if (!name) return;
+  const key = name === "editOnMarkets" && JSON.stringify(msg[name]);
+  let run = key && editBatches.get(key);
+  if (!run) {
+    run = jobQueue.then(() => JOBS[name](msg[name]));
+    jobQueue = run.catch(() => {});
+    if (key) {
+      editBatches.set(key, run);
+      jobQueue.then(() => editBatches.delete(key));
+    }
+  }
   run.then(
-    () => sendResponse({ ok: true }),
+    (result) => sendResponse({ ok: true, result }),
     (e) => sendResponse({ error: e.message }),
   );
   return true; // sendResponse is called after the handler returns

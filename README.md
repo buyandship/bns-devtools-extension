@@ -4,8 +4,8 @@
 
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
-toggle (the Market Switcher and Localhost Accounts, actions rather than states,
-have none), plus a ⚙️ menu for the simple on/off settings:
+toggle (the Market Switcher, Localhost Accounts and WP Editor, actions
+rather than states, have none), plus a ⚙️ menu for the simple on/off settings:
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
@@ -109,9 +109,28 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   after. Passwords sit unencrypted in `chrome.storage.local` — staging
   test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
+- **WP Editor** — hidden until developer options are on (tap the version
+  next to the title 7 times, then enable the card in ⚙️). On a staging or
+  production storefront page, opens the WordPress editor for that page on
+  every selected market: pick the environment (defaults to the tab's),
+  click market chips to leave them out (remembered), then "Edit this page
+  on N markets". `bg.js` (`editOnMarkets`) fetches the page on each market
+  with `?format=json` and takes the "Edit Page" link from the WordPress
+  admin bar — in the JSON's `footer.admin_bar` on 2024 pages, in the HTML
+  on WordPress-rendered old-template pages — so this browser must already
+  be logged in as an editor on each market. hk's `/en` prefix is dropped
+  from the path, and hk opens twice (zh-HK and English are separate
+  posts). The editors open as background tabs right of the current one,
+  grouped as `WP edit · <path> · <env>` (the `tabGroups` permission), and
+  the first is focused when all are done. The card's status line keeps
+  the last run's per-market report (✓ opened, ⚠ "no page" where there was
+  no edit link, ⚠ "fetch failed") until the browser restarts. Nothing is saved until you click
+  Update in a tab. Locked on localhost, non-BNS tabs, `/wp-admin` pages
+  and in incognito windows (the editors would open in the regular
+  profile's cookie jar). No toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
-  Onboarding page flag and the Cloudflare bypass, and, once developer options are unlocked, the
-  Localhost Accounts card.
+  Onboarding page flag and the Cloudflare bypass, and, once developer
+  options are unlocked, the Localhost Accounts and WP Editor cards.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. Off by default; switch
@@ -224,6 +243,10 @@ differences are deliberate; Basic Auth is intentionally narrower):
   production host; staging is always `test-<code>.buynship.com`).
   `test_site_scope.js` checks every row against `host_permissions`, the
   badge scope and the staging auth rule.
+- **WP Editor** → `site-scope.js` (`marketFor`): staging and production
+  hosts in `MARKETS`, minus `/wp-admin` paths and incognito tabs
+  (`popup.js` `initWpEditor`). The markets it fans out to are the same
+  table.
 
 Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
@@ -280,6 +303,10 @@ forwards it to a production host, or (b) the request carries its own
   flag on every load while it's on, and never once it's off.
   `test_auth_persist.e2e.js` checks the registration is recreated after
   an update (Chrome clears it on every one).
+- `npm run test:wp-editor` (`node test_wp_editor.e2e.js`; kept out of
+  `test:e2e` because it hits real staging) — the WP Editor card is locked over an
+  incognito staging tab, and a batch for a path that exists nowhere opens
+  no tabs and reports "no page" on every market.
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.

@@ -98,6 +98,21 @@ new features slot in without redesign.
   their expand/collapse state via
   `chrome.storage.local` `openCards`; the `open` attribute is only the
   first-run default.
+- The **WP Editor** card (designed 2026-11-05) is the third action card:
+  no toggle, absent from `renderHero()`. Its chips are a selection
+  (orange = included, the deselected set in `chrome.storage.local`
+  `wpeExcluded`), unlike the Market Switcher's "you are here" chip. The
+  last run's report is kept in `chrome.storage.session` `wpeReport`:
+  focusing the first editor closes the popup before the reply lands. The batch runs in `bg.js`
+  `editOnMarkets` on the same job queue as `switchAccount` (both go
+  through the regular profile's staging jar), finding each market's edit
+  link in the admin bar of the page's `?format=json` — WordPress REST is
+  off everywhere, so that is the only source of the post id. The path
+  drops hk's `/en` (`editPath`) and hk opens twice (zh-HK and English
+  are separate Polylang posts). It's locked in incognito with "not
+  available in incognito": the editors open in the regular profile's
+  jar. The pure parts (`editLink`, `editPath`, `editTargets`) live in
+  `site-scope.js`, tested by `test_site_scope.js`.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
   dashed border), every control disabled, and the status line replaced by
@@ -126,11 +141,12 @@ new features slot in without redesign.
   reading the switch — WordPress `/onboarding2/` checks the flag during
   HTML parse and an async storage read lost every time, measured 2026-11),
   and **developer options** — unlocked Android-style by tapping the
-  header version 7 times, holding the Localhost Accounts card (hidden by default
-  since 2026-11; most people never sign localhost in). It's clutter
+  header version 7 times, holding the Localhost Accounts and WP Editor
+  cards (hidden by default since 2026-11; most people never sign
+  localhost in or edit WordPress pages). It's clutter
   control, not access control. `initSettings` in `popup.js`; its state is
-  `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` in
-  `chrome.storage.local`. A row's explainer is an ⓘ `title` after its
+  `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` /
+  `showWpe` in `chrome.storage.local`. A row's explainer is an ⓘ `title` after its
   name, like the cards' — rows are `<label>`s, so `initSettings` stops ⓘ
   clicks flipping the switch. No off-state markers (no dot on ⚙️, no warning
   line) — removed 2026-11 as noise for deliberate choices.

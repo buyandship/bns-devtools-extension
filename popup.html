@@ -549,6 +549,10 @@
         font-size: 15px;
         line-height: 1.1;
       }
+      /* WP Editor: after a run the status line is the per-market report */
+      #wpe-msg.report {
+        font-family: ui-monospace, Menlo, monospace;
+      }
       .info {
         color: var(--dimmer);
         cursor: help;
@@ -724,6 +728,16 @@
               ><input type="checkbox" id="set-accts" /><span
                 class="track"
               ></span
+            ></span>
+          </label>
+          <label class="menu-item">
+            <span>✏️</span>
+            <div class="mod-text">
+              <div class="t">WP Editor card</div>
+              <div class="s">edit this page on every market</div>
+            </div>
+            <span class="switch"
+              ><input type="checkbox" id="set-wpe" /><span class="track"></span
             ></span>
           </label>
           <button class="menu-off" id="dev-off">
@@ -916,6 +930,42 @@
         <div class="hint" id="acct-msg">
           Passwords are kept unencrypted in this Chrome profile — staging test
           accounts only.
+        </div>
+      </div>
+    </details>
+
+    <!-- hidden until developer options enable it (initSettings) -->
+    <details class="module" id="wpe" hidden>
+      <summary>
+        <div class="mod-icon">✏️</div>
+        <div class="mod-text">
+          <div class="t">
+            WP Editor
+            <span
+              class="info"
+              title="Opens the WordPress editor for this page on every selected market, as a group of background tabs next to this one. hk opens twice (zh-HK and English posts). Needs this browser to be logged in as the editor on each market; a market without an Edit link shows as 'no page'. Nothing is saved until you click Update in a tab."
+              >ⓘ</span
+            >
+          </div>
+          <div class="s" id="wpe-summary"></div>
+        </div>
+        <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
+      </summary>
+      <div class="mod-body">
+        <div class="label">Environment</div>
+        <div class="seg" id="wpe-env">
+          <button data-env="staging">staging</button>
+          <button data-env="production">production</button>
+        </div>
+        <div class="label">Markets</div>
+        <div class="mkt-grid" id="wpe-grid"></div>
+        <div class="seg">
+          <button id="wpe-go"></button>
+        </div>
+        <div class="hint" id="wpe-msg">
+          Click a market to leave it out. Tabs open in the background and are
+          grouped; the first is focused when all are done.
         </div>
       </div>
     </details>

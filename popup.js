@@ -17,9 +17,11 @@ const siteReady = (async () => {
   const isBns =
     !!url &&
     hostInScope(url.hostname, chrome.runtime.getManifest().host_permissions);
+  const market = isBns ? marketFor(url.hostname) : { env: null, market: null };
   SITE = {
     tabId: tab?.id,
     windowId: tab?.windowId,
+    incognito: !!tab?.incognito,
     url, // URL object; null off http(s) (chrome:// pages)
     host: url?.host ?? null,
     origin: isBns ? url.origin : null,
@@ -34,8 +36,26 @@ const siteReady = (async () => {
       isBns &&
       badgeCovers(url.hostname) &&
       !url.pathname.startsWith("/wp-admin"),
+    // which market + environment the tab is on (marketFor, site-scope.js)
+    market,
+    // WP Editor scope: a storefront page on a known market — never
+    // localhost, nor /wp-admin (no page to fan out from). Incognito tabs
+    // are locked separately (SITE.incognito)
+    wpeCovered:
+      ["staging", "production"].includes(market.env) &&
+      !url.pathname.startsWith("/wp-admin"),
   };
 })();
+
+// one market chip: flag over code (the Market Switcher, Localhost Accounts
+// and WP Editor grids)
+function marketChip(code, flag) {
+  const b = document.createElement("button");
+  b.textContent = code;
+  b.dataset.code = code;
+  b.dataset.flag = flag; // drawn by the ::before in popup.html
+  return b;
+}
 
 // the active tab's cookie jar: incognito tabs keep a separate one, and the
 // popup itself always runs in the regular profile — without an explicit
@@ -295,9 +315,7 @@ async function initMarkets() {
   const hint = $("#mkt-hint");
   const HINT = hint.textContent;
   const url = SITE.url;
-  const here = SITE.isBns
-    ? marketFor(url.hostname)
-    : { env: null, market: null };
+  const here = SITE.market;
   let env = here.env === "production" ? "production" : "staging";
   const dest = (e, code) => marketUrl(e, code, url);
 
@@ -324,10 +342,7 @@ async function initMarkets() {
       paint();
     };
   for (const [code, flag] of MARKETS) {
-    const b = document.createElement("button");
-    b.textContent = code;
-    b.dataset.code = code;
-    b.dataset.flag = flag; // drawn by the ::before in popup.html
+    const b = marketChip(code, flag);
     if (SITE.isBns) {
       b.onmouseenter = () => (hint.textContent = dest(env, code));
       b.onmouseleave = () => (hint.textContent = HINT);
@@ -475,10 +490,7 @@ async function initAccounts() {
   }
 
   for (const [code, flag] of MARKETS) {
-    const b = document.createElement("button");
-    b.textContent = code;
-    b.dataset.code = code;
-    b.dataset.flag = flag; // drawn by the ::before in popup.html
+    const b = marketChip(code, flag);
     // switching region keeps the account (it re-logs in over there)
     b.onclick = () =>
       apply(() => [
@@ -504,6 +516,108 @@ async function initAccounts() {
   // rows first: lockCard only disables the controls that exist
   render();
   if (!SITE.isLocal) lockCard($("#acct"));
+}
+
+// --- WP Editor: open this page's WordPress editor on every market ---
+// The batch (fetch each market's page, find the admin bar's Edit link,
+// open and group the editors) runs in bg.js editOnMarkets, so it finishes
+// if the popup closes — it does close when the first editor is focused.
+// An action like the Market Switcher: no toggle, absent from renderHero.
+// Chips here ARE a selection (orange = included), unlike the Switcher's.
+async function initWpEditor() {
+  const [{ wpeExcluded }, { wpeReport }, rules] = await Promise.all([
+    chrome.storage.local.get({ wpeExcluded: [] }), // deselected market codes
+    chrome.storage.session.get("wpeReport"), // bg.js editOnMarkets, last run
+    fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
+    siteReady,
+  ]);
+  // the staging gate's header, as initAccounts sends it (rule 4)
+  const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
+  // incognito is locked: the editors would open in the regular profile's jar
+  const live = SITE.wpeCovered && !SITE.incognito;
+  let env = SITE.market.env === "production" ? "production" : "staging";
+  let excluded = wpeExcluded;
+  let running = false;
+  const selected = () =>
+    MARKETS.map(([c]) => c).filter((c) => !excluded.includes(c));
+
+  function render() {
+    for (const b of $("#wpe-env").children)
+      b.classList.toggle("on", b.dataset.env === env);
+    for (const b of $("#wpe-grid").children)
+      b.classList.toggle("on", !excluded.includes(b.dataset.code));
+    const n = selected().length;
+    $("#wpe-go").textContent = running
+      ? "Opening editors…"
+      : `Edit this page on ${n} market${n === 1 ? "" : "s"}`;
+    $("#wpe-go").disabled = running || !n || !live;
+    $("#wpe-summary").textContent = !SITE.wpeCovered
+      ? "not available here"
+      : SITE.incognito
+        ? "not available in incognito"
+        : `${env} · ${editPath(SITE.url.pathname)}`;
+  }
+
+  for (const b of $("#wpe-env").children)
+    b.onclick = () => {
+      env = b.dataset.env;
+      render();
+    };
+  for (const [code, flag] of MARKETS) {
+    const b = marketChip(code, flag);
+    b.onclick = async () => {
+      excluded = excluded.includes(code)
+        ? excluded.filter((c) => c !== code)
+        : [...excluded, code];
+      render();
+      await chrome.storage.local.set({ wpeExcluded: excluded });
+    };
+    $("#wpe-grid").append(b);
+  }
+
+  // the status line after a run: "staging /terms/: hk ✓✓ · tw ✓ · sg ⚠
+  // no page". Also shown when the popup reopens — focusing the first editor
+  // closes it before the reply lands, and the ⚠ markets are what matter
+  function showReport({ env, path, results }) {
+    const byMarket = new Map();
+    for (const r of results)
+      byMarket.set(r.market, [
+        ...(byMarket.get(r.market) ?? []),
+        r.error ? `⚠ ${r.error}` : "✓",
+      ]);
+    const lines = [...byMarket].map(
+      ([m, outcomes]) => `${m} ${outcomes.join(" ").replace(/✓ (?=✓)/g, "✓")}`,
+    );
+    $("#wpe-msg").classList.add("report");
+    $("#wpe-msg").textContent = `${env} ${path}: ${lines.join(" · ")}`;
+  }
+  $("#wpe-go").onclick = async () => {
+    running = true;
+    render();
+    const reply = await chrome.runtime
+      .sendMessage({
+        editOnMarkets: {
+          env,
+          markets: selected(),
+          path: SITE.url.pathname,
+          basic: BASIC,
+          tabId: SITE.tabId,
+          windowId: SITE.windowId,
+        },
+      })
+      .catch((e) => ({ error: e.message }));
+    running = false;
+    render();
+    if (reply?.ok) showReport(reply.result);
+    else {
+      $("#wpe-msg").classList.add("report");
+      $("#wpe-msg").textContent = `⚠ ${reply?.error ?? "no reply from bg.js"}`;
+    }
+  };
+
+  render();
+  if (wpeReport) showReport(wpeReport);
+  if (!live) lockCard($("#wpe"));
 }
 
 // --- Theme: header toggle cycles auto → light → dark ---
@@ -537,8 +651,8 @@ async function initTheme() {
 // --- Settings menu (⚙️ in the header): popup-wide config, not per-site ---
 // Not locked off BNS sites: these change the extension, not the tab.
 // Developer options unlock Android-style — tap the version 7 times — and
-// hold the Localhost Accounts card, hidden by default since 2026-11 (most
-// people never sign localhost in).
+// hold the Localhost Accounts and WP Editor cards, hidden by default
+// (most people never sign localhost in or edit WordPress pages).
 async function initSettings() {
   const [stored, enabledRulesets] = await Promise.all([
     chrome.storage.local.get({
@@ -546,6 +660,7 @@ async function initSettings() {
       onboarding: false,
       devMode: false,
       showAccounts: false,
+      showWpe: false,
     }),
     chrome.declarativeNetRequest.getEnabledRulesets(),
     siteReady,
@@ -554,10 +669,12 @@ async function initSettings() {
 
   function render() {
     $("#acct").hidden = !(s.devMode && s.showAccounts);
+    $("#wpe").hidden = !(s.devMode && s.showWpe);
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
     $("#set-ob").checked = s.onboarding;
     $("#set-accts").checked = s.showAccounts;
+    $("#set-wpe").checked = s.showWpe;
     $("#dev-group").hidden = !s.devMode;
   }
   async function save(patch) {
@@ -606,8 +723,10 @@ async function initSettings() {
   for (const i of menu.querySelectorAll(".info"))
     i.onclick = (e) => e.preventDefault();
   $("#set-accts").onchange = (e) => save({ showAccounts: e.target.checked });
+  $("#set-wpe").onchange = (e) => save({ showWpe: e.target.checked });
   // like Android, turning developer options off resets what they enabled
-  $("#dev-off").onclick = () => save({ devMode: false, showAccounts: false });
+  $("#dev-off").onclick = () =>
+    save({ devMode: false, showAccounts: false, showWpe: false });
 
   const toast = $("#toast");
   let toastTimer;
@@ -761,6 +880,7 @@ Promise.allSettled([
   initBadge(),
   initMarkets(),
   initAccounts(),
+  initWpEditor(),
   initTheme(),
   initSettings(),
   initCards(),
