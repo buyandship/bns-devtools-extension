@@ -134,7 +134,8 @@ new features slot in without redesign.
   name, like the cards' — rows are `<label>`s, so `initSettings` stops ⓘ
   clicks flipping the switch. No off-state markers (no dot on ⚙️, no warning
   line) — removed 2026-11 as noise for deliberate choices.
-- Adding a feature = adding a card that copies the Basic Auth card's
+- Adding a feature: a global bare on/off is a ⚙️ settings-menu row (above);
+  a per-site tool is a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`
   (`--orange #f97316` accent, `--bg` background). Wire logic in
   `popup.js`, remember MV3 CSP forbids inline scripts/handlers.
