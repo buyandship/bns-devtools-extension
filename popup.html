@@ -680,7 +680,14 @@
         <label class="menu-item">
           <span>☁️</span>
           <div class="mod-text">
-            <div class="t">Cloudflare bypass</div>
+            <div class="t">
+              Cloudflare bypass
+              <span
+                class="info"
+                title="Appends P5B0EU to the User-Agent header on every request to BNS domains, production included, which our Cloudflare bot detection lets through. Turn it on if bot checks block you."
+                >ⓘ</span
+              >
+            </div>
             <div class="s">P5B0EU in User-Agent</div>
           </div>
           <span class="switch"
@@ -694,7 +701,7 @@
               Onboarding page
               <span
                 class="info"
-                title="Sets localStorage show_onboarding_page to 'true' on every BNS page load, so /onboarding shows instead of redirecting home — normally only a fresh signup gets it. Applies to open tabs live (switching off removes it there) — reload them once after installing or updating."
+                title="Sets localStorage show_onboarding_page to 'true' on every BNS page load, so the onboarding page shows instead of redirecting home — normally only a fresh signup gets it. Covers /onboarding and /onboarding2. Takes effect from the next page load."
                 >ⓘ</span
               >
             </div>

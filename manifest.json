@@ -10,7 +10,8 @@
     "declarativeNetRequest",
     "declarativeNetRequestFeedback",
     "storage",
-    "cookies"
+    "cookies",
+    "scripting"
   ],
   "icons": {
     "128": "icon-128.png"
@@ -53,7 +54,7 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "js": ["event-console.js", "onboarding.js"],
+      "js": ["event-console.js"],
       "run_at": "document_start"
     },
     {

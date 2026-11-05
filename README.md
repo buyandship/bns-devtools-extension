@@ -72,11 +72,17 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
 - **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
-  on every page load of a BNS site (content script `onboarding.js`, gated
-  by `chrome.storage.local` `onboarding`, OFF by default). The 2023/2024
-  onboarding page redirects home without that flag and clears it once
-  used, so this keeps `/onboarding` revisitable without signing up again.
-  Applies to open tabs live; switching off also removes the flag there.
+  on every page load of a BNS site, OFF by default. Both post-signup pages
+  — bns-web-revamp2024's `/onboarding` and WordPress `/onboarding2/` —
+  redirect home without that flag and clear it after one showing, so this
+  keeps them revisitable without signing up again. `bg.js`
+  (`syncOnboarding`) registers the `onboarding.js` content script only
+  while the switch is on (`chrome.storage.local` `onboarding`, the
+  `scripting` permission), so it runs before any page script:
+  `/onboarding2/` checks the flag in an inline script during HTML parse,
+  which a script that first reads the switch from storage loses. Takes
+  effect from the next page load; switching off leaves a flag already
+  set, which the next onboarding visit consumes.
 - **Localhost Accounts** — hidden until developer options are on (tap the
   version next to the title 7 times, then enable the card in ⚙️). Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick
@@ -103,8 +109,8 @@ have none), plus a ⚙️ menu for the simple on/off settings:
   after. Passwords sit unencrypted in `chrome.storage.local` — staging
   test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
-- **Settings menu (⚙️)** — popup-wide switches: the Event Console and the
-  Cloudflare bypass below, and, once developer options are unlocked, the
+- **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
+  Onboarding page flag and the Cloudflare bypass, and, once developer options are unlocked, the
   Localhost Accounts card.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
@@ -199,6 +205,8 @@ differences are deliberate; Basic Auth is intentionally narrower):
   `localhost` + all `*.buynship.com` / `*.buynship.vn` + the production
   storefronts (`*.buyandship.today` / `.cn` / `.com.tw` / `.com.my` /
   `.com.sg` / `.ph` / `.in` / `.co.jp`)
+- **Onboarding page** → `manifest.json` (`host_permissions`) — `bg.js`
+  registers `onboarding.js` with that list as its `matches`
 - **Build Version** → `test-*.buynship.com` + the regional
   `mo`/`au`/`uk`/`ae`/`global.buynship.com` + `*.buynship.vn` + the
   production storefronts. Two layers: the `manifest.json`
@@ -266,6 +274,12 @@ forwards it to a production host, or (b) the request carries its own
   survive an extension update (`chrome.runtime.reload()`, same as ⟳).
 - `node test_ua.e2e.js` (also run by `npm run test:e2e`) — page loads and
   fetches reach the server with `P5B0EU` appended to the real User-Agent.
+- `node test_onboarding.e2e.js` (also run by `npm run test:e2e`) — the ⚙️
+  Onboarding page switch, on an incognito tab: a fixture modelled on
+  `/onboarding2/` (inline parse-time read, removed on leaving) sees the
+  flag on every load while it's on, and never once it's off.
+  `test_auth_persist.e2e.js` checks the registration is recreated after
+  an update (Chrome clears it on every one).
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.

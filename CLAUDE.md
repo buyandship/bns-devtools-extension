@@ -121,7 +121,10 @@ new features slot in without redesign.
   per-site tools: the Event Console (a bare on/off, moved out of its card
   2026-11 — it's global, not per-tab, so it is never locked), the Cloudflare
   bypass, the Onboarding page flag (a bare on/off like Event Console,
-  menu over a card chosen 2026-11),
+  menu over a card chosen 2026-11; `bg.js` `syncOnboarding` registers
+  `onboarding.js` only while it's on instead of a manifest content script
+  reading the switch — WordPress `/onboarding2/` checks the flag during
+  HTML parse and an async storage read lost every time, measured 2026-11),
   and **developer options** — unlocked Android-style by tapping the
   header version 7 times, holding the Localhost Accounts card (hidden by default
   since 2026-11; most people never sign localhost in). It's clutter

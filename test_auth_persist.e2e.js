@@ -1,6 +1,6 @@
 // E2E check for the Basic Auth switches: the toolbar icon (checked via its
 // tooltip) follows the per-scope switches, and the switches survive an
-// extension update. Chrome
+// extension update (the ⚙️ Onboarding page switch included). Chrome
 // resets DNR's enabled rulesets / disabled rule ids on every update (⟳ on
 // chrome://extensions included — how colleagues update); bg.js restoreRulesets
 // re-applies what popup.js mirrored into chrome.storage.local.
@@ -161,6 +161,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // down: with only the bypass back on, it alone survives the next update
     await openPopup();
     await flip("#set-ua", true);
+    // the Onboarding page switch is a registered content script, not a
+    // ruleset — bg.js syncOnboarding must have it back after an update too
+    await flip("#set-ob", true);
+    await sleep(500); // storage write → bg.js registers the script
     await update();
     expect(
       "enabled rulesets after update, bypass back on",
@@ -168,6 +172,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         chrome.declarativeNetRequest.getEnabledRulesets(),
       ),
       ["ua"],
+    );
+    expect(
+      "onboarding script registered after update",
+      await sw.evaluate(async () =>
+        (await chrome.scripting.getRegisteredContentScripts()).map((s) => s.id),
+      ),
+      ["onboarding"],
+    );
+    await site.goto(SITE);
+    expect(
+      "flag set on the next load after update",
+      await site.evaluate(() => localStorage.getItem("show_onboarding_page")),
+      "true",
     );
 
     console.log(failures.length ? `FAIL: ${failures.join("; ")}` : "PASS");

@@ -117,6 +117,49 @@ chrome.storage.onChanged.addListener((changes, area) => {
     refreshAll();
 });
 
+// Onboarding page switch (⚙️, popup.js initSettings): onboarding.js is
+// registered only while it's on, rather than a manifest content script
+// that reads the switch itself — that read is async, and WordPress
+// /onboarding2/ checks the flag in an inline script during HTML parse,
+// which loses the race (measured 2026-11: 15/15 misses with the check at
+// the top of the page). Registered, the script is a bare setItem that
+// runs before any page script. Chrome clears registrations on every
+// update (⟳ included), so onInstalled re-registers — load-bearing, not a
+// precaution; onStartup is the precaution. Queued so rapid toggles can't
+// both see "unregistered" and double-register.
+const ONBOARDING_SCRIPT = "onboarding";
+let onboardingSync = Promise.resolve();
+function syncOnboarding() {
+  onboardingSync = onboardingSync
+    .then(async () => {
+      const [{ onboarding = false }, registered] = await Promise.all([
+        chrome.storage.local.get("onboarding"),
+        chrome.scripting.getRegisteredContentScripts({
+          ids: [ONBOARDING_SCRIPT],
+        }),
+      ]);
+      if (onboarding && !registered.length)
+        await chrome.scripting.registerContentScripts([
+          {
+            id: ONBOARDING_SCRIPT,
+            matches: SCOPE,
+            js: ["onboarding.js"],
+            runAt: "document_start",
+          },
+        ]);
+      else if (!onboarding && registered.length)
+        await chrome.scripting.unregisterContentScripts({
+          ids: [ONBOARDING_SCRIPT],
+        });
+    })
+    .catch(console.error);
+}
+chrome.runtime.onInstalled.addListener(syncOnboarding);
+chrome.runtime.onStartup.addListener(syncOnboarding);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.onboarding) syncOnboarding();
+});
+
 // Localhost Accounts switch (initAccounts in popup.js) runs here, not in the
 // popup: the popup document dies on blur, which would cut the sequence off
 // mid-way — dropping the staging-jar restore, or leaving localhost

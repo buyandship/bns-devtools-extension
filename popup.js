@@ -61,7 +61,8 @@ function lockCard(card) {
 // tool is running on the current site (the locked cards below explain the
 // rest); the sub line only appears on non-BNS tabs to say why everything
 // is grey. Reads the live toggles (card summaries plus the settings menu's
-// Event Console), so whatever updates one of them calls this afterwards.
+// Event Console and Onboarding page), so whatever updates one of them calls
+// this afterwards.
 function renderHero() {
   $("#hero-host").textContent = SITE.host ?? "this tab";
   if (!SITE.isBns) {
@@ -596,7 +597,7 @@ async function initSettings() {
     // mirrored for bg.js restoreRulesets: DNR re-enables it on every update
     await save({ uaOn: on });
   };
-  // Onboarding page: content script onboarding.js follows onboarding live
+  // Onboarding page: bg.js syncOnboarding registers onboarding.js off this
   $("#set-ob").onchange = async (e) => {
     await save({ onboarding: e.target.checked });
     renderHero();
