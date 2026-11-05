@@ -372,8 +372,13 @@ async function editOnMarkets({ env, markets, path, basic, tabId, windowId }) {
         // a 404 has no admin bar either; anything else is worth reporting
         if (!res.ok && res.status !== 404)
           return { market, error: `fetch failed: HTTP ${res.status}` };
-        const link = editLink(await res.text(), new URL(url).origin);
-        return link ? { market, link } : { market, error: "no page" };
+        const body = await res.text();
+        const link = editLink(body, new URL(url).origin);
+        if (link) return { market, link };
+        // no admin bar = this browser isn't logged in on that market's
+        // WordPress (one login per market); a bar without an Edit item =
+        // no post at this path there
+        return { market, error: adminBar(body) ? "no page" : "not logged in" };
       } catch (e) {
         return { market, error: `fetch failed: ${e.message}` };
       }

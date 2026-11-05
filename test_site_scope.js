@@ -10,6 +10,7 @@ const {
   marketFor,
   marketUrl,
   editLink,
+  adminBar,
   editPath,
   editTargets,
 } = require("./site-scope");
@@ -210,6 +211,23 @@ assert.strictEqual(
 assert.strictEqual(
   editLink("<!DOCTYPE html><h1>Not found</h1>", STAGING_TW),
   null,
+);
+
+// "not logged in" vs "no page": a page fetched by someone WordPress
+// doesn't know has no admin bar at all (JSON footer without admin_bar, as
+// probed on staging; HTML without #wpadminbar), while an editor on a path
+// with no post gets a bar without an Edit item
+assert.strictEqual(
+  adminBar(JSON.stringify({ footer: { scripts: "", script_files: [] } })),
+  null,
+);
+assert.strictEqual(adminBar("<!DOCTYPE html><h1>About us</h1>"), null);
+assert.strictEqual(
+  adminBar(JSON.stringify({ footer: { admin_bar: '<div id="wpadminbar">' } })),
+  '<div id="wpadminbar">',
+);
+assert(
+  adminBar('<body><div id="wpadminbar" class="nojq nojs"><ul></ul></div>'),
 );
 
 // the batch's path: hk's /en locale prefix dropped (no other market has

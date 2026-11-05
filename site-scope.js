@@ -100,26 +100,33 @@ function marketFor(hostname) {
   return { env: hostname === "localhost" ? "local" : null, market: null };
 }
 
-// WP Editor (bg.js editOnMarkets): the page's "Edit Page" link from the
+// WP Editor (bg.js editOnMarkets): the WordPress admin bar of a page fetched
+// with ?format=json — in the JSON's footer.admin_bar on 2024 pages
+// (parsing also undoes JSON's \/ escaping), the whole body on
+// WordPress-rendered old-template pages, which print <div id="wpadminbar">.
+// WordPress only sends it to someone logged in on that market's site, so
+// null = not logged in there (each market is its own WordPress login).
+function adminBar(body) {
+  try {
+    return JSON.parse(body)?.footer?.admin_bar || null;
+  } catch {} // not JSON: an old-template HTML page
+  return body.includes('id="wpadminbar"') ? body : null;
+}
+
+// The page's "Edit Page" link from the
 // WordPress admin bar, which only a logged-in editor gets — WordPress REST
-// is off everywhere, so it's the only source of the post id. body is the
-// page fetched with ?format=json: JSON on 2024 pages (admin bar HTML in
-// footer.admin_bar; parsing also undoes JSON's \/ escaping), HTML on
-// WordPress-rendered old-template pages. Only the admin bar's own Edit
-// item counts: content can carry other posts' edit links, on either side
+// is off everywhere, so it's the only source of the post id. Only the
+// admin bar's own Edit item counts: content can carry other posts' edit links, on either side
 // of the bar (since WordPress 5.4 it's printed at the top of <body>, with
 // the footer as fallback). Core renders that item as
 // <li … id='wp-admin-bar-edit'><a class='ab-item' href='…'>; on an archive
 // or author page it links term.php / user-edit.php, which is no page here.
-// WordPress writes & as &#038; (esc_url) or &amp;. null = no editable page.
+// WordPress writes & as &#038; (esc_url) or &amp;. null = no editable page
+// (or no admin bar at all — adminBar tells the two apart).
 const EDIT_ITEM =
   /id=["']wp-admin-bar-edit["'][^>]*>\s*<a\b[^>]*?href=["']([^"']*post\.php\?post=\d+(?:&|&amp;|&#0?38;)action=edit)["']/;
 function editLink(body, origin) {
-  let html = body;
-  try {
-    html = JSON.parse(body)?.footer?.admin_bar ?? "";
-  } catch {} // not JSON: an old-template HTML page
-  const m = EDIT_ITEM.exec(html);
+  const m = EDIT_ITEM.exec(adminBar(body) ?? "");
   return m ? new URL(m[1].replace(/&amp;|&#0?38;/, "&"), origin).href : null;
 }
 
@@ -151,6 +158,7 @@ if (typeof module !== "undefined")
     marketFor,
     marketUrl,
     editLink,
+    adminBar,
     editPath,
     editTargets,
   };

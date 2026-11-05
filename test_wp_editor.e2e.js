@@ -3,7 +3,8 @@
 // INCOGNITO staging tab locks the card — the editors would open in the
 // regular profile's jar. Then, from the regular-profile extension page, the
 // batch message the card's button sends, for a path that exists nowhere,
-// must open no tabs and report "no page" for every market (hk twice).
+// must open no tabs and report "not logged in" for every market (hk twice)
+// — the harness profile has no WordPress login, so no page has an admin bar.
 //
 // Setup once: npm install && npx playwright install chromium
 // Usage: node test_wp_editor.e2e.js [extension-dir]   (default: this repo)
@@ -79,7 +80,7 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
     isDeepStrictEqual(kept, reply.result) && // storage reorders keys
     results.length === MARKETS.length + 1 && // hk twice
     results.filter((r) => r.market === "hk").length === 2 &&
-    results.every((r) => r.error === "no page") &&
+    results.every((r) => r.error === "not logged in") && // harness is logged out
     tabs === 1
   );
 });

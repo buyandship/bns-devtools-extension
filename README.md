@@ -123,8 +123,10 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   posts). The editors open as background tabs right of the current one,
   grouped as `WP edit · <path> · <env>` (the `tabGroups` permission), and
   the first is focused when all are done. The card's status line keeps
-  the last run's per-market report (✓ opened, ⚠ "no page" where there was
-  no edit link, ⚠ "fetch failed") until the browser restarts. Nothing is saved until you click
+  the last run's per-market report (✓ opened; ⚠ "not logged in" where the
+  page came back without the WordPress admin bar, i.e. this browser isn't
+  logged in on that market's WordPress; ⚠ "no page" where the admin bar
+  has no Edit item; ⚠ "fetch failed") until the browser restarts. Nothing is saved until you click
   Update in a tab. Locked on localhost, non-BNS tabs, `/wp-admin` pages
   and in incognito windows (the editors would open in the regular
   profile's cookie jar). No toggle — an action.
@@ -306,7 +308,8 @@ forwards it to a production host, or (b) the request carries its own
 - `npm run test:wp-editor` (`node test_wp_editor.e2e.js`; kept out of
   `test:e2e` because it hits real staging) — the WP Editor card is locked over an
   incognito staging tab, and a batch for a path that exists nowhere opens
-  no tabs and reports "no page" on every market.
+  no tabs and reports "not logged in" on every market (the test profile
+  has no WordPress login).
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.
