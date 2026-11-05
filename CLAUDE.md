@@ -109,9 +109,18 @@ new features slot in without redesign.
   link in the admin bar of the page's `?format=json` — WordPress REST is
   off everywhere, so that is the only source of the post id. The path
   drops hk's `/en` (`editPath`) and hk opens twice (zh-HK and English
-  are separate Polylang posts). It's locked in incognito with "not
+  are separate Polylang posts). Before fetching, it logs in as the one
+  saved editor account (`wpeAccount`, plaintext like Localhost Accounts'
+  by user call 2026-11-05) on each host whose `wordpress_logged_in_*`
+  cookie isn't the editor's username on that host — each market's
+  WordPress gives the shared account its own (seen 2026-11-05), so
+  `wpeAccount.usernames` maps host → username, learned from each host's
+  login cookie and written once per batch — with no restore, unlike
+  `switchAccount`: the editor must stay logged in while the tabs are
+  edited. It's locked in incognito with "not
   available in incognito": the editors open in the regular profile's
-  jar. The pure parts (`editLink`, `editPath`, `editTargets`) live in
+  jar. The pure parts (`editLink`, `editPath`, `editTargets`,
+  `wpUsername`) live in
   `site-scope.js`, tested by `test_site_scope.js`.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,

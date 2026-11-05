@@ -171,9 +171,11 @@ const sessionCookies = async (host) =>
 // staging Basic Auth header, left out on production. Returns the host's
 // session cookies after the login; whether they stay in the jar is the
 // caller's call (accountLogin() below puts the profile's own back).
-async function storefrontLogin({ host, email, password, basic }) {
+// signal: an optional deadline (the WP Editor batch's, see editorLogin).
+async function storefrontLogin({ host, email, password, basic, signal }) {
   const res = await fetch(`https://${host}/api/sessions`, {
     method: "POST",
+    signal,
     // must land in the jar: fetch hides Set-Cookie, so the jar is the
     // only place the session can be read from
     credentials: "include",
@@ -344,26 +346,90 @@ async function switchAccount({ account, region, basic, storeId, tabId }) {
   await chrome.tabs.reload(tabId);
 }
 
+// The WP Editor's login on one market host: skipped when the jar already
+// holds a WordPress login cookie for the editor's username on that host,
+// else the storefront login as the editor — replacing whoever that market
+// was logged in as, with no restore (the editor must stay logged in while
+// the tabs are edited). Each market's WordPress gives the shared account
+// its own random username (seen 2026-11-05), so they're learned per host:
+// this returns the username the login set, for editOnMarkets to save;
+// until a host's is known every login cookie there counts as someone
+// else's. url, not domain: a cookie WordPress set on a parent domain
+// still decides who the page sees.
+async function editorLogin(host, account, basic) {
+  const known = account.usernames?.[host];
+  if (
+    known &&
+    (await chrome.cookies.getAll({ url: `https://${host}/` })).some(
+      (c) => WP_LOGIN.test(c.name) && wpUsername(c.value) === known,
+    )
+  )
+    return null;
+  const cookies = await storefrontLogin({
+    host,
+    ...account,
+    basic,
+    // like the page fetch's deadline: one stalled login would hold up
+    // every tab, the report and the shared queue
+    signal: AbortSignal.timeout(20_000),
+  });
+  // the cookie this login set on the host, not any parent-domain one
+  const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
+  return cookie ? wpUsername(cookie.value) : null;
+}
+
 // WP Editor card (initWpEditor in popup.js): open the WordPress editor for
 // one storefront page on every selected market, as background tabs right
 // of the source tab, grouped. Here rather than in the popup for the same
 // reason as switchAccount — the popup dies on blur, and the batch must
-// finish. The page fetches run in parallel (each carries the regular
-// profile's cookies, so a market where this browser is logged in as an
-// editor gets the admin bar); the tabs open afterwards, in market order.
+// finish. Each market logs in as the saved editor account first where it
+// isn't already (editorLogin; once per host — hk's two pages share one),
+// then the page fetches run in parallel (each carries the regular
+// profile's cookies, so the admin bar comes back); the tabs open
+// afterwards, in market order.
 // Reply: { env, path, results }, one { market, post } or { market, error }
 // result per page (hk twice), also kept in storage.session for the next
 // popup — focusing the first editor closes this one before the reply lands.
 // ponytail: production fetches may meet Cloudflare's bot check — send the
 // ua_rules.json token on them if "fetch failed" shows up there
-async function editOnMarkets({ env, markets, path, basic, tabId, windowId }) {
+async function editOnMarkets({
+  env,
+  markets,
+  path,
+  account,
+  basic,
+  tabId,
+  windowId,
+}) {
   const page = editPath(path);
+  // the staging gate's header, sent even with the Basic Auth card off
+  const stagingBasic = env === "staging" ? basic : undefined;
+  const logins = new Map(); // host → its editorLogin
+  const learned = {}; // host → the username its login set
   const pages = await Promise.all(
     editTargets(env, markets, page).map(async ({ market, url }) => {
+      const { host } = new URL(url);
+      if (!logins.has(host))
+        logins.set(
+          host,
+          editorLogin(host, account, stagingBasic).then((username) => {
+            if (username) learned[host] = username;
+          }),
+        );
+      try {
+        await logins.get(host);
+      } catch (e) {
+        // storefrontLogin's message leads with the host; the report already
+        // says which market
+        return {
+          market,
+          error: `login failed: ${e.message.replace(`${host}: `, "")}`,
+        };
+      }
       try {
         const res = await fetch(`${url}?format=json`, {
           credentials: "include",
-          headers: env === "staging" ? { Authorization: basic } : {},
+          headers: stagingBasic ? { Authorization: stagingBasic } : {},
           // one stalled market would hold up every tab, the report and the
           // shared queue — and Chrome may stop a worker whose fetch
           // response takes over 30s. Also bounds reading the body
@@ -375,9 +441,10 @@ async function editOnMarkets({ env, markets, path, basic, tabId, windowId }) {
         const body = await res.text();
         const link = editLink(body, new URL(url).origin);
         if (link) return { market, link };
-        // no admin bar = this browser isn't logged in on that market's
-        // WordPress (one login per market); a bar without an Edit item =
-        // no post at this path there
+        // no admin bar = WordPress doesn't see an editor despite the login
+        // (e.g. the account isn't one on that market's site — each market
+        // is its own WordPress); a bar without an Edit item = no post at
+        // this path there
         return { market, error: adminBar(body) ? "no page" : "not logged in" };
       } catch (e) {
         return { market, error: `fetch failed: ${e.message}` };
@@ -396,6 +463,19 @@ async function editOnMarkets({ env, markets, path, basic, tabId, windowId }) {
           index: index++,
         }),
       );
+  // saved once, after every login has settled: per-login writes to the
+  // one storage key would race and drop each other's. Not if the account
+  // was replaced or forgotten mid-batch
+  if (Object.keys(learned).length) {
+    const { wpeAccount } = await chrome.storage.local.get("wpeAccount");
+    if (wpeAccount?.email === account.email)
+      await chrome.storage.local.set({
+        wpeAccount: {
+          ...wpeAccount,
+          usernames: { ...wpeAccount.usernames, ...learned },
+        },
+      });
+  }
   const report = {
     env,
     path: page,
@@ -434,7 +514,13 @@ const editBatches = new Map(); // request JSON → its run
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const name = Object.keys(JOBS).find((k) => msg?.[k]);
   if (!name) return;
-  const key = name === "editOnMarkets" && JSON.stringify(msg[name]);
+  // the account without its learned usernames: a run saves them, so a
+  // popup reopened before the next click sends them along. The
+  // password stays in: a corrected one must not join the failing run
+  const { email, password } = msg[name].account ?? {};
+  const key =
+    name === "editOnMarkets" &&
+    JSON.stringify({ ...msg[name], account: { email, password } });
   let run = key && editBatches.get(key);
   if (!run) {
     run = jobQueue.then(() => JOBS[name](msg[name]));

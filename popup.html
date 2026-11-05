@@ -459,6 +459,7 @@
       .seg button,
       .mkt-grid button,
       .acct-row button,
+      .acct-row .who,
       .acct-add button {
         font-family: ui-monospace, Menlo, monospace;
         font-size: 12px;
@@ -492,12 +493,17 @@
         gap: 4px;
         margin-bottom: 4px;
       }
-      .acct-row .use {
+      .acct-row .use,
+      .acct-row .who {
         text-align: left;
         padding: 8px 10px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      /* WP Editor's saved account: shown, not clicked */
+      .acct-row .who {
+        cursor: default;
       }
       .acct-row .del,
       .acct-add button {
@@ -943,7 +949,7 @@
             WP Editor
             <span
               class="info"
-              title="Opens the WordPress editor for this page on every selected market, as a group of background tabs next to this one. hk opens twice (zh-HK and English posts). Needs this browser to be logged in as the editor on each market; the card reports markets where it isn't as 'not logged in', and markets without the page as 'no page'. Nothing is saved until you click Update in a tab."
+              title="Opens the WordPress editor for this page on every selected market, as a group of background tabs next to this one. hk opens twice (zh-HK and English posts). Logs in as the saved editor account on each market where this browser isn't already, replacing whoever that market was logged in as. Markets without the page are reported as 'no page'. Nothing is saved until you click Update in a tab."
               >ⓘ</span
             >
           </div>
@@ -960,12 +966,32 @@
         </div>
         <div class="label">Markets</div>
         <div class="mkt-grid" id="wpe-grid"></div>
+        <div class="label">Editor account</div>
+        <div id="wpe-acct"></div>
+        <form class="acct-add" id="wpe-add">
+          <input
+            type="email"
+            id="wpe-email"
+            placeholder="email"
+            autocomplete="off"
+            required
+          />
+          <input
+            type="password"
+            id="wpe-pass"
+            placeholder="password"
+            autocomplete="new-password"
+            required
+          />
+          <button type="submit">save</button>
+        </form>
         <div class="seg">
           <button id="wpe-go"></button>
         </div>
         <div class="hint" id="wpe-msg">
           Click a market to leave it out. Tabs open in the background and are
-          grouped; the first is focused when all are done.
+          grouped; the first is focused when all are done. The password is kept
+          unencrypted in this Chrome profile — the shared editor account only.
         </div>
       </div>
     </details>

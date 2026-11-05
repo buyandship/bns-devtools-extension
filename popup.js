@@ -519,24 +519,32 @@ async function initAccounts() {
 }
 
 // --- WP Editor: open this page's WordPress editor on every market ---
-// The batch (fetch each market's page, find the admin bar's Edit link,
-// open and group the editors) runs in bg.js editOnMarkets, so it finishes
-// if the popup closes — it does close when the first editor is focused.
+// The batch (log in as the saved editor where needed, fetch each market's
+// page, find the admin bar's Edit link, open and group the editors) runs in
+// bg.js editOnMarkets, so it finishes if the popup closes — it does close
+// when the first editor is focused. The editor account is saved like
+// Localhost Accounts' (plaintext, chrome.storage.local), but one, not a
+// list: saving replaces it. bg.js adds its WordPress usernames (one per
+// market host) as logins learn them.
 // An action like the Market Switcher: no toggle, absent from renderHero.
 // Chips here ARE a selection (orange = included), unlike the Switcher's.
 async function initWpEditor() {
-  const [{ wpeExcluded }, { wpeReport }, rules] = await Promise.all([
-    chrome.storage.local.get({ wpeExcluded: [] }), // deselected market codes
-    chrome.storage.session.get("wpeReport"), // bg.js editOnMarkets, last run
-    fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
-    siteReady,
-  ]);
+  const [{ wpeExcluded, wpeAccount }, { wpeReport }, rules] = await Promise.all(
+    [
+      // deselected market codes; { email, password, usernames? } or null
+      chrome.storage.local.get({ wpeExcluded: [], wpeAccount: null }),
+      chrome.storage.session.get("wpeReport"), // bg.js editOnMarkets, last run
+      fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
+      siteReady,
+    ],
+  );
   // the staging gate's header, as initAccounts sends it (rule 4)
   const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
   // incognito is locked: the editors would open in the regular profile's jar
   const live = SITE.wpeCovered && !SITE.incognito;
   let env = SITE.market.env === "production" ? "production" : "staging";
   let excluded = wpeExcluded;
+  let account = wpeAccount;
   let running = false;
   const selected = () =>
     MARKETS.map(([c]) => c).filter((c) => !excluded.includes(c));
@@ -549,8 +557,30 @@ async function initWpEditor() {
     const n = selected().length;
     $("#wpe-go").textContent = running
       ? "Opening editors…"
-      : `Edit this page on ${n} market${n === 1 ? "" : "s"}`;
-    $("#wpe-go").disabled = running || !n || !live;
+      : !account
+        ? "Save the editor account first"
+        : `Edit this page on ${n} market${n === 1 ? "" : "s"}`;
+    $("#wpe-go").disabled = running || !n || !live || !account;
+    $("#wpe-acct").replaceChildren();
+    if (account) {
+      const row = document.createElement("div");
+      row.className = "acct-row";
+      const who = document.createElement("span");
+      who.className = "who";
+      who.textContent = account.email;
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "✕";
+      del.title = `Forget ${account.email}`;
+      del.disabled = !live;
+      del.onclick = async () => {
+        account = null;
+        await chrome.storage.local.remove("wpeAccount");
+        render();
+      };
+      row.append(who, del);
+      $("#wpe-acct").append(row);
+    }
     $("#wpe-summary").textContent = !SITE.wpeCovered
       ? "not available here"
       : SITE.incognito
@@ -580,26 +610,48 @@ async function initWpEditor() {
   // closes it before the reply lands, and the ⚠ markets are what matter
   function showReport({ env, path, results }) {
     const byMarket = new Map();
-    for (const r of results)
-      byMarket.set(r.market, [
-        ...(byMarket.get(r.market) ?? []),
-        r.error ? `⚠ ${r.error}` : "✓",
-      ]);
+    for (const r of results) {
+      const outcomes = byMarket.get(r.market) ?? [];
+      const outcome = r.error ? `⚠ ${r.error}` : "✓";
+      // hk's two pages share one login: say a failed one once
+      if (!(r.error?.startsWith("login failed") && outcomes.includes(outcome)))
+        outcomes.push(outcome);
+      byMarket.set(r.market, outcomes);
+    }
     const lines = [...byMarket].map(
       ([m, outcomes]) => `${m} ${outcomes.join(" ").replace(/✓ (?=✓)/g, "✓")}`,
     );
     $("#wpe-msg").classList.add("report");
     $("#wpe-msg").textContent = `${env} ${path}: ${lines.join(" · ")}`;
   }
+  $("#wpe-add").onsubmit = async (e) => {
+    e.preventDefault();
+    account = {
+      email: $("#wpe-email").value.trim(),
+      password: $("#wpe-pass").value,
+    };
+    await chrome.storage.local.set({ wpeAccount: account });
+    e.target.reset();
+    render();
+  };
   $("#wpe-go").onclick = async () => {
     running = true;
     render();
+    // as saved now: bg.js may have learned usernames since this popup
+    // opened, and without it every market logs in again
+    account = (await chrome.storage.local.get("wpeAccount")).wpeAccount;
+    if (!account) {
+      running = false;
+      render();
+      return;
+    }
     const reply = await chrome.runtime
       .sendMessage({
         editOnMarkets: {
           env,
           markets: selected(),
           path: SITE.url.pathname,
+          account,
           basic: BASIC,
           tabId: SITE.tabId,
           windowId: SITE.windowId,

@@ -1,27 +1,50 @@
-// E2E check for the WP Editor card, against REAL staging (no credentials:
-// the harness profile is logged in nowhere). The real popup over an
-// INCOGNITO staging tab locks the card — the editors would open in the
-// regular profile's jar. Then, from the regular-profile extension page, the
-// batch message the card's button sends, for a path that exists nowhere,
-// must open no tabs and report "not logged in" for every market (hk twice)
-// — the harness profile has no WordPress login, so no page has an admin bar.
+// E2E check for the WP Editor card, against REAL staging, logged in as the
+// shared WordPress editor account (the harness profile starts logged in
+// nowhere). The real popup over an INCOGNITO staging tab locks the card —
+// the editors would open in the regular profile's jar. Then, from the
+// regular-profile extension page, with the editor account saved in storage
+// as the card saves it, the batch message the card's button sends:
+//   1. a page that exists on staging, hk + tw + sg selected (my left out):
+//      the editor login cookie lands on each selected host, and one editor
+//      tab per page (hk twice) opens at post.php?post=…&action=edit, all in
+//      one group titled "WP edit · <path> · staging"; none for my.
+//   2. the same batch again: every market is already logged in as the
+//      editor (its username, per host, taught by the 1st login), so no
+//      login happens —
+//      the login cookie values are unchanged.
+//   3. a path that exists nowhere: "no page" (admin bar, no Edit item).
 //
-// Setup once: npm install && npx playwright install chromium
+// Needs the editor account (not in the default test:e2e chain):
+//   BNS_TEST_EDITOR_EMAIL=… BNS_TEST_EDITOR_PASSWORD=… npm run test:wp-editor
 // Usage: node test_wp_editor.e2e.js [extension-dir]   (default: this repo)
-// Exit 0 = pass, 1 = bug present, 2 = harness error.
+// Exit 0 = pass, 1 = bug present, 2 = harness error (incl. missing env).
 const { isDeepStrictEqual } = require("util");
 const { runIncognitoTest } = require("./e2e_harness");
+const { WP_LOGIN } = require("./site-scope");
 
+const { BNS_TEST_EDITOR_EMAIL: EMAIL, BNS_TEST_EDITOR_PASSWORD: PASSWORD } =
+  process.env;
 const BASIC = require("./rules.json").find((r) => r.id === 4).action
   .requestHeaders[0].value;
-const MARKETS = require("./site-scope").MARKETS.map(([code]) => code);
+const PATH = "/terms/"; // exists on every staging market (probed 2026-11)
+const SELECTED = ["hk", "tw", "sg"];
+const LEFT_OUT = "my";
+
+if (!EMAIL || !PASSWORD) {
+  console.error(
+    "HARNESS ERROR: set BNS_TEST_EDITOR_EMAIL and BNS_TEST_EDITOR_PASSWORD",
+  );
+  process.exit(2);
+}
 
 runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
-  await ext.evaluate(() =>
-    chrome.storage.local.set({ devMode: true, showWpe: true }),
+  await ext.evaluate(
+    (wpeAccount) =>
+      chrome.storage.local.set({ devMode: true, showWpe: true, wpeAccount }),
+    { email: EMAIL, password: PASSWORD },
   );
   // in scope for the card in every way but incognito
-  await sitePage.goto("https://test-tw.buynship.com/terms/", {
+  await sitePage.goto(`https://test-tw.buynship.com${PATH}`, {
     waitUntil: "commit",
   });
   const popup = await openPopup();
@@ -38,49 +61,133 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
   }
   console.log("incognito card:", JSON.stringify(lock));
 
-  const PATH = "/zz-bns-devtools-e2e-nowhere/";
-  const { reply, tabs, kept } = await ext.evaluate(
-    async ({ PATH, BASIC, MARKETS }) => {
-      const win = await chrome.windows.create({
-        url: `https://test-tw.buynship.com${PATH}`,
-      });
-      const [tab] = await chrome.tabs.query({ windowId: win.id });
-      const reply = await chrome.runtime.sendMessage({
-        editOnMarkets: {
-          env: "staging",
-          markets: MARKETS,
-          path: PATH,
-          basic: BASIC,
-          tabId: tab.id,
-          windowId: win.id,
-        },
-      });
-      const tabs = await chrome.tabs.query({ windowId: win.id });
-      // kept for the next popup: a run that opens tabs closes this one
-      const { wpeReport } = await chrome.storage.session.get("wpeReport");
-      return { reply, tabs: tabs.length, kept: wpeReport };
-    },
-    { PATH, BASIC, MARKETS },
-  );
-  console.log("batch reply:", JSON.stringify(reply));
-  console.log("tabs in the source window afterwards:", tabs);
-  console.log(
-    "report kept for the next popup:",
-    JSON.stringify(kept)?.slice(0, 80),
-  );
+  const winId = await ext.evaluate(async (url) => {
+    const win = await chrome.windows.create({ url });
+    return win.id;
+  }, `https://test-tw.buynship.com${PATH}`);
 
-  const results = reply?.result?.results ?? [];
-  return (
-    lock.summary === "not available in incognito" &&
-    lock.na &&
-    !lock.hidden &&
-    lock.go &&
-    reply?.ok === true &&
-    reply.result.path === PATH &&
-    isDeepStrictEqual(kept, reply.result) && // storage reorders keys
-    results.length === MARKETS.length + 1 && // hk twice
-    results.filter((r) => r.market === "hk").length === 2 &&
-    results.every((r) => r.error === "not logged in") && // harness is logged out
-    tabs === 1
+  // one batch as the card's button sends it (the account as saved now), then
+  // what a user could see: tabs, their group, the hosts' login cookies
+  const batch = (path, markets) =>
+    ext.evaluate(
+      async ({ path, markets, BASIC, winId, WP_LOGIN }) => {
+        const wpLogin = new RegExp(WP_LOGIN);
+        const [source] = await chrome.tabs.query({ windowId: winId });
+        const { wpeAccount: account } =
+          await chrome.storage.local.get("wpeAccount");
+        const reply = await chrome.runtime.sendMessage({
+          editOnMarkets: {
+            env: "staging",
+            markets,
+            path,
+            account,
+            basic: BASIC,
+            tabId: source.id,
+            windowId: winId,
+          },
+        });
+        const tabs = (await chrome.tabs.query({ windowId: winId }))
+          .filter((t) => t.id !== source.id)
+          .map((t) => ({
+            id: t.id,
+            url: t.pendingUrl || t.url,
+            groupId: t.groupId,
+          }));
+        const groups = [...new Set(tabs.map((t) => t.groupId))];
+        const titles = await Promise.all(
+          groups
+            .filter((g) => g !== -1)
+            .map(async (g) => (await chrome.tabGroups.get(g)).title),
+        );
+        const cookies = {};
+        for (const m of ["hk", "tw", "sg", "my"])
+          cookies[m] = (
+            await chrome.cookies.getAll({
+              url: `https://test-${m}.buynship.com/`,
+            })
+          )
+            .filter((c) => wpLogin.test(c.name))
+            .map((c) => c.value);
+        // leave the window as it was for the next batch
+        if (tabs.length) await chrome.tabs.remove(tabs.map((t) => t.id));
+        // kept for the next popup: a run that opens tabs closes this one
+        const { wpeReport: kept } =
+          await chrome.storage.session.get("wpeReport");
+        return {
+          reply,
+          tabs,
+          groups,
+          titles,
+          cookies,
+          kept,
+          usernames: account?.usernames, // as sent (diagnostics only)
+        };
+      },
+      { path, markets, BASIC, winId, WP_LOGIN: WP_LOGIN.source },
+    );
+
+  const first = await batch(PATH, SELECTED);
+  console.log("1st reply:", JSON.stringify(first.reply));
+  console.log("1st tabs:", JSON.stringify(first.tabs.map((t) => t.url)));
+  console.log("1st groups:", first.groups, first.titles);
+  // the login cookies' shape, token and hmac redacted: username|expiry is
+  // what the skip check reads (wpUsername)
+  const shape = (cookies) =>
+    Object.entries(cookies)
+      .map(([m, values]) => {
+        const parts = values.map((v) => {
+          const f = decodeURIComponent(v).split("|");
+          return `${f[0]}|${f[1]}|…(${f.length} fields)`;
+        });
+        return `${m}: ${parts.join(", ") || "none"}`;
+      })
+      .join("; ");
+  console.log("1st login cookies:", shape(first.cookies));
+  const second = await batch(PATH, SELECTED);
+  console.log("2nd reply:", JSON.stringify(second.reply));
+  console.log(
+    "2nd sent usernames:",
+    JSON.stringify(second.usernames) ?? "(none learned)",
   );
+  console.log("2nd login cookies:", shape(second.cookies));
+  const nowhere = await batch("/zz-bns-devtools-e2e-nowhere/", ["tw"]);
+  console.log("nowhere reply:", JSON.stringify(nowhere.reply));
+
+  const EDITOR =
+    /^https:\/\/test-(\w+)\.buynship\.com\/wp-admin\/post\.php\?post=\d+&action=edit$/;
+  const marketsOf = (tabs) => tabs.map((t) => EDITOR.exec(t.url)?.[1]);
+  const opened = marketsOf(first.tabs);
+  const loggedIn = (run) => SELECTED.every((m) => run.cookies[m].length);
+  const checks = {
+    "incognito card locked":
+      lock.summary === "not available in incognito" &&
+      lock.na &&
+      !lock.hidden &&
+      lock.go,
+    "1st run ok": first.reply?.ok === true,
+    // storage reorders keys
+    "report kept for the next popup": isDeepStrictEqual(
+      first.kept,
+      first.reply?.result,
+    ),
+    "login cookie on every selected host": loggedIn(first),
+    "no login cookie on the deselected host":
+      first.cookies[LEFT_OUT].length === 0,
+    "one editor per page, hk twice":
+      JSON.stringify(opened) === JSON.stringify(["hk", "hk", "tw", "sg"]),
+    "one group with the title":
+      first.groups.length === 1 &&
+      first.titles[0] === `WP edit · ${PATH} · staging`,
+    "2nd run opens the same editors":
+      second.reply?.ok === true &&
+      JSON.stringify(marketsOf(second.tabs)) === JSON.stringify(opened),
+    "2nd run doesn't log in again (cookies unchanged)":
+      JSON.stringify(second.cookies) === JSON.stringify(first.cookies),
+    "nowhere: no tabs, no page":
+      nowhere.tabs.length === 0 &&
+      nowhere.reply?.result?.results?.[0]?.error === "no page",
+  };
+  for (const [name, ok] of Object.entries(checks))
+    console.log(`${ok ? "✓" : "✗"} ${name}`);
+  return Object.values(checks).every(Boolean);
 });

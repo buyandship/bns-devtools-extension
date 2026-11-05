@@ -148,6 +148,23 @@ function editTargets(env, codes, path) {
   );
 }
 
+// The WordPress login cookie (bg.js editorLogin) and the username it
+// still logs in: the value is username|expiry|token|hmac, URL-encoded in
+// the jar. null = unreadable or past its expiry, i.e. not the editor —
+// WordPress lets the jar keep the cookie after the token inside expires
+// (12 h longer with "remember me", a session cookie without).
+// ponytail: a token revoked server-side (logout everywhere) still reads as
+// logged in; retry the login once on "not logged in" if that bites
+const WP_LOGIN = /^wordpress_logged_in_/;
+function wpUsername(value, now = Date.now() / 1000) {
+  try {
+    const [username, expiry] = decodeURIComponent(value).split("|");
+    return Number(expiry) > now ? username : null;
+  } catch {
+    return null;
+  }
+}
+
 if (typeof module !== "undefined")
   module.exports = {
     hostInScope,
@@ -161,4 +178,6 @@ if (typeof module !== "undefined")
     adminBar,
     editPath,
     editTargets,
+    WP_LOGIN,
+    wpUsername,
   };

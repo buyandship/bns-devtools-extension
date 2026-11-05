@@ -114,19 +114,30 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   production storefront page, opens the WordPress editor for that page on
   every selected market: pick the environment (defaults to the tab's),
   click market chips to leave them out (remembered), then "Edit this page
-  on N markets". `bg.js` (`editOnMarkets`) fetches the page on each market
+  on N markets". The button stays disabled until the shared WordPress
+  editor account is saved in the card (email + password, kept unencrypted
+  in `chrome.storage.local` like the Localhost Accounts passwords — the
+  shared editor account only; saving again replaces it, ✕ forgets it).
+  `bg.js` (`editOnMarkets`) first logs in as that account on each market
+  whose `wordpress_logged_in_*` cookie isn't the editor's (the storefront
+  login, with the staging Basic Auth header even when the Basic Auth card
+  is off). That replaces whoever the market was logged in as, with no
+  restore: the editor stays logged in while you edit. Each market's
+  WordPress gives the shared account its own username, so each market's
+  is learned from its login cookie after its first login and saved with
+  the account; later runs skip markets already logged in as the editor. It then fetches the page on each market
   with `?format=json` and takes the "Edit Page" link from the WordPress
   admin bar — in the JSON's `footer.admin_bar` on 2024 pages, in the HTML
-  on WordPress-rendered old-template pages — so this browser must already
-  be logged in as an editor on each market. hk's `/en` prefix is dropped
+  on WordPress-rendered old-template pages. hk's `/en` prefix is dropped
   from the path, and hk opens twice (zh-HK and English are separate
   posts). The editors open as background tabs right of the current one,
   grouped as `WP edit · <path> · <env>` (the `tabGroups` permission), and
   the first is focused when all are done. The card's status line keeps
-  the last run's per-market report (✓ opened; ⚠ "not logged in" where the
-  page came back without the WordPress admin bar, i.e. this browser isn't
-  logged in on that market's WordPress; ⚠ "no page" where the admin bar
-  has no Edit item; ⚠ "fetch failed") until the browser restarts. Nothing is saved until you click
+  the last run's per-market report (✓ opened; ⚠ "login failed" with the
+  server's message; ⚠ "not logged in" where the page still came back
+  without the WordPress admin bar, e.g. the account isn't an editor on
+  that market's WordPress; ⚠ "no page" where the admin bar has no Edit
+  item; ⚠ "fetch failed") until the browser restarts. Nothing is saved until you click
   Update in a tab. Locked on localhost, non-BNS tabs, `/wp-admin` pages
   and in incognito windows (the editors would open in the regular
   profile's cookie jar). No toggle — an action.
@@ -305,11 +316,14 @@ forwards it to a production host, or (b) the request carries its own
   flag on every load while it's on, and never once it's off.
   `test_auth_persist.e2e.js` checks the registration is recreated after
   an update (Chrome clears it on every one).
-- `npm run test:wp-editor` (`node test_wp_editor.e2e.js`; kept out of
-  `test:e2e` because it hits real staging) — the WP Editor card is locked over an
-  incognito staging tab, and a batch for a path that exists nowhere opens
-  no tabs and reports "not logged in" on every market (the test profile
-  has no WordPress login).
+- `npm run test:wp-editor` with `BNS_TEST_EDITOR_EMAIL` and
+  `BNS_TEST_EDITOR_PASSWORD` set (`node test_wp_editor.e2e.js`; kept out of `test:e2e`
+  because it hits real staging as the shared editor account) — the WP
+  Editor card is locked over an incognito staging tab; a batch logs in as
+  the editor on each selected market and opens one grouped editor tab per
+  page (hk twice, none for a deselected market); a second run doesn't log
+  in again (login cookies unchanged); a path that exists nowhere reports
+  "no page".
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.

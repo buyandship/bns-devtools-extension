@@ -13,6 +13,7 @@ const {
   adminBar,
   editPath,
   editTargets,
+  wpUsername,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -254,5 +255,25 @@ assert.deepStrictEqual(editTargets("production", ["hk", "mo"], "/"), [
   { market: "mo", url: "https://mo.buynship.com/" },
 ]);
 assert.deepStrictEqual(editTargets("staging", [], "/terms/"), []);
+
+// the WP Editor's "logged in as the editor?" check: a wordpress_logged_in_*
+// cookie value is username|expiry|token|hmac, URL-encoded in the jar
+const NOW = 1762900000; // before the cookies' 1762934400 expiry
+assert.strictEqual(
+  wpUsername("bns.editor%7C1762934400%7Cabc123%7Cdef456", NOW),
+  "bns.editor",
+);
+assert.strictEqual(
+  wpUsername("editor%40buyandship.com%7C1762934400%7Cabc%7Cdef", NOW),
+  "editor@buyandship.com",
+);
+assert.strictEqual(wpUsername("plain|1762934400|abc|def", NOW), "plain");
+assert.strictEqual(wpUsername("%E0%A4%A", NOW), null); // malformed: not anyone
+// WordPress lets the jar keep a cookie past the token's expiry (a 12 h
+// grace with "remember me", a session cookie without): no longer anyone
+assert.strictEqual(
+  wpUsername("bns.editor%7C1762934400%7Cabc123%7Cdef456", 1762934400),
+  null,
+);
 
 console.log("site scope OK");
