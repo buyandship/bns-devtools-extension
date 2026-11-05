@@ -12,3 +12,4 @@ promo export-ignore
 .gitattributes export-ignore
 .gitignore export-ignore
 .prettierignore export-ignore
+docs export-ignore

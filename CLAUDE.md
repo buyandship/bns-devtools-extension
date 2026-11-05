@@ -147,3 +147,17 @@ new features slot in without redesign.
   (`--card-bg`, `--fg`, `--line`, `--surface`, `--dim`, …), never hardcoded
   `rgba(255,255,255,…)`/hex, or they break in light mode.
 - Do not introduce tabs, frameworks, a build step, or new styling systems.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live as local markdown files under `.scratch/<feature>/` (gitignored). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as `Status:` lines. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
