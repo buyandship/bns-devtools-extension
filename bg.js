@@ -160,6 +160,42 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.onboarding) syncOnboarding();
 });
 
+// A market host's storefront session as the regular profile's jar holds it
+const sessionCookies = async (host) =>
+  (await chrome.cookies.getAll({ domain: host })).filter((c) =>
+    SESSION_COOKIE.test(c.name),
+  );
+
+// Storefront login on any market host — staging test-<market> or the
+// production storefront; POST /api/sessions exists on both. basic is the
+// staging Basic Auth header, left out on production. Returns the host's
+// session cookies after the login; whether they stay in the jar is the
+// caller's call (accountLogin() below puts the profile's own back).
+async function storefrontLogin({ host, email, password, basic }) {
+  const res = await fetch(`https://${host}/api/sessions`, {
+    method: "POST",
+    // must land in the jar: fetch hides Set-Cookie, so the jar is the
+    // only place the session can be read from
+    credentials: "include",
+    headers: {
+      ...(basic && { Authorization: basic }),
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "Accept-Language": "en",
+    },
+    body: JSON.stringify({ provider: "basic", email, password }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(
+      `${host}: ${body.message ?? body.error?.message ?? `HTTP ${res.status}`}`,
+    );
+  }
+  const cookies = await sessionCookies(host);
+  if (!cookies.length) throw new Error(`${host}: no session cookie came back`);
+  return cookies;
+}
+
 // Localhost Accounts switch (initAccounts in popup.js) runs here, not in the
 // popup: the popup document dies on blur, which would cut the sequence off
 // mid-way — dropping the staging-jar restore, or leaving localhost
@@ -170,35 +206,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // snapshotted first and put back in the finally (failed logins too); only
 // the jar entries change — the new session stays valid server-side, so the
 // copy on localhost keeps working.
-async function login({ host, email, password, basic }) {
-  const staging = async () =>
-    (await chrome.cookies.getAll({ domain: host })).filter((c) =>
-      SESSION_COOKIE.test(c.name),
-    );
-  const before = await staging();
+async function accountLogin({ host, email, password, basic }) {
+  const before = await sessionCookies(host);
   try {
-    const res = await fetch(`https://${host}/api/sessions`, {
-      method: "POST",
-      // must land in the jar: fetch hides Set-Cookie, so the jar is the
-      // only place the session can be read from
-      credentials: "include",
-      headers: {
-        Authorization: basic,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "Accept-Language": "en",
-      },
-      body: JSON.stringify({ provider: "basic", email, password }),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(
-        `${host}: ${body.message ?? body.error?.message ?? `HTTP ${res.status}`}`,
-      );
-    }
-    const cookies = await staging();
-    if (!cookies.length)
-      throw new Error(`${host}: no session cookie came back`);
+    const cookies = await storefrontLogin({ host, email, password, basic });
     // the account's real id and names, asked while the new session is still
     // in the jar: MCR keys its per-user cookies and localStorage by user_id
     // and shows the names, and locally only learns them from the
@@ -214,7 +225,7 @@ async function login({ host, email, password, basic }) {
     return { cookies, user: { user_id, first_name, last_name, full_name } };
   } finally {
     const url = (c) => `https://${host}${c.path}`;
-    for (const c of await staging())
+    for (const c of await sessionCookies(host))
       await chrome.cookies.remove({ url: url(c), name: c.name });
     for (const c of before)
       await chrome.cookies.set({
@@ -272,13 +283,13 @@ const LOCAL = "http://localhost";
 // account null = signed out on that region. Both staging calls finish
 // before localhost is touched, so a failed switch leaves it as it was.
 // Sequential on purpose: under Promise.all a failed settings fetch would end
-// the switch while login() is still restoring the staging jar, letting the
-// queue start the next login mid-restore
+// the switch while accountLogin() is still restoring the staging jar,
+// letting the queue start the next login mid-restore
 async function switchAccount({ account, region, basic, storeId, tabId }) {
   const host = `test-${region}.buynship.com`;
   const settings = await regionSettings(host, basic);
   const { cookies: session, user } = account
-    ? await login({ host, ...account, basic })
+    ? await accountLogin({ host, ...account, basic })
     : { cookies: [] };
   const jar = await chrome.cookies.getAll({ domain: "localhost", storeId });
   for (const c of jar)
