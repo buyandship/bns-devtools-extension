@@ -1,5 +1,5 @@
 // Guards the popup's contrast tokens: renders popup.html in both colour
-// schemes, forces every card through live / off / locked / locked+off, and
+// schemes, forces every card through live / off / locked, and
 // fails any text under WCAG AA (4.5:1) against what actually paints.
 //
 // Token maths alone is not enough here — the cards stack translucent fills
@@ -87,6 +87,8 @@ const probe = (args) => {
   const { classes, brand } = args;
   // the settings menu, developer group included (the stub has devMode on)
   document.getElementById("menu").hidden = false;
+  // a failure in a card's status slot (--warn), never shown at rest
+  document.getElementById("acct-msg").classList.add("err");
   for (const d of document.querySelectorAll("details.module")) {
     d.classList.remove("na", "off");
     for (const c of classes) d.classList.add(c);
@@ -126,7 +128,9 @@ const probe = (args) => {
   const out = [];
   for (const el of document.querySelectorAll("body *")) {
     const s = getComputedStyle(el);
-    if (s.display === "none" || s.visibility === "hidden") continue;
+    // not painted — including under a display: none ancestor, which the
+    // element's own computed display doesn't show (a locked card's body)
+    if (!el.checkVisibility({ visibilityProperty: true })) continue;
     if (
       ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
     )
@@ -149,7 +153,6 @@ const STATES = [
   ["live", []],
   ["off", ["off"]],
   ["locked", ["na"]],
-  ["locked+off", ["na", "off"]],
 ];
 
 (async () => {

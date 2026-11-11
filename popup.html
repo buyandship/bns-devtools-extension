@@ -10,7 +10,7 @@
          Both themes are pinned to WCAG AA (the status lines and hints used to
          sit at 3.5:1) — don't dim the greys back without re-measuring:
          `npm run test:contrast` renders this file in both schemes, forces
-         every card into live / off / locked / locked+off, and fails under
+         every card into live / off / locked, and fails under
          4.5:1.
          Controls are separated from their card by --surface, not by a stroke:
          --surface-border is a hairline in both themes on purpose. Light's
@@ -28,6 +28,10 @@
         /* --green is the hero's active dot; light needs its own darker one
            to stay visible on the pale --ok-bg */
         --green: #34d399;
+        /* error text in a card's status slot (.hint.err) */
+        --warn: #fca5a5;
+        /* the tick in a ticked checkbox (see .ck input) */
+        --tick: #3b3b3b;
 
         --bg: #16181f;
         --fg: #eaeef4;
@@ -81,6 +85,8 @@
              here. The switch and the "off — " status line carry the state. */
           --off-opacity: 1;
           --green: #059669;
+          --warn: #b91c1c;
+          --tick: #fff;
           --ok-bg: rgba(16, 185, 129, 0.1);
           --ok-border: rgba(16, 185, 129, 0.42);
           --shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
@@ -110,6 +116,8 @@
            here. The switch and the "off — " status line carry the state. */
         --off-opacity: 1;
         --green: #059669;
+        --warn: #b91c1c;
+        --tick: #fff;
         --ok-bg: rgba(16, 185, 129, 0.1);
         --ok-border: rgba(16, 185, 129, 0.42);
         --shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
@@ -371,34 +379,52 @@
       .module.off .mod-body {
         opacity: var(--off-opacity);
       }
-      /* a locked card is already dimmed by --na-opacity on the card itself;
-         letting the body dim stack on top multiplies the two and drops the
-         labels and hints under AA (the default view on any non-BNS tab) */
-      .module.na.off .mod-body {
-        opacity: 1;
-      }
-      /* tool that can't affect the current site: whole card locked */
+      /* tool that can't affect the current site: the card shrinks to one
+         slim row — name, then where the tool does work — with no toggle and
+         nothing to open (chosen 2026-11-11 from three prototyped variants,
+         branch prototype/ux-review: says-where / slim rows / tucked under
+         the list). Full-height locked cards made any non-BNS tab a wall of
+         dead cards whose toggles still read "on". It keeps its place and
+         its grip: the order is the user's */
       .module.na {
         opacity: var(--na-opacity);
         filter: grayscale(var(--na-grayscale));
         border-style: dashed;
         border-color: var(--na-border);
         background: transparent;
+        margin-bottom: 6px;
+      }
+      .module.na > .mod-body,
+      .module.na summary .switch,
+      .module.na .chev {
+        display: none;
+      }
+      .module.na summary {
+        padding: 7px 30px 7px 12px;
+        gap: 8px;
+        cursor: default;
+      }
+      .module.na .mod-icon {
+        width: auto;
+        height: auto;
+        background: none;
+        font-size: 13px;
+      }
+      .module.na .mod-text {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .module.na .mod-text .t {
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
       }
       .module.na .mod-text .s {
+        flex: 1;
+        margin: 0;
+        text-align: right;
         font-style: italic;
-      }
-      .switch input:disabled,
-      .seg button:disabled,
-      .mkt-grid button:disabled,
-      .region:disabled,
-      .label-row button:disabled,
-      .ck:has(input:disabled),
-      .ck input:disabled,
-      .acct-row button:disabled,
-      .acct-add button:disabled,
-      .acct-add input:disabled {
-        cursor: not-allowed;
       }
       .label {
         font-size: 10px;
@@ -440,6 +466,12 @@
         color: var(--dimmer);
         margin-top: 10px;
         line-height: 1.5;
+      }
+      /* a failure in a card's status slot (popup.js say): the slot sits at
+         the card's bottom in hint grey, where an error read as more help */
+      .hint.err,
+      .hint .err {
+        color: var(--warn);
       }
       /* the market hover hint is a whole URL with no break opportunities;
          without overflow-wrap the card's overflow: hidden clips its tail.
@@ -490,6 +522,30 @@
       .acct-row button:hover:not(.on),
       .acct-add button:hover {
         border-color: var(--hover-border);
+      }
+      /* a card's one main action (WP Editor's "Edit this page…"). An orange
+         edge, not the orange fill: the fill means "the tab is here" */
+      .seg button.primary {
+        border-color: var(--orange);
+        color: var(--fg);
+        font-weight: 700;
+      }
+      .seg button.primary:hover {
+        border-color: var(--orange);
+        background: var(--orange-soft);
+      }
+      /* a button that can't be pressed right now loses its fill — it used to
+         differ from a live one by the cursor alone. Dashed like a locked
+         card, and still AA (dimming it would not be). After .primary: a
+         disabled main action is disabled first */
+      .mod-body button:disabled,
+      .mod-body button:disabled:hover {
+        background: transparent;
+        border-style: dashed;
+        border-color: var(--na-border);
+        color: var(--dimmer);
+        font-weight: 400;
+        cursor: not-allowed;
       }
       /* Localhost Accounts: one row per saved account (email = log in, ✕ =
          forget), then the add form. Orange row = the account the tab is
@@ -563,9 +619,6 @@
           calc(100% - 12px) 50%;
         background-size: 5px 5px;
         background-repeat: no-repeat;
-        /* Chrome dims a disabled select to 0.7 on its own; stacked on the
-           locked card's dim that drops the text under AA (test:contrast) */
-        opacity: 1;
       }
       .label-row {
         display: flex;
@@ -611,8 +664,44 @@
       .ck input {
         order: -1;
         margin: 0;
-        accent-color: var(--orange);
+      }
+      /* Checkboxes (WP Editor markets, the ⚙️ card rows) are drawn here, not
+         native + accent-color: Chrome picks the native tick's colour itself
+         — the same dark grey in both themes. On the dark popup that blends
+         into the page and reads as a cut-out; on the light one it was the
+         heaviest mark in the menu and looked bigger and off-centre, though
+         the two measured pixel-identical (2026-11-11). --tick gives each
+         theme a tick near its own page colour, so both read as cut-outs.
+         Dark's is Chrome's own grey: dark looks as it did */
+      .ck input,
+      .menu-item > input {
+        appearance: none;
+        flex: none;
+        position: relative;
+        width: 13px;
+        height: 13px;
+        border-radius: 2px;
+        background: var(--surface);
+        border: 1px solid var(--control-border);
         cursor: pointer;
+      }
+      .ck input:checked,
+      .menu-item > input:checked {
+        background: var(--orange);
+        border-color: var(--orange);
+      }
+      /* the tick: a path filling its box edge to edge, so centring the box
+         centres the tick (Chrome's own sat half a pixel high). A mask, not
+         clip-path: the rows sit on half pixels and Chrome drew a clip-path
+         half a pixel above its box. Whole-pixel inset for the same reason */
+      .ck input:checked::before,
+      .menu-item > input:checked::before {
+        content: "";
+        position: absolute;
+        inset: 1px;
+        background: var(--tick);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 52 13 36 37 66 87 0 100 16 37 100z'/%3E%3C/svg%3E")
+          center / 100% 100% no-repeat;
       }
       /* Market Switcher chips: flag over code, seven per row (14 markets =
          two rows). The flag is a ::before so the button's only child is the
@@ -711,12 +800,9 @@
          ticked = in the popup, as in the WP Editor's markets, while the
          switches above mean a feature is on */
       .menu-item > input {
-        flex: none;
         width: 15px;
         height: 15px;
         margin: 0 2px;
-        accent-color: var(--orange);
-        cursor: pointer;
       }
       .menu-off {
         display: block;
@@ -734,6 +820,30 @@
       .menu-off:hover {
         background: var(--grip-hover);
         color: var(--fg);
+      }
+      /* ⓘ explainer bubble (popup.js initTips): the ⓘ's title, shown under
+         it after half a second. Replaces the native tooltip — ~1s late, a
+         single unwrapped strip for up to 80 words, and out of keyboard
+         reach (chosen 2026-11-11 from three prototyped variants, branch
+         prototype/ux-review: popover / inline help / help mode) */
+      .tip {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        z-index: 40;
+        padding: 9px 11px;
+        border-radius: 9px;
+        background: var(--fg);
+        color: var(--bg);
+        font-size: 11.5px;
+        line-height: 1.5;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        pointer-events: none;
+      }
+      .info:focus-visible {
+        outline: 2px solid var(--orange);
+        outline-offset: 2px;
+        border-radius: 4px;
       }
       /* developer-options unlock countdown (7 taps on the version) */
       .toast {
@@ -1089,7 +1199,7 @@
           <button type="submit">save</button>
         </form>
         <div class="seg">
-          <button id="wpe-go"></button>
+          <button id="wpe-go" class="primary"></button>
         </div>
         <div class="hint" id="wpe-msg">
           Untick a market to leave it out. Tabs open in the background and are
@@ -1098,6 +1208,8 @@
         </div>
       </div>
     </details>
+
+    <div class="tip" id="tip" role="tooltip" hidden></div>
 
     <script src="site-scope.js"></script>
     <script src="popup.js"></script>

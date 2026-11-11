@@ -65,12 +65,11 @@ new features slot in without redesign.
   chosen 2026-08 from four prototyped placements. It deliberately never
   shows the forced bucket (`=4 → 7`): forcing doesn't change that cookie,
   and the toggle + orange digit already carry it. The tool itself is
-  explained by the ⓘ `title` tooltip after the title.) The **Market
+  explained by the ⓘ after the title.) The **Market
   Switcher** card (layout chosen 2026-09 from three prototyped bodies: chip
   grid / market × env matrix / select + env buttons) and the **Localhost
   Accounts** card are the cards without a toggle — actions, not states —
-  so they're absent from `renderHero()`'s `anyActive` and `lockCard()`
-  tolerates a missing switch. Localhost Accounts (localhost only, added
+  so they're absent from `renderHero()`'s `anyActive`. Localhost Accounts (localhost only, added
   2026-10; named Test Accounts until 2026-11 — renamed so it reads as an
   MCR-localhost convenience) logs in fresh via `POST /api/sessions` on every click rather
   than saving sessions, so accounts never go stale, and restores the
@@ -140,8 +139,15 @@ new features slot in without redesign.
   matches what its click does, never the grid again.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
-  dashed border), every control disabled, and the status line replaced by
-  an italic "not available here". Per-site coverage comes from
+  dashed border), every control disabled. Since 2026-11-11 a locked card
+  is one slim row — icon, name, and where the tool does work
+  ("localhost only", "staging · production only", "not on /wp-admin") —
+  with no toggle and nothing to open (chosen from three prototyped
+  variants, branch `prototype/ux-review`: says-where / slim rows / tucked
+  under the list). Full-height locked cards made a non-BNS tab a wall of
+  dead cards whose toggles still read "on", and "not available here" never
+  said where to go. A new card's locked status line names its scope the
+  same way. Per-site coverage comes from
   `SITE`/`siteReady` in `popup.js` — new cards must decide their coverage
   there, call `lockCard()` when out of scope, and add their toggle to
   `renderHero()`'s `anyActive` check (deliberately not a generic DOM
@@ -182,10 +188,23 @@ new features slot in without redesign.
   closes (it lands under the menu or below the fold). Both groups are
   clutter control, not access control. `initSettings` in `popup.js`; its state is
   `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` /
-  `showWpe` in `chrome.storage.local`. A row's explainer is an ⓘ `title` after its
-  name, like the cards' — rows are `<label>`s, so `initSettings` stops ⓘ
-  clicks flipping the switch. No off-state markers (no dot on ⚙️, no warning
+  `showWpe` in `chrome.storage.local`. A row's explainer is an ⓘ after its
+  name, like the cards'. No off-state markers (no dot on ⚙️, no warning
   line) — removed 2026-11 as noise for deliberate choices.
+- An ⓘ's text is its `title` in `popup.html`; `initTips` in `popup.js`
+  shows it in a bubble under the ⓘ (hover or keyboard focus) instead of
+  the native tooltip — ~1s late, one unwrapped strip for up to 80 words,
+  no keyboard reach. Chosen 2026-11-11 from three prototyped variants
+  (branch `prototype/ux-review`: popover / inline help / help mode); the
+  0.5s delay is a user call the same day (the prototype showed it
+  instantly). It also swallows ⓘ clicks, which would open the card
+  (`<summary>`) or flip the switch (menu `<label>`).
+- Action-card conventions (2026-11-11): the card's one main action is a
+  `.primary` button — an orange edge, never the orange fill, which means
+  "the tab is here"; a button that can't be pressed loses its fill and
+  goes dashed (not dimmed: that fails AA); a failure goes through `say()`
+  in `popup.js`, which turns the card's status slot red (`--warn`) and
+  scrolls it into view.
 - Adding a feature: a global bare on/off is a ⚙️ settings-menu row (above);
   a per-site tool is a card that copies the Basic Auth card's
   markup and reuses the existing CSS custom properties in `popup.html`
@@ -198,6 +217,12 @@ new features slot in without redesign.
   — keep those two light blocks in sync. New cards must use these tokens
   (`--card-bg`, `--fg`, `--line`, `--surface`, `--dim`, …), never hardcoded
   `rgba(255,255,255,…)`/hex, or they break in light mode.
+- Checkboxes are drawn in `popup.html` (`appearance: none`, the tick a
+  masked `::before` in `--tick`), not native + `accent-color` (changed
+  2026-11-11): Chrome picks the native tick's colour itself, the same dark
+  grey in both themes, which read as a cut-out on dark but as a heavier,
+  off-centre mark on light — though the two were pixel-identical. `--tick`
+  is near each theme's page colour so both read as cut-outs.
 - Do not introduce tabs, frameworks, a build step, or new styling systems.
 
 ## Agent skills

@@ -67,14 +67,22 @@ async function tabStoreId() {
   )?.id;
 }
 
-// grey out + freeze a card whose tool cannot affect the current site
+// grey out + freeze a card whose tool cannot affect the current site: .na
+// shrinks it to a slim row (popup.html) that initCards won't open, and its
+// status line names where the tool does work instead of the tool's state
 function lockCard(card) {
   card.classList.add("na");
   for (const el of card.querySelectorAll("input, button, select"))
     el.disabled = true;
-  // the Market Switcher card has no toggle (an action, not a state)
-  const sw = card.querySelector("summary .switch");
-  if (sw) sw.title = "not available here";
+}
+
+// A card's status slot (the .hint under its controls): help text at rest,
+// progress during a run, or a failure — red and scrolled into view, since
+// the slot sits at the card's bottom, often below the fold.
+function say(el, text, err = false) {
+  el.textContent = text;
+  el.classList.toggle("err", err);
+  if (err) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 // One status strip for the whole popup: green dot + host when at least one
@@ -125,7 +133,7 @@ async function initAuth() {
       .map((i) => i.dataset.label);
     $("#summary").textContent = SITE.authRule
       ? `${on ? "" : "off — "}${scopes.join(", ") || "no scopes"}`
-      : "not available here";
+      : "localhost · test-* only";
     renderHero();
   }
 
@@ -240,7 +248,7 @@ async function initAb() {
   };
 
   if (!abOrigin) {
-    $("#ab-summary").textContent = "not available here";
+    $("#ab-summary").textContent = "BNS sites only";
     lockCard($("#ab"));
     renderAb(null);
     return;
@@ -263,6 +271,9 @@ async function initBadge() {
     siteReady,
   ]);
   const covered = SITE.badgeCovered;
+  // read only when not covered: in scope on a host the badge covers, the
+  // one reason left is /wp-admin
+  const onWpAdmin = SITE.isBns && badgeCovers(SITE.url.hostname);
   // the tab's detected version, e.g. "2024: v166". No answer at all means
   // the content script isn't there: Chrome doesn't inject into tabs opened
   // before the extension was installed or updated
@@ -277,7 +288,9 @@ async function initBadge() {
     $("#bv").classList.toggle("off", !on);
     $("#bv-summary").textContent = covered
       ? `${on ? "" : "off — "}${version}`
-      : "not available here";
+      : onWpAdmin
+        ? "not on /wp-admin"
+        : "staging · production only";
     renderHero();
   }
 
@@ -328,7 +341,7 @@ async function initMarkets() {
         env === here.env && b.dataset.code === here.market,
       );
     $("#mkt-summary").textContent = !SITE.isBns
-      ? "not available here"
+      ? "BNS sites only"
       : here.env === "local"
         ? `localhost · ${url.pathname}`
         : here.env
@@ -402,7 +415,7 @@ async function initAccounts() {
   // with the Basic Auth card switched off
   const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
   const storeId = SITE.isLocal ? await tabStoreId() : undefined;
-  const msg = (text) => ($("#acct-msg").textContent = text);
+  const msg = (text, err) => say($("#acct-msg"), text, err);
 
   // who the tab is signed in as, from its own jar (incognito-correct, and
   // a cleared jar reads as signed out)
@@ -445,8 +458,8 @@ async function initAccounts() {
       })
       .catch((e) => ({ error: e.message }));
     if (!reply?.ok) {
-      msg(`⚠ ${reply?.error ?? "no reply from bg.js"}`);
       render(); // the region dropdown goes back to where localhost still is
+      msg(`⚠ ${reply?.error ?? "no reply from bg.js"}`, true);
       return;
     }
     state = await current();
@@ -486,7 +499,7 @@ async function initAccounts() {
       }),
     );
     $("#acct-summary").textContent = !SITE.isLocal
-      ? "not available here"
+      ? "localhost only"
       : `${state.email ?? "signed out"} · ${state.region}`;
   }
 
@@ -585,7 +598,9 @@ async function initWpEditor() {
       $("#wpe-acct").append(row);
     }
     $("#wpe-summary").textContent = !SITE.wpeCovered
-      ? "not available here"
+      ? SITE.market.env === "staging" || SITE.market.env === "production"
+        ? "not on /wp-admin"
+        : "staging · production only"
       : SITE.incognito
         ? "not available in incognito"
         : `${env} · ${editPath(SITE.url.pathname)}`;
@@ -644,14 +659,24 @@ async function initWpEditor() {
       failed.set(r.error, pages);
     }
     const opened = results.filter((r) => !r.error).length;
+    // the failure lines alone are red (.err): the page and the opened count
+    // are not errors
+    const warn = (text) =>
+      Object.assign(document.createElement("span"), {
+        className: "err",
+        textContent: text,
+      });
+    say($("#wpe-msg"), "");
     $("#wpe-msg").classList.add("report");
-    $("#wpe-msg").textContent = [
+    $("#wpe-msg").append(
       `${env} · ${path}`,
-      ...[...failed].map(
-        ([e, pages]) => `⚠ ${e}: ${pages.join(", ").toUpperCase()}`,
-      ),
-      ...(opened ? [`✓ ${opened} opened`] : []),
-    ].join("\n");
+      ...[...failed].flatMap(([e, pages]) => [
+        "\n",
+        warn(`⚠ ${e}: ${pages.join(", ").toUpperCase()}`),
+      ]),
+      ...(opened ? [`\n✓ ${opened} opened`] : []),
+    );
+    return failed.size;
   }
   $("#wpe-add").onsubmit = async (e) => {
     e.preventDefault();
@@ -668,7 +693,7 @@ async function initWpEditor() {
     render();
     // the last run's report would sit beside "Opening editors…"
     $("#wpe-msg").classList.remove("report");
-    $("#wpe-msg").textContent = HINT;
+    say($("#wpe-msg"), HINT);
     // and from storage: a popup reopened mid-batch would restore it as
     // this run's result (bg.js writes the new one when the batch ends)
     await chrome.storage.session.remove("wpeReport");
@@ -695,10 +720,14 @@ async function initWpEditor() {
       .catch((e) => ({ error: e.message }));
     running = false;
     render();
-    if (reply?.ok) showReport(reply.result);
-    else {
+    // scrolled to only after a run: a report restored on open must leave
+    // the popup at the top
+    if (reply?.ok) {
+      if (showReport(reply.result))
+        $("#wpe-msg").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } else {
       $("#wpe-msg").classList.add("report");
-      $("#wpe-msg").textContent = `⚠ ${reply?.error ?? "no reply from bg.js"}`;
+      say($("#wpe-msg"), `⚠ ${reply?.error ?? "no reply from bg.js"}`, true);
     }
   };
 
@@ -798,8 +827,9 @@ async function initSettings() {
     added = null;
   };
   $("#menu-btn").onclick = () => showMenu(menu.hidden);
-  // pointerdown, not click: disabled controls (every locked card's) never
-  // fire click, so clicking one left the menu open
+  // pointerdown, not click: a disabled control never fires click, so
+  // clicking one (the WP Editor's button before an account is saved) left
+  // the menu open
   document.addEventListener("pointerdown", (e) => {
     if (!e.target.closest("#menu, #menu-btn")) showMenu(false);
   });
@@ -828,9 +858,6 @@ async function initSettings() {
     await save({ onboarding: e.target.checked });
     renderHero();
   };
-  // a menu row is a <label>: clicking its ⓘ would flip the switch
-  for (const i of menu.querySelectorAll(".info"))
-    i.onclick = (e) => e.preventDefault();
   const tickCard = (key, card) => (e) => {
     if (e.target.checked) added = card;
     save({ [key]: e.target.checked });
@@ -842,7 +869,7 @@ async function initSettings() {
 
   const toast = $("#toast");
   let toastTimer;
-  const say = (msg) => {
+  const flash = (msg) => {
     toast.textContent = msg;
     toast.hidden = false;
     clearTimeout(toastTimer);
@@ -852,17 +879,17 @@ async function initSettings() {
   let taps = 0;
   let lastTap = 0;
   $("#ver").onclick = async () => {
-    if (s.devMode) return say("Developer options are already on");
+    if (s.devMode) return flash("Developer options are already on");
     const now = Date.now();
     taps = now - lastTap > 2000 ? 1 : taps + 1;
     lastTap = now;
     if (taps >= 7) {
       taps = 0;
-      say("Developer options on — see ⚙️");
+      flash("Developer options on — see ⚙️");
       await save({ devMode: true });
     } else if (taps >= 4) {
       const n = 7 - taps;
-      say(`${n} more tap${n > 1 ? "s" : ""} to enable developer options`);
+      flash(`${n} more tap${n > 1 ? "s" : ""} to enable developer options`);
     }
   };
 
@@ -912,6 +939,12 @@ async function initCards() {
       // a card expanded near the bottom can overflow the popup viewport;
       // scroll just enough to fully reveal it
       if (d.open) d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+
+    // a locked card is a slim row with no body to show (lockCard); checked
+    // at click time, the lock lands whenever that card's init gets to it
+    d.querySelector("summary").addEventListener("click", (e) => {
+      if (d.classList.contains("na")) e.preventDefault();
     });
 
     // one view-transition group per card so reorders slide (see dragover)
@@ -979,6 +1012,44 @@ async function initCards() {
     sw.onclick = (e) => e.stopPropagation();
   }
 }
+
+// --- ⓘ explainers: the title, in a bubble under the ⓘ after half a second ---
+// The text stays in each ⓘ's title in popup.html (still a native tooltip if
+// this never runs); here it moves to aria-label so the two don't both show.
+function initTips() {
+  const tip = $("#tip");
+  let timer;
+  const hide = () => {
+    clearTimeout(timer);
+    tip.hidden = true;
+  };
+  for (const info of document.querySelectorAll(".info")) {
+    const text = info.title;
+    info.removeAttribute("title");
+    info.setAttribute("aria-label", text);
+    info.tabIndex = 0; // keyboard reach: focus shows it too
+    const show = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        tip.textContent = text;
+        tip.hidden = false;
+        // under the ⓘ, or above it when the popup has no room below
+        const r = info.getBoundingClientRect();
+        const below = r.bottom + 6;
+        tip.style.top =
+          below + tip.offsetHeight > innerHeight
+            ? `${Math.max(4, r.top - 6 - tip.offsetHeight)}px`
+            : `${below}px`;
+      }, 500);
+    };
+    info.onmouseenter = info.onfocus = show;
+    info.onmouseleave = info.onblur = hide;
+    // an ⓘ sits in a card's <summary> or a menu row's <label>: its click
+    // would open the card / flip the switch
+    info.onclick = (e) => e.preventDefault();
+  }
+}
+initTips();
 
 // running version next to the title: releases are announced in Slack
 // (README → Update), so "am I on the latest?" is a glance here

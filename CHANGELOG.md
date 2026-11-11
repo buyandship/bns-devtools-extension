@@ -12,9 +12,12 @@ matching `manifest.json`'s `version` and refuses to release without one.
 - **Cloudflare bypass** (new, off by default): turn it on in ⚙️ if bot checks block you on BNS sites. It adds a bypass token to your browser's User-Agent on BNS domains.
 - **Onboarding page** (new, off by default): switch it on in ⚙️ and every BNS page load sets `show_onboarding_page` in localStorage, so you can open the post-signup onboarding page (/onboarding or /onboarding2) as often as you like instead of being sent home. Normally only a fresh signup gets that. It applies from the next page load; turn it off when you're done.
 - **Localhost Accounts** (new, hidden): signs your local MCR dev server into a staging test account you've saved in the card, against the staging region you pick. To show it, open ⚙️ and tick **Localhost Accounts** under Optional cards.
+- **Tools that don't apply to the current site shrink to one line** saying where they do work (e.g. "localhost only"), instead of a full greyed-out card.
+- **ⓘ explanations** now open as a readable bubble half a second after you hover the ⓘ (or reach it with Tab).
 
 ### Fixes
 
+- Market Switcher: switching from an hk English page (`/en/…`) to another market no longer keeps `/en` in the address, which opened a 404 there. Switching hk between staging and production still keeps you on the English page.
 - Build detection now works on markets with a language prefix in the path (e.g. test-hk `/en/…`), which used to show "(not found)".
 - The popup no longer opens scrolled past the header when several cards are expanded.
 - Dark theme no longer shows a white scrollbar strip.
