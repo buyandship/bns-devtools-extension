@@ -27,7 +27,8 @@ teammates need no repo access). It runs on any push to `main` touching
 `v<version>` tag yet — so releasing = bumping `version`, and an untagged
 version goes out with the next edit to either file even without a bump.
 Every bump needs a `## <version>` section in `CHANGELOG.md` (the workflow
-fails without one; pushing the section retries) — that section is the
+fails without one, or with one over 2900 bytes — Slack's section cap;
+pushing the section retries) — that section is the
 Slack post. Write it from the
 diff since the last `v*` tag, not from commit subjects (dropped 2026-11:
 they narrated intermediate steps like a card added then renamed, and

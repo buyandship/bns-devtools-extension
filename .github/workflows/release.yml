@@ -64,8 +64,13 @@ jobs:
           changes=$(awk -v h="## $VERSION" '$0 == h {on = 1; next} on && /^## / {exit} on' CHANGELOG.md |
             sed -e '/./,$!d' |
             sed -E 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/^- /• /; s/\*\*/*/g; s/^### (.*)/*\1*/')
-          # ponytail: a section's text caps at 3000 chars; a longer changelog is cut
-          changes=$(head -c 2900 <<< "$changes")
+          # Slack caps a section's text at 3000 chars: fail before anything is
+          # posted rather than cut the notes mid-sentence (bytes ≥ chars, so
+          # this errs early; pushing a shorter section retries)
+          if (( $(printf %s "$changes" | wc -c) > 2900 )); then
+            echo "::error::CHANGELOG.md's '## $VERSION' section is over 2900 bytes after Slack escaping — shorten it" >&2
+            exit 1
+          fi
 
           # Header + changelog, then the how-to as small grey context lines.
           # Slack drops blocks whenever initial_comment is sent, so there is none.
