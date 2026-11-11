@@ -701,6 +701,23 @@
       .menu .label {
         margin: 10px 8px 2px;
       }
+      .menu .hint {
+        margin: 0 8px 4px;
+      }
+      /* Card rows — Optional cards and the developer group (placement
+         chosen from four prototyped variants, branch
+         prototype/card-visibility: menu switches / menu checklist / shelf
+         under the cards / edit mode). A leading checkbox, not a switch:
+         ticked = in the popup, as in the WP Editor's markets, while the
+         switches above mean a feature is on */
+      .menu-item > input {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        margin: 0 2px;
+        accent-color: var(--orange);
+        cursor: pointer;
+      }
       .menu-off {
         display: block;
         width: 100%;
@@ -802,30 +819,28 @@
             ><input type="checkbox" id="set-ob" /><span class="track"></span
           ></span>
         </label>
+        <div class="menu-sep"></div>
+        <div class="label">Optional cards</div>
+        <div class="hint">Tick a card to add it to the popup.</div>
+        <label class="menu-item">
+          <input type="checkbox" id="set-accts" />
+          <span>👤</span>
+          <div class="mod-text">
+            <div class="t">Localhost Accounts</div>
+            <div class="s">MCR dev server logins</div>
+          </div>
+        </label>
+        <!-- shown by the 7-tap unlock (initSettings) -->
         <div id="dev-group" hidden>
           <div class="menu-sep"></div>
           <div class="label">Developer</div>
           <label class="menu-item">
-            <span>👤</span>
-            <div class="mod-text">
-              <div class="t">Localhost Accounts card</div>
-              <div class="s">MCR dev server logins</div>
-            </div>
-            <span class="switch"
-              ><input type="checkbox" id="set-accts" /><span
-                class="track"
-              ></span
-            ></span>
-          </label>
-          <label class="menu-item">
+            <input type="checkbox" id="set-wpe" />
             <span>✏️</span>
             <div class="mod-text">
-              <div class="t">WP Editor card</div>
+              <div class="t">WP Editor</div>
               <div class="s">edit this page on every market</div>
             </div>
-            <span class="switch"
-              ><input type="checkbox" id="set-wpe" /><span class="track"></span
-            ></span>
           </label>
           <button class="menu-off" id="dev-off">
             Turn off developer options
@@ -971,7 +986,7 @@
       </div>
     </details>
 
-    <!-- hidden until developer options enable it (initSettings) -->
+    <!-- hidden until ticked under ⚙️ Optional cards (initSettings) -->
     <details class="module" id="acct" hidden>
       <summary>
         <div class="mod-icon">👤</div>
@@ -1021,7 +1036,8 @@
       </div>
     </details>
 
-    <!-- hidden until developer options enable it (initSettings) -->
+    <!-- hidden until developer options are on and it's ticked there
+         (initSettings) -->
     <details class="module" id="wpe" hidden>
       <summary>
         <div class="mod-icon">✏️</div>

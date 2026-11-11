@@ -83,8 +83,8 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   which a script that first reads the switch from storage loses. Takes
   effect from the next page load; switching off leaves a flag already
   set, which the next onboarding visit consumes.
-- **Localhost Accounts** — hidden until developer options are on (tap the
-  version next to the title 7 times, then enable the card in ⚙️). Signs
+- **Localhost Accounts** — optional: hidden until you tick it under
+  Optional cards in ⚙️. Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick
   a region from the dropdown, click an account: the extension logs in fresh through
   `POST /api/sessions` on `test-<region>.buynship.com`, copies the session
@@ -110,7 +110,8 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
 - **WP Editor** — hidden until developer options are on (tap the version
-  next to the title 7 times, then enable the card in ⚙️). On a staging or
+  next to the title 7 times, then tick the card under Developer in ⚙️).
+  On a staging or
   production storefront page, opens the WordPress editor for that page on
   every selected market: pick the environment (defaults to the tab's),
   untick markets to leave them out (remembered), then "Edit this page
@@ -142,8 +143,9 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   and in incognito windows (the editors would open in the regular
   profile's cookie jar). No toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
-  Onboarding page flag and the Cloudflare bypass, and, once developer
-  options are unlocked, the Localhost Accounts and WP Editor cards.
+  Onboarding page flag and the Cloudflare bypass, plus the cards
+  you can add to the popup: Localhost Accounts under Optional cards and,
+  once developer options are unlocked, WP Editor.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. Off by default; switch

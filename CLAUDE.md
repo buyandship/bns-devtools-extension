@@ -33,8 +33,8 @@ Slack post. Write it from the
 diff since the last `v*` tag, not from commit subjects (dropped 2026-11:
 they narrated intermediate steps like a card added then renamed, and
 missed moves existing users notice): what changed for a teammate opening
-the popup, where to find it (every step — e.g. a card behind developer options
-needs the 7 taps _and_ its ⚙️ switch), and
+the popup, where to find it (every step — e.g. a card behind developer options needs the 7 taps
+_and_ its ⚙️ tick), and
 fixes in user terms. Commit it with the bump.
 The manifest `key` pins the extension ID; keep it.
 
@@ -165,11 +165,22 @@ new features slot in without redesign.
   `onboarding.js` only while it's on instead of a manifest content script
   reading the switch — WordPress `/onboarding2/` checks the flag during
   HTML parse and an async storage read lost every time, measured 2026-11),
-  and **developer options** — unlocked Android-style by tapping the
-  header version 7 times, holding the Localhost Accounts and WP Editor
-  cards (hidden by default since 2026-11; most people never sign
-  localhost in or edit WordPress pages). It's clutter
-  control, not access control. `initSettings` in `popup.js`; its state is
+  the **Optional cards** checklist, and **developer options**. Two cards
+  are hidden until ticked in the menu (most people never sign localhost
+  in or edit WordPress pages). Localhost Accounts is under Optional
+  cards, visible to everyone since 2026-11-11 rather than behind
+  developer options. WP Editor stays behind developer options (user call
+  2026-11-11, after a same-day trial under Optional cards) — unlocked
+  Android-style by tapping the header version 7 times, and turning them
+  off unticks it. Placement chosen 2026-11-11 from four prototyped
+  variants (menu switches / menu checklist / shelf under the cards / edit
+  mode, branch `prototype/card-visibility`): it's popup-wide config so it
+  belongs in the menu, but as leading checkboxes, not switches — a switch
+  there means "this feature is on", a tick means "in the popup" (the WP
+  Editor markets' meaning). A new card row in either group is another
+  checkbox, never a switch. Ticking one highlights the card once the menu
+  closes (it lands under the menu or below the fold). Both groups are
+  clutter control, not access control. `initSettings` in `popup.js`; its state is
   `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` /
   `showWpe` in `chrome.storage.local`. A row's explainer is an ⓘ `title` after its
   name, like the cards' — rows are `<label>`s, so `initSettings` stops ⓘ

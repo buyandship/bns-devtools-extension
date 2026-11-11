@@ -29,11 +29,11 @@ const stub = ({ scheme, rules }) => {
     eventConsole: true,
     buildBadge: true,
     // a saved account, so the Localhost Accounts rows render and get measured
-    // (the card itself is behind developer options)
+    // (the card itself is optional, ticked in the settings menu)
     accounts: [{ email: "qa@example.com", password: "x" }],
-    devMode: true,
     showAccounts: true,
     showWpe: true,
+    devMode: true,
   };
   const get = async (d) =>
     typeof d === "string"

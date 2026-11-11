@@ -738,9 +738,10 @@ async function initTheme() {
 
 // --- Settings menu (⚙️ in the header): popup-wide config, not per-site ---
 // Not locked off BNS sites: these change the extension, not the tab.
-// Developer options unlock Android-style — tap the version 7 times — and
-// hold the Localhost Accounts and WP Editor cards, hidden by default
-// (most people never sign localhost in or edit WordPress pages).
+// Two cards are hidden until ticked here (most people never sign localhost
+// in or edit WordPress pages): Localhost Accounts under Optional cards,
+// for anyone, and WP Editor under developer options, which unlock
+// Android-style — tap the version 7 times.
 async function initSettings() {
   const [stored, enabledRulesets] = await Promise.all([
     chrome.storage.local.get({
@@ -756,7 +757,7 @@ async function initSettings() {
   const s = { ...stored, uaOn: enabledRulesets.includes(UA_RULESET) };
 
   function render() {
-    $("#acct").hidden = !(s.devMode && s.showAccounts);
+    $("#acct").hidden = !s.showAccounts;
     $("#wpe").hidden = !(s.devMode && s.showWpe);
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
@@ -772,9 +773,29 @@ async function initSettings() {
   }
 
   const menu = $("#menu");
+  // a card ticked in the menu appears at its place in the list — under the
+  // menu or below the fold — so point at it once the menu is out of the way
+  // (scrolling while it's open would slide the menu off with the header)
+  let added;
   const showMenu = (open) => {
     menu.hidden = !open;
     $("#menu-btn").setAttribute("aria-expanded", open);
+    if (open || !added) return;
+    if (!added.hidden) {
+      added.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      // animate(), not a class with a CSS animation: the class outlived the
+      // highlight, and a drag-reorder's insertBefore replayed it. filter and
+      // opacity start clear because a locked card's own greying covers its
+      // outline too, which left the ring a dull brown
+      added.animate(
+        [
+          { outline: "2px solid var(--orange)", filter: "none", opacity: 1 },
+          { outline: "2px solid transparent" },
+        ],
+        { duration: 1600, easing: "ease-out" },
+      );
+    }
+    added = null;
   };
   $("#menu-btn").onclick = () => showMenu(menu.hidden);
   // pointerdown, not click: disabled controls (every locked card's) never
@@ -810,11 +831,14 @@ async function initSettings() {
   // a menu row is a <label>: clicking its ⓘ would flip the switch
   for (const i of menu.querySelectorAll(".info"))
     i.onclick = (e) => e.preventDefault();
-  $("#set-accts").onchange = (e) => save({ showAccounts: e.target.checked });
-  $("#set-wpe").onchange = (e) => save({ showWpe: e.target.checked });
+  const tickCard = (key, card) => (e) => {
+    if (e.target.checked) added = card;
+    save({ [key]: e.target.checked });
+  };
+  $("#set-accts").onchange = tickCard("showAccounts", $("#acct"));
+  $("#set-wpe").onchange = tickCard("showWpe", $("#wpe"));
   // like Android, turning developer options off resets what they enabled
-  $("#dev-off").onclick = () =>
-    save({ devMode: false, showAccounts: false, showWpe: false });
+  $("#dev-off").onclick = () => save({ devMode: false, showWpe: false });
 
   const toast = $("#toast");
   let toastTimer;
