@@ -610,7 +610,11 @@ async function initWpEditor() {
   //   ⚠ no page: IN, JP
   //   ✓ 13 opened
   // Also shown when the popup reopens — a click away mid-batch closes it
-  // before the reply lands
+  // before the reply lands — but only while the tab is still on that page:
+  // elsewhere it reads as this page's result, under a summary naming
+  // another path. Otherwise, and before any run, the line is the hint (HINT).
+  // The same path on another market counts: it's the same post
+  const HINT = $("#wpe-msg").textContent;
   function showReport({ env, path, results }) {
     const failed = new Map(); // error → pages
     let hk = 0;
@@ -647,6 +651,12 @@ async function initWpEditor() {
   $("#wpe-go").onclick = async () => {
     running = true;
     render();
+    // the last run's report would sit beside "Opening editors…"
+    $("#wpe-msg").classList.remove("report");
+    $("#wpe-msg").textContent = HINT;
+    // and from storage: a popup reopened mid-batch would restore it as
+    // this run's result (bg.js writes the new one when the batch ends)
+    await chrome.storage.session.remove("wpeReport");
     // as saved now: bg.js may have learned usernames since this popup
     // opened, and without it every market logs in again
     account = (await chrome.storage.local.get("wpeAccount")).wpeAccount;
@@ -678,7 +688,8 @@ async function initWpEditor() {
   };
 
   render();
-  if (wpeReport) showReport(wpeReport);
+  if (live && wpeReport?.path === editPath(SITE.url.pathname))
+    showReport(wpeReport);
   if (!live) lockCard($("#wpe"));
 }
 

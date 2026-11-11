@@ -103,7 +103,10 @@ new features slot in without redesign.
   (orange = included, the deselected set in `chrome.storage.local`
   `wpeExcluded`), unlike the Market Switcher's "you are here" chip. The
   last run's report is kept in `chrome.storage.session` `wpeReport`:
-  a click away mid-batch closes the popup before the reply lands. The
+  a click away mid-batch closes the popup before the reply lands. It's
+  shown only while the tab is on the path it ran from, on any market (the
+  same post; on another page it read as that page's result, and it hid
+  the hint), and a new run clears it. The
   editors open unfocused so the report shows in place (focusing the first
   closed the popup and hid failures — changed 2026-11-05). The batch runs in `bg.js`
   `editOnMarkets` on the same job queue as `switchAccount` (both go
