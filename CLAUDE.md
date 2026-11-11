@@ -200,7 +200,8 @@ new features slot in without redesign.
   instantly). It also swallows ⓘ clicks, which would open the card
   (`<summary>`) or flip the switch (menu `<label>`).
 - Action-card conventions (2026-11-11): the card's one main action is a
-  `.primary` button — an orange edge, never the orange fill, which means
+  `.primary` button — bold, no orange edge (removed 2026-11-11, user
+  call), never the orange fill, which means
   "the tab is here"; a button that can't be pressed loses its fill and
   goes dashed (not dimmed: that fails AA); a failure goes through `say()`
   in `popup.js`, which turns the card's status slot red (`--warn`) and
