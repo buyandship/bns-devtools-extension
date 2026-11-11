@@ -389,7 +389,9 @@ async function editorLogin(host, account, basic) {
 // afterwards, in EDIT_ORDER (grouped by language).
 // Reply: { env, path, results }, one { market, post } or { market, error }
 // result per page (hk twice), also kept in storage.session for the next
-// popup — focusing the first editor closes this one before the reply lands.
+// popup: a click away mid-batch closes this one before the reply lands.
+// No editor is focused at the end — that closed the popup too, so its
+// failures went unseen.
 // ponytail: production fetches may meet Cloudflare's bot check — send the
 // ua_rules.json token on them if "fetch failed" shows up there
 async function editOnMarkets({
@@ -494,7 +496,6 @@ async function editOnMarkets({
     await chrome.tabGroups.update(groupId, {
       title: `WP edit · ${page} · ${env}`,
     });
-    await chrome.tabs.update(opened[0].id, { active: true });
   }
   return report;
 }

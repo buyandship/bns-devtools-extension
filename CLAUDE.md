@@ -103,7 +103,9 @@ new features slot in without redesign.
   (orange = included, the deselected set in `chrome.storage.local`
   `wpeExcluded`), unlike the Market Switcher's "you are here" chip. The
   last run's report is kept in `chrome.storage.session` `wpeReport`:
-  focusing the first editor closes the popup before the reply lands. The batch runs in `bg.js`
+  a click away mid-batch closes the popup before the reply lands. The
+  editors open unfocused so the report shows in place (focusing the first
+  closed the popup and hid failures — changed 2026-11-05). The batch runs in `bg.js`
   `editOnMarkets` on the same job queue as `switchAccount` (both go
   through the regular profile's staging jar), finding each market's edit
   link in the admin bar of the page's `?format=json` — WordPress REST is

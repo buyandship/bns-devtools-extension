@@ -7,7 +7,8 @@
 //   1. a page that exists on staging, hk + tw + sg selected (my left out):
 //      the editor login cookie lands on each selected host, and one editor
 //      tab per page (hk twice) opens at post.php?post=…&action=edit, all in
-//      one group titled "WP edit · <path> · staging"; none for my.
+//      one group titled "WP edit · <path> · staging", the source tab still
+//      active (the popup stays open to show the report); none for my.
 //   2. the same batch again: every market is already logged in as the
 //      editor (its username, per host, taught by the 1st login), so no
 //      login happens —
@@ -86,6 +87,8 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
             windowId: winId,
           },
         });
+        // the popup stays open over it only while it's still active
+        const sourceActive = (await chrome.tabs.get(source.id)).active;
         const tabs = (await chrome.tabs.query({ windowId: winId }))
           .filter((t) => t.id !== source.id)
           .map((t) => ({
@@ -110,11 +113,12 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
             .map((c) => c.value);
         // leave the window as it was for the next batch
         if (tabs.length) await chrome.tabs.remove(tabs.map((t) => t.id));
-        // kept for the next popup: a run that opens tabs closes this one
+        // kept for the next popup: a click away mid-batch closes this one
         const { wpeReport: kept } =
           await chrome.storage.session.get("wpeReport");
         return {
           reply,
+          sourceActive,
           tabs,
           groups,
           titles,
@@ -175,6 +179,7 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
       first.cookies[LEFT_OUT].length === 0,
     "one editor per page, hk twice":
       JSON.stringify(opened) === JSON.stringify(["hk", "tw", "hk", "sg"]),
+    "editors open unfocused (the popup stays open)": first.sourceActive,
     "one group with the title":
       first.groups.length === 1 &&
       first.titles[0] === `WP edit · ${PATH} · staging`,

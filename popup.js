@@ -521,11 +521,10 @@ async function initAccounts() {
 // --- WP Editor: open this page's WordPress editor on every market ---
 // The batch (log in as the saved editor where needed, fetch each market's
 // page, find the admin bar's Edit link, open and group the editors) runs in
-// bg.js editOnMarkets, so it finishes if the popup closes — it does close
-// when the first editor is focused. The editor account is saved like
-// Localhost Accounts' (plaintext, chrome.storage.local), but one, not a
-// list: saving replaces it. bg.js adds its WordPress usernames (one per
-// market host) as logins learn them.
+// bg.js editOnMarkets, so it finishes if the popup closes (any click
+// away). The editor account is saved like Localhost Accounts' (plaintext,
+// chrome.storage.local), but one, not a list: saving replaces it. bg.js
+// adds its WordPress usernames (one per market host) as logins learn them.
 // An action like the Market Switcher: no toggle, absent from renderHero.
 // Chips here ARE a selection (orange = included), unlike the Switcher's.
 async function initWpEditor() {
@@ -610,8 +609,8 @@ async function initWpEditor() {
   //   staging · /terms/
   //   ⚠ no page: IN, JP
   //   ✓ 13 opened
-  // Also shown when the popup reopens —
-  // focusing the first editor closes it before the reply lands
+  // Also shown when the popup reopens — a click away mid-batch closes it
+  // before the reply lands
   function showReport({ env, path, results }) {
     const failed = new Map(); // error → pages
     let hk = 0;

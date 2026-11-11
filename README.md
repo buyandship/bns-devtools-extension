@@ -131,8 +131,8 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   on WordPress-rendered old-template pages. hk's `/en` prefix is dropped
   from the path, and hk opens twice (zh-HK and English are separate
   posts). The editors open as background tabs right of the current one,
-  grouped as `WP edit · <path> · <env>` (the `tabGroups` permission), and
-  the first is focused when all are done. The card's status line keeps
+  grouped as `WP edit · <path> · <env>` (the `tabGroups` permission), none
+  focused, so the popup stays open. The card's status line keeps
   the last run's per-market report (✓ opened; ⚠ "login failed" with the
   server's message; ⚠ "not logged in" where the page still came back
   without the WordPress admin bar, e.g. the account isn't an editor on
