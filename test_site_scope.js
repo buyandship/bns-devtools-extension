@@ -124,14 +124,15 @@ assert.deepStrictEqual(marketFor("test-kr.buynship.com"), {
   market: "kr",
 });
 
-// the switcher carries path, query and hash verbatim onto the other host
-// (and drops a dev server's port)
+// the switcher carries path, query and hash onto the other host, minus
+// hk's /en unless the destination is hk (and drops a dev server's port)
 const page = new URL(
   "https://test-hk.buynship.com/en/account/v2020/orders?tab=tracking&x=1#status",
 );
 assert.strictEqual(
   marketUrl("staging", "tw", page),
-  "https://test-tw.buynship.com/en/account/v2020/orders?tab=tracking&x=1#status",
+  // hk's /en has no twin on other markets
+  "https://test-tw.buynship.com/account/v2020/orders?tab=tracking&x=1#status",
 );
 assert.strictEqual(
   marketUrl("production", "hk", page),

@@ -81,11 +81,14 @@ function marketHost(env, code) {
 
 // Market Switcher destination: the same path, query and hash on another
 // market's host (URL object in, string out — popup.js navigates to it).
-// ponytail: the path is carried verbatim — hk's /en locale prefix has no
-// twin on other markets, so those storefronts redirect or 404; strip known
-// prefixes if that bites
+// hk's /en locale prefix has no twin on other markets (they 404 on it), so
+// it's dropped unless the destination is hk itself (staging ↔ production
+// keeps the English page).
+// ponytail: another market → hk always lands on zh-HK; nothing in the path
+// says the user wanted English
 function marketUrl(env, code, url) {
-  return `https://${marketHost(env, code)}${url.pathname}${url.search}${url.hash}`;
+  const path = code === "hk" ? url.pathname : editPath(url.pathname);
+  return `https://${marketHost(env, code)}${path}${url.search}${url.hash}`;
 }
 
 // Which market + environment a hostname is. env: "staging" | "production"
@@ -130,9 +133,9 @@ function editLink(body, origin) {
   return m ? new URL(m[1].replace(/&amp;|&#0?38;/, "&"), origin).href : null;
 }
 
-// The WP Editor batch's path: a leading /en dropped (hk's English prefix is
-// the only locale prefix in the storefronts, unlike the Market Switcher's
-// verbatim marketUrl), the trailing slash kept for the page fetch.
+// A path without hk's leading /en (the only locale prefix in the
+// storefronts) — the WP Editor batch's path and the Market Switcher's for
+// every market but hk. The trailing slash is kept for the page fetch.
 function editPath(pathname) {
   return pathname.replace(/^\/en(?=\/|$)/, "") || "/";
 }

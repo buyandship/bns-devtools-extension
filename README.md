@@ -68,8 +68,8 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   _now_ and only shows while the segment is on the tab's own environment.
   A plain click navigates the tab and closes the popup, since the other
   cards captured the old host when it opened. The path is carried
-  verbatim (hk's `/en`
-  prefix has no twin elsewhere). Greyed out on non-BNS tabs. No toggle —
+  over, minus hk's `/en` prefix unless the destination is hk (it has no
+  twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
 - **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
   on every page load of a BNS site, OFF by default. Both post-signup pages
