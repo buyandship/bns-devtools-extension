@@ -100,9 +100,9 @@ new features slot in without redesign.
   `chrome.storage.local` `openCards`; the `open` attribute is only the
   first-run default.
 - The **WP Editor** card (designed 2026-11-05) is the third action card:
-  no toggle, absent from `renderHero()`. Its chips are a selection
-  (orange = included, the deselected set in `chrome.storage.local`
-  `wpeExcluded`), unlike the Market Switcher's "you are here" chip. The
+  no toggle, absent from `renderHero()`. Its markets are checkboxes
+  (ticked = included, the deselected set in `chrome.storage.local`
+  `wpeExcluded`). The
   last run's report is kept in `chrome.storage.session` `wpeReport`:
   a click away mid-batch closes the popup before the reply lands. It's
   shown only while the tab is on the path it ran from, on any market (the
@@ -128,6 +128,16 @@ new features slot in without redesign.
   jar. The pure parts (`editLink`, `editPath`, `editTargets`,
   `wpUsername`) live in
   `site-scope.js`, tested by `test_site_scope.js`.
+- **One control per meaning** across the three action cards (chosen
+  2026-11-11 from four prototyped variants: per-meaning controls /
+  captioned grids / flags arm + button acts / one-card-at-a-time
+  accordion). All three used to share the flag-chip grid and took each
+  other's clicks — aiming for the Localhost region navigated the tab. The
+  flag grid is now only the Market Switcher's, where a flag is a
+  destination; the Localhost region is a `<select>` (changed rarely, so
+  its second click is fine) and the WP Editor markets are checkboxes with
+  the flag beside each code. A new market picker takes the control that
+  matches what its click does, never the grid again.
 - A tool that cannot affect the current tab's site gets its whole card
   **locked** (user-requested 2026-07): `.na` class (greyed, desaturated,
   dashed border), every control disabled, and the status line replaced by

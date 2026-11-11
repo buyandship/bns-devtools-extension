@@ -81,7 +81,9 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
   await waitSummary(popup, "signed out");
   // pick the region first (signed out over there), then the account
   await popup.evaluate(
-    `document.querySelector('#acct-region button[data-code="${REGION}"]').click()`,
+    `const r = document.querySelector('#acct-region');
+     r.value = "${REGION}";
+     r.dispatchEvent(new Event("change"));`,
   );
   await waitSummary(popup, `signed out · ${REGION}`);
   await popup.evaluate(`document.querySelector('#acct-list .use').click()`);

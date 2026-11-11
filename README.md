@@ -86,11 +86,11 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
 - **Localhost Accounts** — hidden until developer options are on (tap the
   version next to the title 7 times, then enable the card in ⚙️). Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick
-  a region chip, click an account: the extension logs in fresh through
+  a region from the dropdown, click an account: the extension logs in fresh through
   `POST /api/sessions` on `test-<region>.buynship.com`, copies the session
   cookies onto `localhost` (dropping the previous account's
   `tokenBuyforyou_*` / `tokenGameEngine_*`) and reloads — so a saved
-  account never goes stale. Clicking another region keeps the account;
+  account never goes stale. Changing the region keeps the account;
   "sign out of localhost" drops it. It also sets a `bns_dev_settings`
   cookie, a JSON object that bns-web-member merges over its local stage
   settings so localhost behaves as that region's site: `current_country`,
@@ -113,7 +113,7 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   next to the title 7 times, then enable the card in ⚙️). On a staging or
   production storefront page, opens the WordPress editor for that page on
   every selected market: pick the environment (defaults to the tab's),
-  click market chips to leave them out (remembered), then "Edit this page
+  untick markets to leave them out (remembered), then "Edit this page
   on N markets". The button stays disabled until the shared WordPress
   editor account is saved in the card (email + password, kept unencrypted
   in `chrome.storage.local` like the Localhost Accounts passwords — the

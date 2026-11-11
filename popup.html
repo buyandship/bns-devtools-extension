@@ -391,6 +391,10 @@
       .switch input:disabled,
       .seg button:disabled,
       .mkt-grid button:disabled,
+      .region:disabled,
+      .label-row button:disabled,
+      .ck:has(input:disabled),
+      .ck input:disabled,
       .acct-row button:disabled,
       .acct-add button:disabled,
       .acct-add input:disabled {
@@ -458,6 +462,7 @@
       }
       .seg button,
       .mkt-grid button,
+      .region,
       .acct-row button,
       .acct-row .who,
       .acct-add button {
@@ -481,6 +486,7 @@
       }
       .seg button:hover:not(.on),
       .mkt-grid button:hover:not(.on),
+      .region:hover,
       .acct-row button:hover:not(.on),
       .acct-add button:hover {
         border-color: var(--hover-border);
@@ -533,6 +539,80 @@
       .acct-add input:focus {
         outline: none;
         border-color: var(--orange);
+      }
+      /* One control per meaning (chosen from four prototyped
+         variants, branch prototype/market-chips): all three action cards
+         used to share the flag grid below, and a click aimed at one landed
+         on another — aiming for the Localhost region navigated the tab. The
+         grid is now only where a flag is a destination (Market Switcher);
+         the Localhost region is a dropdown (changed rarely, so the second
+         click is fine) and the WP Editor markets are checkboxes. Don't
+         bring the grid back to either. */
+      .region {
+        width: 100%;
+        padding: 8px 30px 8px 10px;
+        color: var(--fg);
+        /* own chevron: the native one hugs the border and ignores padding.
+           Two gradient halves make a ▼ so it can take a theme token */
+        appearance: none;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+          linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+        background-position:
+          calc(100% - 17px) 50%,
+          calc(100% - 12px) 50%;
+        background-size: 5px 5px;
+        background-repeat: no-repeat;
+        /* Chrome dims a disabled select to 0.7 on its own; stacked on the
+           locked card's dim that drops the text under AA (test:contrast) */
+        opacity: 1;
+      }
+      .label-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .label-row button {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        color: var(--dim);
+        background: none;
+        border: 0;
+        padding: 0 0 0 10px;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      .cks {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2px;
+      }
+      .ck {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .ck:hover {
+        background: var(--grip-hover);
+      }
+      /* the flag is a ::before, like the chips' below; order puts the box
+         ahead of it */
+      .ck::before {
+        content: attr(data-flag);
+        font-size: 14px;
+        line-height: 1;
+      }
+      .ck input {
+        order: -1;
+        margin: 0;
+        accent-color: var(--orange);
+        cursor: pointer;
       }
       /* Market Switcher chips: flag over code, seven per row (14 markets =
          two rows). The flag is a ::before so the button's only child is the
@@ -900,7 +980,7 @@
             Localhost Accounts
             <span
               class="info"
-              title="Signs localhost (MCR dev server) in as a staging test account: logs in fresh on test-<region>.buynship.com, copies the session to localhost and reloads. The region also picks which staging backend the dev server proxies to. Clicking a region keeps the current account."
+              title="Signs localhost (MCR dev server) in as a staging test account: logs in fresh on test-<region>.buynship.com, copies the session to localhost and reloads. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
               >ⓘ</span
             >
           </div>
@@ -911,7 +991,7 @@
       </summary>
       <div class="mod-body">
         <div class="label">Region</div>
-        <div class="mkt-grid" id="acct-region"></div>
+        <select class="region" id="acct-region" aria-label="Region"></select>
         <div class="label">Account</div>
         <div id="acct-list"></div>
         <form class="acct-add" id="acct-add">
@@ -965,8 +1045,14 @@
           <button data-env="staging">staging</button>
           <button data-env="production">production</button>
         </div>
-        <div class="label">Markets</div>
-        <div class="mkt-grid" id="wpe-grid"></div>
+        <div class="label-row">
+          <div class="label">Markets</div>
+          <span
+            ><button id="wpe-all">all</button
+            ><button id="wpe-none">none</button></span
+          >
+        </div>
+        <div class="cks" id="wpe-grid"></div>
         <div class="label">Editor account</div>
         <div id="wpe-acct"></div>
         <form class="acct-add" id="wpe-add">
@@ -990,7 +1076,7 @@
           <button id="wpe-go"></button>
         </div>
         <div class="hint" id="wpe-msg">
-          Click a market to leave it out. Tabs open in the background and are
+          Untick a market to leave it out. Tabs open in the background and are
           grouped next to this one. The password is kept unencrypted in this
           Chrome profile — the shared editor account only.
         </div>

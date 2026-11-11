@@ -33,6 +33,7 @@ const stub = ({ scheme, rules }) => {
     accounts: [{ email: "qa@example.com", password: "x" }],
     devMode: true,
     showAccounts: true,
+    showWpe: true,
   };
   const get = async (d) =>
     typeof d === "string"
@@ -71,7 +72,12 @@ const stub = ({ scheme, rules }) => {
       set: async () => {},
       remove: async () => {},
     },
-    storage: { local: { get, set: async (o) => Object.assign(store, o) } },
+    storage: {
+      local: { get, set: async (o) => Object.assign(store, o) },
+      // initWpEditor reads its last report here; without it the card's
+      // init throws and its checkboxes and links go unmeasured
+      session: { get: async () => ({}), remove: async () => {} },
+    },
   };
 };
 

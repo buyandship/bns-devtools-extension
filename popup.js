@@ -47,8 +47,7 @@ const siteReady = (async () => {
   };
 })();
 
-// one market chip: flag over code (the Market Switcher, Localhost Accounts
-// and WP Editor grids)
+// one Market Switcher chip: flag over code
 function marketChip(code, flag) {
   const b = document.createElement("button");
   b.textContent = code;
@@ -71,7 +70,8 @@ async function tabStoreId() {
 // grey out + freeze a card whose tool cannot affect the current site
 function lockCard(card) {
   card.classList.add("na");
-  for (const el of card.querySelectorAll("input, button")) el.disabled = true;
+  for (const el of card.querySelectorAll("input, button, select"))
+    el.disabled = true;
   // the Market Switcher card has no toggle (an action, not a state)
   const sw = card.querySelector("summary .switch");
   if (sw) sw.title = "not available here";
@@ -446,6 +446,7 @@ async function initAccounts() {
       .catch((e) => ({ error: e.message }));
     if (!reply?.ok) {
       msg(`⚠ ${reply?.error ?? "no reply from bg.js"}`);
+      render(); // the region dropdown goes back to where localhost still is
       return;
     }
     state = await current();
@@ -460,8 +461,8 @@ async function initAccounts() {
   const apply = (pick) => (chain = chain.then(() => run(...pick())));
 
   function render() {
-    for (const b of $("#acct-region").children)
-      b.classList.toggle("on", SITE.isLocal && b.dataset.code === state.region);
+    // blank off localhost: the locked card has no region to show
+    region.value = SITE.isLocal ? state.region : "";
     $("#acct-list").replaceChildren(
       ...accounts.map((a) => {
         const row = document.createElement("div");
@@ -489,16 +490,18 @@ async function initAccounts() {
       : `${state.email ?? "signed out"} · ${state.region}`;
   }
 
-  for (const [code, flag] of MARKETS) {
-    const b = marketChip(code, flag);
+  // a dropdown, not the Market Switcher's flag grid: identical grids got
+  // each other's clicks (see .region in popup.html)
+  const region = $("#acct-region");
+  for (const [code, flag] of MARKETS)
+    region.append(
+      new Option(`${flag} ${code} · test-${code}.buynship.com`, code),
+    );
+  region.onchange = () => {
+    const code = region.value; // now: a queued pick would read a later choice
     // switching region keeps the account (it re-logs in over there)
-    b.onclick = () =>
-      apply(() => [
-        accounts.find((a) => a.email === state.email) ?? null,
-        code,
-      ]);
-    $("#acct-region").append(b);
-  }
+    apply(() => [accounts.find((a) => a.email === state.email) ?? null, code]);
+  };
   $("#acct-out").onclick = () => apply(() => [null, state.region]);
   $("#acct-add").onsubmit = async (e) => {
     e.preventDefault();
@@ -526,7 +529,8 @@ async function initAccounts() {
 // chrome.storage.local), but one, not a list: saving replaces it. bg.js
 // adds its WordPress usernames (one per market host) as logins learn them.
 // An action like the Market Switcher: no toggle, absent from renderHero.
-// Chips here ARE a selection (orange = included), unlike the Switcher's.
+// The markets are checkboxes (ticked = included), not the Switcher's flag
+// grid — see .region in popup.html.
 async function initWpEditor() {
   const [{ wpeExcluded, wpeAccount }, { wpeReport }, rules] = await Promise.all(
     [
@@ -551,8 +555,8 @@ async function initWpEditor() {
   function render() {
     for (const b of $("#wpe-env").children)
       b.classList.toggle("on", b.dataset.env === env);
-    for (const b of $("#wpe-grid").children)
-      b.classList.toggle("on", !excluded.includes(b.dataset.code));
+    for (const box of $("#wpe-grid").querySelectorAll("input"))
+      box.checked = !excluded.includes(box.dataset.code);
     const n = selected().length;
     $("#wpe-go").textContent = running
       ? "Opening editors…"
@@ -592,17 +596,28 @@ async function initWpEditor() {
       env = b.dataset.env;
       render();
     };
+  const exclude = async (codes) => {
+    excluded = codes;
+    render();
+    await chrome.storage.local.set({ wpeExcluded: excluded });
+  };
   for (const [code, flag] of MARKETS) {
-    const b = marketChip(code, flag);
-    b.onclick = async () => {
-      excluded = excluded.includes(code)
-        ? excluded.filter((c) => c !== code)
-        : [...excluded, code];
-      render();
-      await chrome.storage.local.set({ wpeExcluded: excluded });
-    };
-    $("#wpe-grid").append(b);
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.code = code;
+    box.onchange = () =>
+      exclude(
+        box.checked ? excluded.filter((c) => c !== code) : [...excluded, code],
+      );
+    const l = document.createElement("label");
+    l.className = "ck";
+    l.dataset.flag = flag; // drawn by the ::before in popup.html
+    if (code.length > 2) l.style.gridColumn = "span 2"; // "global"
+    l.append(box, code);
+    $("#wpe-grid").append(l);
   }
+  $("#wpe-all").onclick = () => exclude([]);
+  $("#wpe-none").onclick = () => exclude(MARKETS.map(([c]) => c));
 
   // the status line after a run: the page, then one line per failure reason
   // (codes uppercased — "in" read as a word), then the opened count:
