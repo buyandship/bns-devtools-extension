@@ -605,24 +605,35 @@ async function initWpEditor() {
     $("#wpe-grid").append(b);
   }
 
-  // the status line after a run: "staging /terms/: hk ✓✓ · tw ✓ · sg ⚠
-  // no page". Also shown when the popup reopens — focusing the first editor
-  // closes it before the reply lands, and the ⚠ markets are what matter
+  // the status line after a run: the page, then one line per failure reason
+  // (codes uppercased — "in" read as a word), then the opened count:
+  //   staging · /terms/
+  //   ⚠ no page: IN, JP
+  //   ✓ 13 opened
+  // Also shown when the popup reopens —
+  // focusing the first editor closes it before the reply lands
   function showReport({ env, path, results }) {
-    const byMarket = new Map();
+    const failed = new Map(); // error → pages
+    let hk = 0;
     for (const r of results) {
-      const outcomes = byMarket.get(r.market) ?? [];
-      const outcome = r.error ? `⚠ ${r.error}` : "✓";
+      // hk's second result is its /en page (editTargets)
+      const page = r.market === "hk" && hk++ ? "hk/en" : r.market;
+      if (!r.error) continue;
+      const pages = failed.get(r.error) ?? [];
       // hk's two pages share one login: say a failed one once
-      if (!(r.error?.startsWith("login failed") && outcomes.includes(outcome)))
-        outcomes.push(outcome);
-      byMarket.set(r.market, outcomes);
+      if (!(r.error.startsWith("login failed") && page === "hk/en"))
+        pages.push(page);
+      failed.set(r.error, pages);
     }
-    const lines = [...byMarket].map(
-      ([m, outcomes]) => `${m} ${outcomes.join(" ").replace(/✓ (?=✓)/g, "✓")}`,
-    );
+    const opened = results.filter((r) => !r.error).length;
     $("#wpe-msg").classList.add("report");
-    $("#wpe-msg").textContent = `${env} ${path}: ${lines.join(" · ")}`;
+    $("#wpe-msg").textContent = [
+      `${env} · ${path}`,
+      ...[...failed].map(
+        ([e, pages]) => `⚠ ${e}: ${pages.join(", ").toUpperCase()}`,
+      ),
+      ...(opened ? [`✓ ${opened} opened`] : []),
+    ].join("\n");
   }
   $("#wpe-add").onsubmit = async (e) => {
     e.preventDefault();
