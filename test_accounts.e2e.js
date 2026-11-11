@@ -5,7 +5,9 @@
 // never the regular localhost jar, and put the profile's own staging login
 // back as it was. Then proves the copied cookies are a live session whose
 // id and names, and the region's own settings, reached the bns_dev_settings
-// cookie, that sign-out keeps only the region there,
+// cookie, that the switch reloads the other tab on that jar and origin (and
+// no other, also once the popup's tab has moved to another port), that
+// sign-out keeps only the region there,
 // that two overlapping switches are queued rather than corrupting the
 // restore, and that a request that never answers ends at bg.js's deadline
 // (the real 20s) with the staging jar restored, instead of hanging the
@@ -15,6 +17,7 @@
 //   BNS_TEST_EMAIL=… BNS_TEST_PASSWORD=… [BNS_TEST_REGION=hk] \
 //     node test_accounts.e2e.js [extension-dir]
 // Exit 0 = pass, 1 = bug present, 2 = harness error (incl. missing env).
+const http = require("http");
 const { runIncognitoTest } = require("./e2e_harness");
 
 const { BNS_TEST_EMAIL: EMAIL, BNS_TEST_PASSWORD: PASSWORD } = process.env;
@@ -31,7 +34,8 @@ if (!EMAIL || !PASSWORD) {
   process.exit(2);
 }
 
-runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
+runIncognitoTest(async (harness) => {
+  const { ext, sitePage, win, SITE, openPopup, worker, sleep } = harness;
   await ext.evaluate(
     (accounts) => chrome.storage.local.set({ accounts }),
     [{ email: EMAIL, password: PASSWORD }],
@@ -77,6 +81,71 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
     throw new Error(`summary never became "${want}…" — ${why}`);
   };
 
+  // Bystander tabs, each marked in its document (the mark dies on reload):
+  // a switch must reload the tab of this dev server that shares the jar —
+  // left as it is, it shows the old account while its requests go out as
+  // the new one — and nothing else: not another port (another project),
+  // not the same origin in the regular profile (another jar)
+  const OTHER = `http://localhost:${Number(new URL(SITE).port) + 1}/`;
+  const other = http.createServer((_, res) => res.end("another project"));
+  // EADDRINUSE must be a harness error (exit 2), as in e2e_harness.js
+  await new Promise((res, rej) => {
+    other.once("error", rej);
+    other.listen(new URL(OTHER).port, "localhost", res);
+  });
+  const mark = (tabId) =>
+    ext.evaluate(async (tabId) => {
+      for (let i = 0; i < 40; i++) {
+        if ((await chrome.tabs.get(tabId)).status === "complete") break;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        func: () => (window.bystander = true),
+      });
+    }, tabId);
+  // which bystanders a switch that has just replied reloaded
+  const reloadedTabs = (ids) =>
+    ext.evaluate(async (ids) => {
+      const marked = (tabId) =>
+        chrome.scripting
+          .executeScript({
+            target: { tabId },
+            func: () => window.bystander === true,
+          })
+          .then(([frame]) => frame.result);
+      // the reload has only been started when the switch replies; a throw
+      // here is the document going away mid-reload
+      let sameJar = false;
+      for (let i = 0; i < 40 && !sameJar; i++) {
+        sameJar = !(await marked(ids.sameJar).catch(() => true));
+        if (!sameJar) await new Promise((r) => setTimeout(r, 250));
+      }
+      // all reloads start together, so these would be under way by now
+      return {
+        sameJar,
+        otherPort: !(await marked(ids.otherPort).catch(() => false)),
+        regular: !(await marked(ids.regular).catch(() => false)),
+      };
+    }, ids);
+  const bystanders = await ext.evaluate(
+    async ({ winId, site, other }) => {
+      const regular = (await chrome.windows.getAll()).find((w) => !w.incognito);
+      const open = {
+        sameJar: { windowId: winId, url: site },
+        otherPort: { windowId: winId, url: other },
+        regular: { windowId: regular.id, url: site },
+      };
+      const ids = {};
+      // inactive: the popup must still open over the site tab
+      for (const [name, where] of Object.entries(open))
+        ids[name] = (await chrome.tabs.create({ ...where, active: false })).id;
+      return ids;
+    },
+    { winId: win.id, site: SITE, other: OTHER },
+  );
+  for (const id of Object.values(bystanders)) await mark(id);
+
   const popup = await openPopup();
   await waitSummary(popup, "signed out");
   // pick the region first (signed out over there), then the account
@@ -89,6 +158,9 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
   await popup.evaluate(`document.querySelector('#acct-list .use').click()`);
   const signedIn = await waitSummary(popup, EMAIL);
   console.log("status line after sign-in:", JSON.stringify(signedIn));
+
+  const reloaded = await reloadedTabs(bystanders);
+  console.log("bystander tabs reloaded:", JSON.stringify(reloaded));
 
   const after = await jars();
   const named = (jar, n) => jar.find((c) => c.name === n)?.value;
@@ -176,7 +248,8 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
       const storeId = (await chrome.cookies.getAllCookieStores()).find((s) =>
         s.tabIds.includes(tab.id),
       ).id;
-      const req = { account, region, basic, storeId, tabId: tab.id };
+      const { origin } = new URL(tab.url);
+      const req = { account, region, basic, storeId, origin, incognito: true };
       const url = `https://test-${region}.buynship.com/`;
       const first = chrome.runtime.sendMessage({ switchAccount: req });
       // whether the second really lands mid-way through the first: a slow
@@ -246,7 +319,8 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
       const storeId = (await chrome.cookies.getAllCookieStores()).find((s) =>
         s.tabIds.includes(tab.id),
       ).id;
-      const req = { account, region, basic, storeId, tabId: tab.id };
+      const { origin } = new URL(tab.url);
+      const req = { account, region, basic, storeId, origin, incognito: true };
       const url = `https://test-${region}.buynship.com/`;
       const capped = (reply) =>
         Promise.race([
@@ -312,6 +386,33 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
     JSON.stringify(next),
   );
 
+  // The tab the popup was over has gone to another port by the time the
+  // switch reloads (here before it even starts, so no timing is involved).
+  // The reload must go by where the click was made — origin and incognito
+  // in the request — not by where that tab is now: asking the tab reloaded
+  // the other project's tabs and left this dev server's showing the old
+  // account. Last: the site tab stays on the other port
+  await sleep(1000); // the reload the switch above started must be under way
+  await mark(bystanders.sameJar); // …and over: every switch so far reloaded it
+  await ext.evaluate(
+    async ({ winId, other }) => {
+      const [tab] = await chrome.tabs.query({ windowId: winId });
+      await chrome.tabs.update(tab.id, { url: other });
+    },
+    { winId: win.id, other: OTHER },
+  );
+  const movedReply = await ext.evaluate(
+    (req) => chrome.runtime.sendMessage({ switchAccount: req }),
+    stalled.req,
+  );
+  const moved = await reloadedTabs(bystanders);
+  console.log(
+    "switch after its tab moved to another port:",
+    JSON.stringify(movedReply),
+    "· reloaded:",
+    JSON.stringify(moved),
+  );
+
   return (
     /timed out/.test(stalled.reply?.error) && // ended at the deadline
     stalled.seconds < 30 && // …which is under Chrome's 30s fetch limit
@@ -319,6 +420,13 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
     !stalled.staging.some((c) => SESSION.test(c.name)) &&
     stalled.localUnchanged && // a failed switch leaves localhost as it was
     next?.ok === true && // the queue isn't stuck behind it
+    reloaded.sameJar && // the other tab on this jar follows the switch
+    !reloaded.otherPort && // …another project doesn't
+    !reloaded.regular && // …nor the regular profile's tab
+    movedReply?.ok === true && // the same holds once the popup's tab has moved
+    moved.sameJar &&
+    !moved.otherPort &&
+    !moved.regular &&
     session.length > 0 && // session copied into the incognito jar
     !after.regular.some((c) => SESSION.test(c.name)) && // …not the regular one
     regionMatches &&

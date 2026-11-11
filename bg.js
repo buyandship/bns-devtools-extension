@@ -294,7 +294,14 @@ const LOCAL = "http://localhost";
 // Sequential on purpose: under Promise.all a failed settings fetch would end
 // the switch while accountLogin() is still restoring the staging jar,
 // letting the queue start the next login mid-restore
-async function switchAccount({ account, region, basic, storeId, tabId }) {
+async function switchAccount({
+  account,
+  region,
+  basic,
+  storeId,
+  origin,
+  incognito,
+}) {
   const host = `test-${region}.buynship.com`;
   const settings = await regionSettings(host, basic);
   const { cookies: session, user } = account
@@ -350,7 +357,21 @@ async function switchAccount({ account, region, basic, storeId, tabId }) {
     encodeURIComponent(JSON.stringify({ ...settings, ...identity })),
   );
   if (account) await dev("bns_dev_account", account.email);
-  await chrome.tabs.reload(tabId);
+  // every tab of this dev server that shares the jar, not only the popup's:
+  // one left open keeps the old account and region on screen while its
+  // requests go out as the new one. Same origin only — another port is
+  // another project — and incognito tabs share one jar, regular ones another.
+  // origin and incognito are the popup's, from the click: asked of the tab
+  // now, it may have moved to another port or closed during the switch.
+  // allSettled: one of these closing meanwhile doesn't fail a finished switch
+  const tabs = await chrome.tabs.query({ url: "*://localhost/*" });
+  await Promise.allSettled(
+    tabs
+      .filter(
+        (t) => t.incognito === incognito && new URL(t.url).origin === origin,
+      )
+      .map((t) => chrome.tabs.reload(t.id)),
+  );
 }
 
 // The WP Editor's login on one market host: skipped when the jar already

@@ -453,7 +453,10 @@ async function initAccounts() {
           region,
           basic: BASIC,
           storeId,
-          tabId: SITE.tabId,
+          // which tabs to reload, as of this click — not the tab's id: it
+          // may be elsewhere by the time the switch gets there
+          origin: SITE.origin,
+          incognito: SITE.incognito,
         },
       })
       .catch((e) => ({ error: e.message }));
