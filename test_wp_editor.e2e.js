@@ -14,6 +14,8 @@
 //      login happens —
 //      the login cookie values are unchanged.
 //   3. a path that exists nowhere: "no page" (admin bar, no Edit item).
+//   4. the source tab closed mid-batch: the editor still opens, grouped, at
+//      the end of the window, and the report is kept.
 //
 // Needs the editor account (not in the default test:e2e chain):
 //   BNS_TEST_EDITOR_EMAIL=… BNS_TEST_EDITOR_PASSWORD=… npm run test:wp-editor
@@ -156,6 +158,39 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
   console.log("2nd login cookies:", shape(second.cookies));
   const nowhere = await batch("/zz-bns-devtools-e2e-nowhere/", ["tw"]);
   console.log("nowhere reply:", JSON.stringify(nowhere.reply));
+  // Last, it costs the window its source tab: closed right after the batch
+  // is sent — bg.js looks the tab up only after the page fetch, so it is
+  // gone by then. A second tab keeps the window open.
+  const closed = await ext.evaluate(
+    async ({ path, BASIC, winId }) => {
+      const [source] = await chrome.tabs.query({ windowId: winId });
+      await chrome.tabs.create({ windowId: winId, active: false });
+      const { wpeAccount: account } =
+        await chrome.storage.local.get("wpeAccount");
+      const pending = chrome.runtime.sendMessage({
+        editOnMarkets: {
+          env: "staging",
+          markets: ["tw"],
+          path,
+          account,
+          basic: BASIC,
+          tabId: source.id,
+          windowId: winId,
+        },
+      });
+      await chrome.tabs.remove(source.id);
+      const reply = await pending;
+      const tabs = (await chrome.tabs.query({ windowId: winId })).map((t) => ({
+        url: t.pendingUrl || t.url,
+        groupId: t.groupId,
+      }));
+      const { wpeReport: kept } = await chrome.storage.session.get("wpeReport");
+      return { reply, tabs, kept };
+    },
+    { path: PATH, BASIC, winId },
+  );
+  console.log("closed-tab reply:", JSON.stringify(closed.reply));
+  console.log("closed-tab tabs:", JSON.stringify(closed.tabs));
 
   const EDITOR =
     /^https:\/\/test-(\w+)\.buynship\.com\/wp-admin\/post\.php\?post=\d+&action=edit$/;
@@ -191,6 +226,15 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
     "nowhere: no tabs, no page":
       nowhere.tabs.length === 0 &&
       nowhere.reply?.result?.results?.[0]?.error === "no page",
+    "source tab closed: editor still opens, grouped, last in the window":
+      closed.reply?.ok === true &&
+      closed.tabs.length === 2 &&
+      EDITOR.exec(closed.tabs.at(-1).url)?.[1] === "tw" &&
+      closed.tabs.at(-1).groupId !== -1,
+    "source tab closed: report kept": isDeepStrictEqual(
+      closed.kept,
+      closed.reply?.result,
+    ),
   };
   for (const [name, ok] of Object.entries(checks))
     console.log(`${ok ? "✓" : "✗"} ${name}`);

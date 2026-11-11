@@ -6,8 +6,10 @@
 // back as it was. Then proves the copied cookies are a live session whose
 // id and names, and the region's own settings, reached the bns_dev_settings
 // cookie, that sign-out keeps only the region there,
-// and that two overlapping switches are queued rather than corrupting the
-// restore.
+// that two overlapping switches are queued rather than corrupting the
+// restore, and that a request that never answers ends at bg.js's deadline
+// (the real 20s) with the staging jar restored, instead of hanging the
+// queue.
 //
 // Needs a staging test account (not in the default test:e2e chain):
 //   BNS_TEST_EMAIL=… BNS_TEST_PASSWORD=… [BNS_TEST_REGION=hk] \
@@ -29,7 +31,7 @@ if (!EMAIL || !PASSWORD) {
   process.exit(2);
 }
 
-runIncognitoTest(async ({ ext, sitePage, win, openPopup, sleep }) => {
+runIncognitoTest(async ({ ext, sitePage, win, openPopup, worker, sleep }) => {
   await ext.evaluate(
     (accounts) => chrome.storage.local.set({ accounts }),
     [{ email: EMAIL, password: PASSWORD }],
@@ -215,7 +217,106 @@ runIncognitoTest(async ({ ext, sitePage, win, openPopup, sleep }) => {
     named(overlap.local, "bns_dev_account"),
   );
 
+  // A stalled request: /api/users/me never answers — the one asked after
+  // the login has landed in the staging jar, so the restore is at stake.
+  // bg.js's fetch is swapped inside the service worker for one that hangs
+  // on that URL but honors its signal, as a real fetch does. The switch
+  // must end at bg.js's own deadline (nothing is shortened: ~20s) with the
+  // staging jar restored and localhost as it was, and the queue must then
+  // take the next switch. Without a deadline it never ends (40s cap here).
+  await (
+    await worker()
+  ).evaluate(() => {
+    const real = fetch;
+    globalThis.fetch = (url, opts) =>
+      String(url).endsWith("/api/users/me")
+        ? new Promise((_, reject) =>
+            opts?.signal?.addEventListener("abort", () =>
+              reject(opts.signal.reason),
+            ),
+          )
+        : real(url, opts);
+    globalThis.unstubFetch = () => (globalThis.fetch = real);
+  });
+  const stalled = await ext.evaluate(
+    async ({ winId, region, account, basic }) => {
+      const [tab] = await chrome.tabs.query({ windowId: winId });
+      const storeId = (await chrome.cookies.getAllCookieStores()).find((s) =>
+        s.tabIds.includes(tab.id),
+      ).id;
+      const req = { account, region, basic, storeId, tabId: tab.id };
+      const url = `https://test-${region}.buynship.com/`;
+      const capped = (reply) =>
+        Promise.race([
+          reply,
+          new Promise((r) =>
+            setTimeout(() => r({ error: "no reply in 40s" }), 40_000),
+          ),
+        ]);
+      const localJar = async () =>
+        (await chrome.cookies.getAll({ domain: "localhost", storeId }))
+          .map((c) => `${c.name}=${c.value}`)
+          .sort()
+          .join("; ");
+      const before = await localJar();
+      const pending = chrome.runtime.sendMessage({ switchAccount: req });
+      // the stall only tests the restore once the login is in the jar
+      let landed = false;
+      for (let i = 0; i < 400 && !landed; i++) {
+        const jar = await chrome.cookies.getAll({ url });
+        landed = jar.some((c) => c.name.startsWith("wordpress_logged_in_"));
+        if (!landed) await new Promise((r) => setTimeout(r, 5));
+      }
+      // timed from the landing, i.e. the stalled request alone: the login
+      // before it takes however long staging takes
+      const landedAt = Date.now();
+      const reply = await capped(pending);
+      const seconds = Math.round((Date.now() - landedAt) / 1000);
+      const staging = await chrome.cookies.getAll({ url });
+      const localUnchanged = (await localJar()) === before;
+      return { landed, reply, seconds, staging, localUnchanged, req };
+    },
+    {
+      winId: win.id,
+      region: REGION,
+      account: { email: EMAIL, password: PASSWORD },
+      basic: BASIC,
+    },
+  );
+  if (!stalled.landed)
+    throw new Error(
+      "stall check: the login never showed up in the staging jar within 2s — the stalled request didn't put the restore at stake",
+    );
+  // ?.: the stub is already gone if Chrome restarted the worker meanwhile
+  await (await worker()).evaluate(() => globalThis.unstubFetch?.());
+  const next = await ext.evaluate(
+    (req) =>
+      Promise.race([
+        chrome.runtime.sendMessage({ switchAccount: req }),
+        new Promise((r) =>
+          setTimeout(() => r({ error: "no reply in 40s" }), 40_000),
+        ),
+      ]),
+    stalled.req,
+  );
+  console.log(
+    "stalled /api/users/me:",
+    JSON.stringify(stalled.reply),
+    `after ${stalled.seconds}s · staging _bns_logged_in:`,
+    named(stalled.staging, "_bns_logged_in"),
+    "· localhost unchanged:",
+    stalled.localUnchanged,
+    "· next switch:",
+    JSON.stringify(next),
+  );
+
   return (
+    /timed out/.test(stalled.reply?.error) && // ended at the deadline
+    stalled.seconds < 30 && // …which is under Chrome's 30s fetch limit
+    named(stalled.staging, "_bns_logged_in") === "previous" && // …restored
+    !stalled.staging.some((c) => SESSION.test(c.name)) &&
+    stalled.localUnchanged && // a failed switch leaves localhost as it was
+    next?.ok === true && // the queue isn't stuck behind it
     session.length > 0 && // session copied into the incognito jar
     !after.regular.some((c) => SESSION.test(c.name)) && // …not the regular one
     regionMatches &&

@@ -166,16 +166,21 @@ const sessionCookies = async (host) =>
     SESSION_COOKIE.test(c.name),
   );
 
+// Every job fetch gets this deadline: one stalled request would hold up the
+// shared job queue, and Chrome may stop a worker whose fetch response takes
+// over 30s — mid-accountLogin that skips the staging-jar restore, leaving
+// the profile signed in as the test account. Also bounds reading the body
+const deadline = () => AbortSignal.timeout(20_000);
+
 // Storefront login on any market host — staging test-<market> or the
 // production storefront; POST /api/sessions exists on both. basic is the
 // staging Basic Auth header, left out on production. Returns the host's
 // session cookies after the login; whether they stay in the jar is the
 // caller's call (accountLogin() below puts the profile's own back).
-// signal: an optional deadline (the WP Editor batch's, see editorLogin).
-async function storefrontLogin({ host, email, password, basic, signal }) {
+async function storefrontLogin({ host, email, password, basic }) {
   const res = await fetch(`https://${host}/api/sessions`, {
     method: "POST",
-    signal,
+    signal: deadline(),
     // must land in the jar: fetch hides Set-Cookie, so the jar is the
     // only place the session can be read from
     credentials: "include",
@@ -217,6 +222,7 @@ async function accountLogin({ host, email, password, basic }) {
     // and shows the names, and locally only learns them from the
     // bns_dev_settings cookie
     const me = await fetch(`https://${host}/api/users/me`, {
+      signal: deadline(),
       credentials: "include",
       headers: { Authorization: basic, Accept: "application/json" },
     });
@@ -253,6 +259,7 @@ async function regionSettings(host, basic) {
   const res = await fetch(
     `https://${host}/api/settings?k[]=current_country&k[]=current_language`,
     {
+      signal: deadline(),
       credentials: "omit",
       headers: { Authorization: basic, Accept: "application/json" },
     },
@@ -365,14 +372,7 @@ async function editorLogin(host, account, basic) {
     )
   )
     return null;
-  const cookies = await storefrontLogin({
-    host,
-    ...account,
-    basic,
-    // like the page fetch's deadline: one stalled login would hold up
-    // every tab, the report and the shared queue
-    signal: AbortSignal.timeout(20_000),
-  });
+  const cookies = await storefrontLogin({ host, ...account, basic });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
   return cookie ? wpUsername(cookie.value) : null;
@@ -432,10 +432,7 @@ async function editOnMarkets({
         const res = await fetch(`${url}?format=json`, {
           credentials: "include",
           headers: stagingBasic ? { Authorization: stagingBasic } : {},
-          // one stalled market would hold up every tab, the report and the
-          // shared queue — and Chrome may stop a worker whose fetch
-          // response takes over 30s. Also bounds reading the body
-          signal: AbortSignal.timeout(20_000),
+          signal: deadline(),
         });
         // a 404 has no admin bar either; anything else is worth reporting
         if (!res.ok && res.status !== 404)
@@ -453,7 +450,11 @@ async function editOnMarkets({
       }
     }),
   );
-  let index = (await chrome.tabs.get(tabId)).index + 1;
+  // the source tab may have closed mid-batch: the editors then go to the
+  // end of the window rather than the whole run (report, learned
+  // usernames) being lost.
+  // ponytail: a closed window still fails the run — windowId is gone too
+  const source = await chrome.tabs.get(tabId).catch(() => null);
   const opened = [];
   for (const p of pages)
     if (p.link)
@@ -462,7 +463,7 @@ async function editOnMarkets({
           url: p.link,
           active: false,
           windowId,
-          index: index++,
+          index: source ? source.index + 1 + opened.length : undefined,
         }),
       );
   // saved once, after every login has settled: per-login writes to the

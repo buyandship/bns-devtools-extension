@@ -12,6 +12,9 @@
 //   openPopup() opens the real toolbar popup over the incognito window and
 //             resolves to { evaluate(expression) } — call it AFTER staging
 //             any state the popup should see on open
+//   worker()  resolves to the extension's live service worker (a Playwright
+//             Worker), for scenarios that stub bg.js's globals — call it
+//             right before use, Chrome restarts an idle worker
 //   sleep(ms)
 // and returns true (pass) or false (the bug under test is present).
 //
@@ -95,11 +98,13 @@ function runIncognitoTest(scenario) {
 
   (async () => {
     // load a clean copy: _metadata is a Chrome-reserved name unpacked loads
-    // can reject, and node_modules/.git are dead weight
+    // can reject, node_modules/.git are dead weight, and .env holds the
+    // staging tests' passwords — an interrupted run leaves this copy behind
     const extDir = path.join(work, "ext");
     fs.cpSync(srcDir, extDir, {
       recursive: true,
-      filter: (p) => !/(^|\/)(_metadata|node_modules|\.git)(\/|$)/.test(p),
+      filter: (p) =>
+        !/(^|\/)(_metadata|node_modules|\.git|\.env)(\/|$)/.test(p),
     });
 
     // minimal in-scope site (localhost is in the manifest's host_permissions)
@@ -249,7 +254,32 @@ function runIncognitoTest(scenario) {
       return popup;
     }
 
-    const pass = await scenario({ ext, sitePage, win, SITE, openPopup, sleep });
+    // woken first: Chrome stops an idle worker, and a stopped one isn't
+    // listed (bg.js ignores the message)
+    async function worker() {
+      await ext.evaluate(() =>
+        chrome.runtime.sendMessage("wake").catch(() => {}),
+      );
+      for (let i = 0; i < 20; i++) {
+        const sw = context
+          .serviceWorkers()
+          .filter((w) => w.url().includes(extId))
+          .at(-1);
+        if (sw) return sw;
+        await sleep(250);
+      }
+      throw new Error("no live service worker");
+    }
+
+    const pass = await scenario({
+      ext,
+      sitePage,
+      win,
+      SITE,
+      openPopup,
+      worker,
+      sleep,
+    });
 
     for (const p of popups) p.close();
     await cdp.close();

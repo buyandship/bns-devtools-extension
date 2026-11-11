@@ -323,7 +323,7 @@ forwards it to a production host, or (b) the request carries its own
   the editor on each selected market and opens one grouped editor tab per
   page (hk twice, none for a deselected market); a second run doesn't log
   in again (login cookies unchanged); a path that exists nowhere reports
-  "no page".
+  "no page"; with the source tab closed mid-batch the editor still opens.
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.
