@@ -386,7 +386,7 @@ async function editorLogin(host, account, basic) {
 // isn't already (editorLogin; once per host — hk's two pages share one),
 // then the page fetches run in parallel (each carries the regular
 // profile's cookies, so the admin bar comes back); the tabs open
-// afterwards, in market order.
+// afterwards, in EDIT_ORDER (grouped by language).
 // Reply: { env, path, results }, one { market, post } or { market, error }
 // result per page (hk twice), also kept in storage.session for the next
 // popup — focusing the first editor closes this one before the reply lands.

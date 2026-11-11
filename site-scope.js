@@ -137,15 +137,26 @@ function editPath(pathname) {
   return pathname.replace(/^\/en(?=\/|$)/, "") || "/";
 }
 
-// One page per selected market, in MARKETS order: hk's zh-HK and English
-// pages are separate Polylang posts, so hk yields both.
+// The order the WP Editor opens pages in, grouped by content language so
+// same-language editors sit next to each other:
+// Traditional Chinese, English, then vi / ja / zh-CN. hk is in twice — its
+// zh-HK and English pages are separate Polylang posts.
+const EDIT_ORDER = [
+  ["hk", "tw", "mo"],
+  ["hk/en", "sg", "my", "in", "ae", "au", "ph", "uk", "global"],
+  ["vn"],
+  ["jp"],
+  ["cn"],
+].flat();
+
+// One page per selected market, in EDIT_ORDER.
 function editTargets(env, codes, path) {
-  return MARKETS.filter(([code]) => codes.includes(code)).flatMap(([code]) =>
-    (code === "hk" ? [path, `/en${path}`] : [path]).map((p) => ({
+  return EDIT_ORDER.map((p) => p.split("/"))
+    .filter(([code]) => codes.includes(code))
+    .map(([code, en]) => ({
       market: code,
-      url: `https://${marketHost(env, code)}${p}`,
-    })),
-  );
+      url: `https://${marketHost(env, code)}${en ? `/en${path}` : path}`,
+    }));
 }
 
 // The WordPress login cookie (bg.js editorLogin) and the username it
@@ -177,6 +188,7 @@ if (typeof module !== "undefined")
     editLink,
     adminBar,
     editPath,
+    EDIT_ORDER,
     editTargets,
     WP_LOGIN,
     wpUsername,

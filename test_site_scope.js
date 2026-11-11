@@ -12,6 +12,7 @@ const {
   editLink,
   adminBar,
   editPath,
+  EDIT_ORDER,
   editTargets,
   wpUsername,
 } = require("./site-scope");
@@ -241,18 +242,26 @@ assert.strictEqual(editPath("/en"), "/");
 assert.strictEqual(editPath("/"), "/");
 assert.strictEqual(editPath("/english-day/"), "/english-day/"); // not a prefix
 
-// fan-out in market order: hk twice (zh-HK post + English post), deselected
-// markets absent
-assert.deepStrictEqual(editTargets("staging", ["tw", "hk", "vn"], "/terms/"), [
-  { market: "hk", url: "https://test-hk.buynship.com/terms/" },
-  { market: "hk", url: "https://test-hk.buynship.com/en/terms/" },
-  { market: "tw", url: "https://test-tw.buynship.com/terms/" },
-  { market: "vn", url: "https://test-vn.buynship.com/terms/" },
-]);
+// EDIT_ORDER covers every market once, plus hk's English page
+assert.deepStrictEqual([...EDIT_ORDER].sort(), [...codes, "hk/en"].sort());
+
+// fan-out in EDIT_ORDER (language groups), not MARKETS order: hk twice
+// (zh-HK post, then English post after mo), deselected markets absent
+assert.deepStrictEqual(
+  editTargets("staging", ["vn", "sg", "hk", "tw", "mo"], "/terms/"),
+  [
+    { market: "hk", url: "https://test-hk.buynship.com/terms/" },
+    { market: "tw", url: "https://test-tw.buynship.com/terms/" },
+    { market: "mo", url: "https://test-mo.buynship.com/terms/" },
+    { market: "hk", url: "https://test-hk.buynship.com/en/terms/" },
+    { market: "sg", url: "https://test-sg.buynship.com/terms/" },
+    { market: "vn", url: "https://test-vn.buynship.com/terms/" },
+  ],
+);
 assert.deepStrictEqual(editTargets("production", ["hk", "mo"], "/"), [
   { market: "hk", url: "https://www.buyandship.today/" },
-  { market: "hk", url: "https://www.buyandship.today/en/" },
   { market: "mo", url: "https://mo.buynship.com/" },
+  { market: "hk", url: "https://www.buyandship.today/en/" },
 ]);
 assert.deepStrictEqual(editTargets("staging", [], "/terms/"), []);
 

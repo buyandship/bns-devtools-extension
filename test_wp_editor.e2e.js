@@ -174,7 +174,7 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
     "no login cookie on the deselected host":
       first.cookies[LEFT_OUT].length === 0,
     "one editor per page, hk twice":
-      JSON.stringify(opened) === JSON.stringify(["hk", "hk", "tw", "sg"]),
+      JSON.stringify(opened) === JSON.stringify(["hk", "tw", "hk", "sg"]),
     "one group with the title":
       first.groups.length === 1 &&
       first.titles[0] === `WP edit · ${PATH} · staging`,
