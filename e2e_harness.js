@@ -93,7 +93,9 @@ async function attachRaw(wsUrl) {
   };
 }
 
-function runIncognitoTest(scenario) {
+// options.serve(req, res): a scenario's own pages on the site origin —
+// return true once it has answered; anything else gets the default page.
+function runIncognitoTest(scenario, { serve } = {}) {
   const srcDir = path.resolve(process.argv[2] ?? __dirname);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "bns-e2e-"));
 
@@ -110,6 +112,7 @@ function runIncognitoTest(scenario) {
 
     // minimal in-scope site (localhost is in the manifest's host_permissions)
     const server = http.createServer((req, res) => {
+      if (serve?.(req, res)) return;
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end("<title>bns dev site</title><h1>hi</h1>");
     });

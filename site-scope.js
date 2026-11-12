@@ -28,6 +28,15 @@ const REGIONAL_HOST = /^(mo|au|uk|ae|global)\.buynship\.com$/;
 // would be copied but never cleared on a switch, or never copied.
 const SESSION_COOKIE = /^(_bns_logged_in|wordpress_(logged_in|sec)_\w+)$/;
 
+// Is a path the member centre (MCR, bns-web-member)? Its router base is
+// /account/v2020, under /<lang> on a market with a language prefix (hk's
+// /en). The path is all there is to go on: the same hosts serve WordPress
+// and the storefront repos. Shared by the Build Version badge and the
+// Langkey Finder (popup.js, bg.js).
+function isMcrPath(pathname) {
+  return /^(\/[^/]+)?\/account\/v2020(\/|$)/.test(pathname);
+}
+
 // Which Basic Auth injection rule covers a hostname (null = none).
 // Mirrors the modifyHeaders regexFilters in rules.json — test_site_scope.js
 // asserts the two stay in sync.
@@ -189,6 +198,7 @@ function wpUsername(value, now = Date.now() / 1000) {
 if (typeof module !== "undefined")
   module.exports = {
     hostInScope,
+    isMcrPath,
     authRuleFor,
     badgeCovers,
     MARKETS,

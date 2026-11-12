@@ -25,6 +25,15 @@
   "background": {
     "service_worker": "bg.js"
   },
+  "commands": {
+    "toggle-langkey": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+L",
+        "mac": "Command+Shift+L"
+      },
+      "description": "Open or close the Langkey Finder"
+    }
+  },
   "host_permissions": [
     "http://localhost/*",
     "https://localhost/*",

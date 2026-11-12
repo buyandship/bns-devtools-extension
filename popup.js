@@ -44,6 +44,9 @@ const siteReady = (async () => {
     wpeCovered:
       ["staging", "production"].includes(market.env) &&
       !url.pathname.startsWith("/wp-admin"),
+    // Langkey Finder scope: a member-centre page (isMcrPath, site-scope.js)
+    // on any in-scope host — localhost's dev server, staging, production
+    mcr: isBns && isMcrPath(url.pathname),
   };
 })();
 
@@ -735,6 +738,67 @@ async function initWpEditor() {
   if (!live) lockCard($("#wpe"));
 }
 
+// --- Langkey Finder: the i18n key behind text on a member-centre page ----
+// An action card (no toggle, absent from renderHero). Its one button opens
+// the finder's panel on the page: langkey.js, injected into the page's own
+// world by bg.js toggleLangkey — the keyboard shortcut calls the same
+// function, so it lives there. The card itself only peeks at the page for
+// its status line, then closes: the panel is the tool, and it has to stay
+// usable while the page is clicked, which a popup can't (it dies on blur).
+async function initLangkey() {
+  await siteReady;
+  if (!SITE.mcr) {
+    $("#lk-summary").textContent = "MCR pages only";
+    return lockCard($("#lk"));
+  }
+  // MAIN world: vue-i18n hangs off the page's #app.__vue_app__, which an
+  // isolated world can't see. Nothing is left on the page by this look.
+  const [{ result: page } = {}] = await chrome.scripting
+    .executeScript({
+      target: { tabId: SITE.tabId },
+      world: "MAIN",
+      func: () => {
+        const provides =
+          document.getElementById("app")?.__vue_app__?._context.provides;
+        const sym =
+          provides &&
+          Object.getOwnPropertySymbols(provides).find(
+            (s) => provides[s]?.global?.messages,
+          );
+        if (!sym) return null;
+        const i18n = provides[sym].global;
+        const count = (o) =>
+          Object.values(o ?? {}).reduce(
+            (n, v) =>
+              n +
+              (typeof v === "string"
+                ? 1
+                : v && typeof v === "object"
+                  ? count(v)
+                  : 0),
+            0,
+          );
+        return {
+          locale: i18n.locale.value,
+          keys: count(i18n.messages.value[i18n.locale.value]),
+          open: !!document.getElementById("__bns_langkey"),
+        };
+      },
+    })
+    .catch(() => []);
+  const go = $("#lk-go");
+  $("#lk-summary").textContent = page
+    ? `${page.locale} · ${page.keys.toLocaleString()} keys`
+    : "no vue-i18n on this page yet";
+  go.textContent = page?.open ? "Close the finder" : "Open the finder";
+  go.disabled = !page;
+  go.onclick = async () => {
+    const res = await chrome.runtime.sendMessage({ langkey: SITE.tabId });
+    if (res?.error) return say($("#lk-msg"), res.error, true);
+    window.close();
+  };
+}
+
 // --- Theme: header toggle cycles auto → light → dark ---
 // "system" leaves data-theme off so the popup.html prefers-color-scheme
 // media query drives it (no flash); light/dark pin data-theme.
@@ -1064,6 +1128,7 @@ Promise.allSettled([
   initMarkets(),
   initAccounts(),
   initWpEditor(),
+  initLangkey(),
   initTheme(),
   initSettings(),
   initCards(),

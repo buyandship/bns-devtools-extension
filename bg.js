@@ -601,6 +601,44 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true; // sendResponse is called after the handler returns
 });
 
+// --- Langkey Finder (popup.js initLangkey, the keyboard shortcut) ---------
+// Opens the finder's panel on a member-centre tab, or closes it if it's
+// up. langkey.js goes into the page's MAIN world — vue-i18n is only
+// reachable there — and on demand rather than as a manifest content
+// script: it is wanted on one tab a few times a day, not on every page
+// load. Named by tab id, so an incognito tab works from the regular
+// profile. Resolves to { open } or { error }.
+async function toggleLangkey(tabId) {
+  const { theme = "system" } = await chrome.storage.local.get("theme");
+  const run = (inject) =>
+    chrome.scripting.executeScript({
+      target: { tabId },
+      world: "MAIN",
+      ...inject,
+    });
+  await run({ files: ["langkey.js"] });
+  const [{ result }] = await run({
+    func: (theme) => window.__bnsLangkey.toggle(theme),
+    args: [theme],
+  });
+  return result;
+}
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (!msg?.langkey) return;
+  toggleLangkey(msg.langkey).then(sendResponse, (e) =>
+    sendResponse({ error: e.message }),
+  );
+  return true;
+});
+// The shortcut grants activeTab on whatever tab is in front, so the scope
+// check is ours to make: without it langkey.js would land on any site.
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== "toggle-langkey" || !/^https?:/.test(tab?.url ?? "")) return;
+  const url = new URL(tab.url);
+  if (hostInScope(url.hostname, SCOPE) && isMcrPath(url.pathname))
+    toggleLangkey(tab.id).catch(console.error);
+});
+
 // Debug trace: logs every Basic Auth rule match (injections AND exclusions)
 // in the service worker console — chrome://extensions → this card →
 // "service worker".

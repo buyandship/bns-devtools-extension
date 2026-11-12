@@ -4,8 +4,9 @@
 
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
-toggle (the Market Switcher, Localhost Accounts and WP Editor, actions
-rather than states, have none), plus a ⚙️ menu for the simple on/off settings:
+toggle (the Market Switcher, Langkey Finder, Localhost Accounts and WP
+Editor, actions rather than states, have none), plus a ⚙️ menu for the
+simple on/off settings:
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
@@ -71,6 +72,24 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   over, minus hk's `/en` prefix unless the destination is hk (it has no
   twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
+- **Langkey Finder** — finds the i18n key behind text on a member-centre
+  (MCR, bns-web-member) page. The card's button, or `⌘⇧L` / `Ctrl+Shift+L`,
+  opens a draggable panel on the page: **🎯 Pick** and click a text to get
+  its key (it tells identical texts apart — six keys read "Cancel"), type
+  the text you see (a `{placeholder}` matches whatever was put in it), or
+  browse **On this page**, the keys rendered right now — ones in something
+  hidden, like a closed dialog that stays mounted, are listed last and
+  marked "hidden". Hovering a key boxes its text on the page; clicking
+  copies it. Esc cancels a pick; × or the shortcut closes the panel.
+  Works on `[/en]/account/v2020/…` on localhost, staging and production,
+  incognito included; locked elsewhere. It reads the page's own vue-i18n
+  (`langkey.js`, injected into the page on demand), so there is no key
+  list to keep up to date. Not listed: text translated before the panel
+  opened and never since (a toast, a string made once at load) — a pick
+  on it falls back to messages that read the same. If the shortcut does
+  nothing, another extension holds it: set it at
+  `chrome://extensions/shortcuts`. Replaces the standalone Langkey Finder
+  extension.
 - **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
   on every page load of a BNS site, OFF by default. Both post-signup pages
   — bns-web-revamp2024's `/onboarding` and WordPress `/onboarding2/` —
@@ -263,6 +282,9 @@ differences are deliberate; Basic Auth is intentionally narrower):
   hosts in `MARKETS`, minus `/wp-admin` paths and incognito tabs
   (`popup.js` `initWpEditor`). The markets it fans out to are the same
   table.
+- **Langkey Finder** → `site-scope.js` (`isMcrPath`): the member centre's
+  router base, `[/<lang>]/account/v2020/…`, on any `host_permissions`
+  host. The same path test tells the Build Version badge a page is MCR.
 
 Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
@@ -319,6 +341,14 @@ forwards it to a production host, or (b) the request carries its own
   flag on every load while it's on, and never once it's off.
   `test_auth_persist.e2e.js` checks the registration is recreated after
   an update (Chrome clears it on every one).
+- `node test_langkey.js` — the Langkey Finder's pure parts: the invisible
+  tags a pick puts on translations, and typed-text matching.
+- `node test_langkey.e2e.js` (also run by `npm run test:e2e`) — the
+  Langkey Finder over an incognito tab, on a fixture page running real
+  Vue, vue-i18n and vue-router (test-only devDependencies at
+  bns-web-member's majors): the card opens the panel, the list is exactly
+  what the page rendered and follows a dialog and a route change, a pick
+  tells three identical buttons apart, and closing leaves nothing behind.
 - `npm run test:wp-editor` with `BNS_TEST_EDITOR_EMAIL` and
   `BNS_TEST_EDITOR_PASSWORD` set (`node test_wp_editor.e2e.js`; kept out of `test:e2e`
   because it hits real staging as the shared editor account) — the WP

@@ -5,7 +5,10 @@
     <style>
       /* dark is the default token set; light overrides below. The two light
          blocks (media query for "auto", [data-theme] for an explicit pick)
-         must stay in sync — see initTheme in popup.js.
+         must stay in sync — see initTheme in popup.js. The Langkey Finder's
+         panel lives on the page, out of this file's reach, so langkey.js
+         carries its own copy of the tokens it uses: change one here, change
+         it there.
 
          Both themes are pinned to WCAG AA (the status lines and hints used to
          sit at 3.5:1) — don't dim the greys back without re-measuring:
@@ -1092,6 +1095,34 @@
         <div class="mkt-grid" id="mkt-grid"></div>
         <div class="hint" id="mkt-hint">
           Click opens here · ⌘/Ctrl-click opens a background tab
+        </div>
+      </div>
+    </details>
+
+    <details class="module" id="lk" open>
+      <summary>
+        <div class="mod-icon">🔤</div>
+        <div class="mod-text">
+          <div class="t">
+            Langkey Finder
+            <span
+              class="info"
+              title="Finds the i18n key behind text on a member-centre (MCR) page. Opens a panel on the page: pick a text to get its key, type what you see, or browse the keys rendered on this page right now. Click a key to copy it. ⌘⇧L / Ctrl+Shift+L opens and closes the panel without the popup."
+              >ⓘ</span
+            >
+          </div>
+          <div class="s" id="lk-summary"></div>
+        </div>
+        <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
+      </summary>
+      <div class="mod-body">
+        <div class="seg">
+          <button id="lk-go" class="primary"></button>
+        </div>
+        <div class="hint" id="lk-msg">
+          The panel stays on the page while you use it. Close it with × or the
+          shortcut.
         </div>
       </div>
     </details>

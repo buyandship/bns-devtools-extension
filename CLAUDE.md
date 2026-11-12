@@ -137,6 +137,50 @@ new features slot in without redesign.
   jar. The pure parts (`editLink`, `editPath`, `editTargets`,
   `wpUsername`) live in
   `site-scope.js`, tested by `test_site_scope.js`.
+- The **Langkey Finder** card (designed 2026-11-12, replacing a
+  colleague's standalone extension) is the fourth action card: no toggle,
+  absent from `renderHero()`, visible by default. It finds the i18n key
+  behind text on a member-centre page (`isMcrPath`, `site-scope.js`; the
+  2024 storefront uses a different i18n library and was left out until
+  asked). The tool is a **panel on the page**, the card only its launcher
+  (chosen from four prototyped homes, branch `prototype/langkey-finder`:
+  floating panel / inspector bar / side panel / inside the card): it has
+  to stay usable while the page is clicked, and the popup dies on blur.
+  `langkey.js` runs in the page's MAIN world — vue-i18n is only reachable
+  there — injected on demand by `bg.js` `toggleLangkey`, which the
+  `⌘⇧L` command calls too.
+  - **Everything is read from the page at runtime; there is no key or
+    route data to ship or fetch** (user call 2026-11-12). The standalone
+    carried a static key → route map, right for 9 of 20 sampled keys, and
+    refetched it from a personal public repo into the page as HTML. A
+    "which pages use this key" feature comes back as a file emitted by
+    bns-web-member's own build, or not at all.
+  - **"On this page"** is vue-i18n's post-translation hook recording one
+    forced re-render: `setLocaleMessage` with a shallow copy (an empty
+    `mergeLocaleMessage` re-renders nothing, measured on 11.4). It
+    refreshes when _elements_ leave the page; Vue swaps a text node on
+    every text update, so counting those re-rendered the app on each tick
+    of a countdown. MCR's dialogs (`BasePopup`) stay mounted behind
+    `v-show` and translate their title while closed, so "rendered" includes
+    every closed dialog: those rows are marked **hidden** and listed last
+    (found by text, so a hidden key that reads like a visible one isn't
+    marked). Test fixtures need a `v-show` dialog, not only `v-if`.
+  - **Pick** tags every translation with zero-width characters for the
+    length of one pick: tags travel wherever the app takes the string
+    (MCR hands URL-valued keys to `window.open`), so they come off when
+    the pick ends. A string the app translates in code meanwhile (a toast)
+    keeps its tag — accepted (user call 2026-11-12). Tagging only the
+    pick's first render pass fixed that and was undone the same day:
+    MCR's countdown components re-render every second, came back
+    untagged, and their identical texts became ambiguous. Test fixtures
+    need a component that re-renders on a timer. `<i18n-t>` hands the
+    hook an array and throws unless it gets one back. Keep those
+    characters as `\u` escapes in source.
+  - Esc cancels a pick and leaves the panel (MCR's dialogs close on Esc);
+    the page's locale is a label, since MCR loads one language per page.
+  - `test_langkey.e2e.js` runs real `vue` / `vue-i18n` / `vue-router`
+    (test-only devDependencies at bns-web-member's majors): the hook's
+    behaviour is version-specific, so bump them when MCR moves a major.
 - **One control per meaning** across the three action cards (chosen
   2026-11-11 from four prototyped variants: per-meaning controls /
   captioned grids / flags arm + button acts / one-card-at-a-time

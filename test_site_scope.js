@@ -15,6 +15,7 @@ const {
   EDIT_ORDER,
   editTargets,
   wpUsername,
+  isMcrPath,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -285,5 +286,18 @@ assert.strictEqual(
   wpUsername("bns.editor%7C1762934400%7Cabc123%7Cdef456", 1762934400),
   null,
 );
+
+// isMcrPath: where the member centre (bns-web-member) is served — its
+// router base, with or without a market's language prefix
+assert(isMcrPath("/account/v2020/account"));
+assert(isMcrPath("/account/v2020")); // the base itself
+assert(isMcrPath("/en/account/v2020/shipments/status/all")); // hk English
+// a staging preview build: /account/v2020/<N>/<sha>/…
+assert(isMcrPath("/account/v2020/1234/abc123/account/"));
+assert(!isMcrPath("/")); // a storefront page
+assert(!isMcrPath("/account/")); // WordPress's own /account
+assert(!isMcrPath("/account/v20200/x")); // "/" boundary after the base
+assert(!isMcrPath("/a/b/account/v2020/x")); // one prefix segment at most
+assert(!isMcrPath("/wp-admin/post.php"));
 
 console.log("site scope OK");
