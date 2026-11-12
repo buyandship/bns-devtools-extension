@@ -63,8 +63,14 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
   }
   console.log("incognito card:", JSON.stringify(lock));
 
+  // loaded before the first click, as under a real popup: bg.js drops a
+  // tab's report on any load event, and the page fires them until complete
   const winId = await ext.evaluate(async (url) => {
     const win = await chrome.windows.create({ url });
+    while (
+      (await chrome.tabs.query({ windowId: win.id }))[0].status !== "complete"
+    )
+      await new Promise((r) => setTimeout(r, 250));
     return win.id;
   }, `https://test-tw.buynship.com${PATH}`);
 
@@ -114,9 +120,11 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
             .map((c) => c.value);
         // leave the window as it was for the next batch
         if (tabs.length) await chrome.tabs.remove(tabs.map((t) => t.id));
-        // kept for the next popup: a click away mid-batch closes this one
-        const { wpeReport: kept } =
-          await chrome.storage.session.get("wpeReport");
+        // kept for the next popup over the source tab: a click away
+        // mid-batch closes this one (wpeReportKey: the extension page is
+        // popup.html, which loads site-scope.js)
+        const key = wpeReportKey(source.id);
+        const kept = (await chrome.storage.session.get(key))[key];
         return {
           reply,
           sourceActive,
@@ -183,7 +191,8 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
         url: t.pendingUrl || t.url,
         groupId: t.groupId,
       }));
-      const { wpeReport: kept } = await chrome.storage.session.get("wpeReport");
+      const key = wpeReportKey(source.id);
+      const kept = (await chrome.storage.session.get(key))[key];
       return { reply, tabs, kept };
     },
     { path: PATH, BASIC, winId },
@@ -230,10 +239,8 @@ runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
       closed.tabs.length === 2 &&
       EDITOR.exec(closed.tabs.at(-1).url)?.[1] === "tw" &&
       closed.tabs.at(-1).groupId !== -1,
-    "source tab closed: report kept": isDeepStrictEqual(
-      closed.kept,
-      closed.reply?.result,
-    ),
+    // its report could never be shown again (bg.js drops it on close)
+    "source tab closed: no report left behind": closed.kept === undefined,
   };
   for (const [name, ok] of Object.entries(checks))
     console.log(`${ok ? "✓" : "✗"} ${name}`);

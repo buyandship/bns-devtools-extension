@@ -9,9 +9,10 @@
 //   sitePage  Playwright page for the site tab inside the incognito window
 //   win       the incognito chrome.windows.Window (win.id for tab calls)
 //   SITE      the site origin, e.g. "http://localhost:8123/"
-//   openPopup() opens the real toolbar popup over the incognito window and
-//             resolves to { evaluate(expression) } — call it AFTER staging
-//             any state the popup should see on open
+//   openPopup(windowId?) opens the real toolbar popup over the incognito
+//             window (or the given one) and resolves to
+//             { evaluate(expression) } — call it AFTER staging any state
+//             the popup should see on open
 //   worker()  resolves to the extension's live service worker (a Playwright
 //             Worker), for scenarios that stub bg.js's globals — call it
 //             right before use, Chrome restarts an idle worker
@@ -226,7 +227,7 @@ function runIncognitoTest(scenario) {
     // a regular window — only the real popup sees the incognito tab as
     // active.
     const popups = [];
-    async function openPopup() {
+    async function openPopup(windowId = win.id) {
       const before = new Set(
         (await targetList()).filter((t) => t.url === extUrl).map((t) => t.id),
       );
@@ -236,7 +237,7 @@ function runIncognitoTest(scenario) {
             () => null,
             (e) => e.message,
           ),
-        win.id,
+        windowId,
       );
       if (openErr) throw new Error("action.openPopup: " + openErr);
       let popupWs;

@@ -548,15 +548,14 @@ async function initAccounts() {
 // The markets are checkboxes (ticked = included), not the Switcher's flag
 // grid — see .region in popup.html.
 async function initWpEditor() {
-  const [{ wpeExcluded, wpeAccount }, { wpeReport }, rules] = await Promise.all(
-    [
-      // deselected market codes; { email, password, usernames? } or null
-      chrome.storage.local.get({ wpeExcluded: [], wpeAccount: null }),
-      chrome.storage.session.get("wpeReport"), // bg.js editOnMarkets, last run
-      fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
-      siteReady,
-    ],
-  );
+  const [{ wpeExcluded, wpeAccount }, kept, rules] = await Promise.all([
+    // deselected market codes; { email, password, usernames? } or null
+    chrome.storage.local.get({ wpeExcluded: [], wpeAccount: null }),
+    // this tab's last report, kept by bg.js (the key needs SITE.tabId)
+    siteReady.then(() => chrome.storage.session.get(wpeReportKey(SITE.tabId))),
+    fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
+  ]);
+  const wpeReport = kept[wpeReportKey(SITE.tabId)];
   // the staging gate's header, as initAccounts sends it (rule 4)
   const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
   // incognito is locked: the editors would open in the regular profile's jar
@@ -643,10 +642,9 @@ async function initWpEditor() {
   //   ⚠ no page: IN, JP
   //   ✓ 13 opened
   // Also shown when the popup reopens — a click away mid-batch closes it
-  // before the reply lands — but only while the tab is still on that page:
-  // elsewhere it reads as this page's result, under a summary naming
-  // another path. Otherwise, and before any run, the line is the hint (HINT).
-  // The same path on another market counts: it's the same post
+  // before the reply lands — but only over the tab it ran from: bg.js
+  // drops it once that tab navigates or reloads. Otherwise, and before any
+  // run, the line is the hint (HINT).
   const HINT = $("#wpe-msg").textContent;
   function showReport({ env, path, results }) {
     const failed = new Map(); // error → pages
@@ -694,12 +692,10 @@ async function initWpEditor() {
   $("#wpe-go").onclick = async () => {
     running = true;
     render();
-    // the last run's report would sit beside "Opening editors…"
+    // the last run's report would sit beside "Opening editors…" (bg.js
+    // drops the stored one when the message below arrives)
     $("#wpe-msg").classList.remove("report");
     say($("#wpe-msg"), HINT);
-    // and from storage: a popup reopened mid-batch would restore it as
-    // this run's result (bg.js writes the new one when the batch ends)
-    await chrome.storage.session.remove("wpeReport");
     // as saved now: bg.js may have learned usernames since this popup
     // opened, and without it every market logs in again
     account = (await chrome.storage.local.get("wpeAccount")).wpeAccount;
@@ -735,8 +731,7 @@ async function initWpEditor() {
   };
 
   render();
-  if (live && wpeReport?.path === editPath(SITE.url.pathname))
-    showReport(wpeReport);
+  if (live && wpeReport) showReport(wpeReport);
   if (!live) lockCard($("#wpe"));
 }
 

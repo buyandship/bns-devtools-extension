@@ -140,6 +140,13 @@ function editPath(pathname) {
   return pathname.replace(/^\/en(?=\/|$)/, "") || "/";
 }
 
+// Where a tab's last WP Editor report is kept in chrome.storage.session
+// (bg.js writes and drops it, popup.js shows it): a key per tab, so one
+// tab's run or navigation can't touch another's report.
+function wpeReportKey(tabId) {
+  return `wpeReport:${tabId}`;
+}
+
 // The order the WP Editor opens pages in, grouped by content language so
 // same-language editors sit next to each other:
 // Traditional Chinese, English, then vi / ja / zh-CN. hk is in twice — its
@@ -191,6 +198,7 @@ if (typeof module !== "undefined")
     editLink,
     adminBar,
     editPath,
+    wpeReportKey,
     EDIT_ORDER,
     editTargets,
     WP_LOGIN,

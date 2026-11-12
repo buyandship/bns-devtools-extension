@@ -73,10 +73,24 @@ function refreshTabIcon(tab, { on, disabled }) {
 chrome.tabs.onCreated.addListener(async (tab) =>
   refreshTabIcon(tab, await authState()),
 );
+// The WP Editor's last report belongs to the tab it ran from, as that tab
+// was: gone for good once the tab navigates, reloads or closes (user call
+// 2026-11-12). It used to follow the path instead — hidden on other pages,
+// back on returning, and on production's same path too — where a snapshot
+// of that run read as the page's current state. Each tab has its own key
+// (wpeReportKey), so other tabs and their runs don't touch it. A batch
+// still running loses its tab the same way (wpeWaiting, by the job queue):
+// its report is then never kept.
+function dropWpeReport(id) {
+  wpeWaiting.delete(id);
+  chrome.storage.session.remove(wpeReportKey(id));
+}
 chrome.tabs.onUpdated.addListener(async (id, changeInfo, tab) => {
-  if (changeInfo.status === "loading" || changeInfo.url)
-    refreshTabIcon(tab, await authState());
+  if (changeInfo.status !== "loading" && !changeInfo.url) return;
+  dropWpeReport(id);
+  refreshTabIcon(tab, await authState());
 });
+chrome.tabs.onRemoved.addListener(dropWpeReport);
 
 // installs/updates/restarts/toggles: sync the default icon, then override
 // every open tab (onUpdated won't fire for them)
@@ -409,8 +423,9 @@ async function editorLogin(host, account, basic) {
 // profile's cookies, so the admin bar comes back); the tabs open
 // afterwards, in EDIT_ORDER (grouped by language).
 // Reply: { env, path, results }, one { market, post } or { market, error }
-// result per page (hk twice), also kept in storage.session for the next
-// popup: a click away mid-batch closes this one before the reply lands.
+// result per page (hk twice). The message handler below also keeps it in
+// storage.session for the next popup over that tab: a click away mid-batch
+// closes this one before the reply lands.
 // No editor is focused at the end — that closed the popup too, so its
 // failures went unseen.
 // ponytail: production fetches may meet Cloudflare's bot check — send the
@@ -509,7 +524,6 @@ async function editOnMarkets({
         : { market, error },
     ),
   };
-  await chrome.storage.session.set({ wpeReport: report });
   if (opened.length) {
     const groupId = await chrome.tabs.group({
       tabIds: opened.map((t) => t.id),
@@ -534,6 +548,15 @@ async function editOnMarkets({
 const JOBS = { switchAccount, editOnMarkets };
 let jobQueue = Promise.resolve();
 const editBatches = new Map(); // request JSON → its run
+// tabId → the WP Editor batch whose report that tab is waiting for: the
+// last one started from it, until the tab navigates (onUpdated above). A
+// batch keeps its report only if it is still that one when it ends — so
+// not one the tab left, nor one overtaken by a later run from the same tab.
+// In memory like the queue (a restarted worker has no batch left to
+// finish), and compared with no await before the write: as a claim in
+// storage, the next run re-made it for the old batch to read back, and a
+// navigation could land between the read and the write (review 2026-11-12)
+const wpeWaiting = new Map();
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const name = Object.keys(JOBS).find((k) => msg?.[k]);
   if (!name) return;
@@ -547,11 +570,29 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   let run = key && editBatches.get(key);
   if (!run) {
     run = jobQueue.then(() => JOBS[name](msg[name]));
+    if (key) {
+      const { tabId } = msg[name];
+      const batch = run.then(async (report) => {
+        if (wpeWaiting.get(tabId) === batch) {
+          wpeWaiting.delete(tabId);
+          await chrome.storage.session.set({ [wpeReportKey(tabId)]: report });
+        }
+        return report;
+      });
+      run = batch;
+    }
     jobQueue = run.catch(() => {});
     if (key) {
       editBatches.set(key, run);
       jobQueue.then(() => editBatches.delete(key));
     }
+  }
+  if (key) {
+    // the click, whether it started the batch or joined it: the tab's last
+    // report goes (a popup reopened mid-batch would restore it as this
+    // run's result), and this batch is the one the tab waits for
+    wpeWaiting.set(msg[name].tabId, run);
+    chrome.storage.session.remove(wpeReportKey(msg[name].tabId));
   }
   run.then(
     (result) => sendResponse({ ok: true, result }),
