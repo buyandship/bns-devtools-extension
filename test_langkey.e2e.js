@@ -169,8 +169,29 @@ runIncognitoTest(
       status === "en_US · 17 keys",
       status,
     );
-    await popup.evaluate(`document.querySelector("#lk-go").click()`);
+    const bound = (await ext.evaluate(() => chrome.commands.getAll())).find(
+      (c) => c.name === "toggle-langkey",
+    )?.shortcut;
+    const shown = await popup.evaluate(
+      `document.querySelector("#lk-key").textContent + " | " + document.querySelector("#lk-rebind").textContent`,
+    );
+    check(
+      "the card shows the shortcut as Chrome has it, and the way to change it",
+      !!bound && shown === `${bound} | Change in Chrome ↗`,
+      shown,
+    );
+    // the button is in the summary row: it works with the card folded
+    await popup.evaluate(
+      `document.querySelector("#lk").open = false; document.querySelector("#lk-go").click()`,
+    );
     await until("panel on the incognito tab", () => panel(".lk-row").count());
+    const veil = () => panel(".lk-veil").count();
+    check("opening lands on a pick", (await veil()) === 1);
+    await sitePage.keyboard.press("Escape");
+    check(
+      "…which Esc drops, leaving the panel",
+      (await veil()) === 0 && (await panel(".lk-row").count()) > 0,
+    );
     check(
       "the panel lists exactly the keys this page rendered",
       sorted(await keys()) === sorted(ON_ACCOUNT),
@@ -416,11 +437,7 @@ runIncognitoTest(
     const label = await until("card button", () =>
       popup.evaluate(`document.querySelector("#lk-go").textContent`),
     );
-    check(
-      "with the panel up, the card's button closes it",
-      label === "Close the finder",
-      label,
-    );
+    check("with the panel up, the card's button closes it", label === "Close");
     await popup.evaluate(`document.querySelector("#lk-go").click()`);
     await until(
       "panel gone",
@@ -430,11 +447,82 @@ runIncognitoTest(
       "…and it does",
       (await sitePage.locator("#__bns_langkey").count()) === 0,
     );
-    const commands = await ext.evaluate(() => chrome.commands.getAll());
+
+    // --- the page's right-click menu: bg.js langkeyMenu -------------------
+    // Chrome's menu itself can't be opened here; the right-click reaches
+    // langkey-at.js, and the handler is called as the menu's click would
+    const menu = await (
+      await worker()
+    ).evaluate(() =>
+      chrome.contextMenus.update("langkey-at", {}).then(
+        () => "",
+        (e) => e.message,
+      ),
+    );
+    check("the menu item is registered", menu === "", menu);
+    await sitePage.click("#nav-account");
+    await sitePage.waitForSelector("#cancel1");
+    const rightClick = async (sel, frameId = 0) => {
+      await sitePage.locator(sel).click({ button: "right" });
+      await (
+        await worker()
+      ).evaluate(
+        ([tab, frameId]) => langkeyMenu(tab, frameId),
+        [{ id: tabId, url: sitePage.url() }, frameId],
+      );
+    };
+    await sitePage.evaluate(() => (window.__copied = []));
+    await rightClick("#cancel1");
+    await until("the answer", async () => (await keys()).length === 1);
     check(
-      "the shortcut command is registered",
-      commands.some((c) => c.name === "toggle-langkey"),
-      JSON.stringify(commands),
+      "right-clicking a text opens the panel on its key, copied",
+      (await keys()).join() === "address_cancel" &&
+        (await copied()) === "address_cancel" &&
+        (await veil()) === 0,
+      `${await keys()} · copied ${await copied()}`,
+    );
+    check("…with no tags left behind", !(await tagged()));
+    await rightClick("#none");
+    const none = await until("the no-key note", async () => {
+      const text = await panel(".lk-note").textContent();
+      return text.startsWith("No key") && text;
+    }).catch(() => panel(".lk-note").textContent());
+    check(
+      "on untranslated text the open panel says so, and stays",
+      none.startsWith("No key at “Not a message at all”") &&
+        (await keys()).length === 0,
+      none,
+    );
+    // no spot to go by (a sub-frame's click): a pick to aim, not a close
+    await rightClick("#cancel1", 7);
+    await until("pick mode", veil).catch(() => {});
+    check("without the spot it arms a pick instead", (await veil()) === 1);
+    await panel(".lk-q").fill("canc");
+    check(
+      "typing in the search box ends the pick",
+      (await veil()) === 0 && !(await tagged()) && (await keys()).length === 3,
+      `${await keys()}`,
+    );
+    await (await worker()).evaluate((id) => toggleLangkey(id), tabId);
+    // a right-click's answer takes two frames: closed meanwhile, it must
+    // not arrive — the key copied after the panel is gone
+    await sitePage.evaluate(() => (window.__copied = []));
+    await sitePage.evaluate(
+      async (at) => {
+        window.__bnsLangkey.pick("dark", at);
+        // past Vue's re-render (the texts are tagged), before the frames
+        await new Promise((r) => setTimeout(r));
+        window.__bnsLangkey.toggle();
+      },
+      await centre("#cancel1"),
+    );
+    await sleep(500);
+    check(
+      "a right-click's answer is dropped if the panel closes first",
+      (await copied()) === "" &&
+        !(await tagged()) &&
+        (await sitePage.locator("#__bns_langkey").count()) === 0,
+      `copied ${await copied()}`,
     );
 
     // --- off the member centre the card is a locked row --------------------

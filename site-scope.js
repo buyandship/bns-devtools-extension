@@ -37,6 +37,20 @@ function isMcrPath(pathname) {
   return /^(\/[^/]+)?\/account\/v2020(\/|$)/.test(pathname);
 }
 
+// The same scope as Chrome match patterns — host patterns in, their
+// member-centre patterns out — for what can't call a function (the Langkey
+// Finder's right-click menu, bg.js). Looser than isMcrPath: a pattern
+// can't say "one segment at most" or end the base at a "/", so whatever
+// acts on a match still asks isMcrPath. What must hold is that no MCR path
+// is left out; test_site_scope.js checks both over the same paths.
+function mcrPatterns(hostPatterns) {
+  return hostPatterns.flatMap((host) =>
+    ["/account/v2020*", "/*/account/v2020*"].map((path) =>
+      host.replace(/\/\*$/, path),
+    ),
+  );
+}
+
 // Which Basic Auth injection rule covers a hostname (null = none).
 // Mirrors the modifyHeaders regexFilters in rules.json — test_site_scope.js
 // asserts the two stay in sync.
@@ -199,6 +213,7 @@ if (typeof module !== "undefined")
   module.exports = {
     hostInScope,
     isMcrPath,
+    mcrPatterns,
     authRuleFor,
     badgeCovers,
     MARKETS,

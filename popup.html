@@ -399,6 +399,7 @@
       }
       .module.na > .mod-body,
       .module.na summary .switch,
+      .module.na summary .row-go,
       .module.na .chev {
         display: none;
       }
@@ -535,10 +536,37 @@
       .seg button.primary:hover {
         background: var(--orange-soft);
       }
+      /* an action card's launcher, in its summary row where a state card
+         has its switch (Langkey Finder — chosen 2026-11-12 from three
+         prototyped placements, branch prototype/langkey-open: button in
+         the body / in the row / in the header). One click from the popup,
+         card folded or not. The main action's look, sized for the row */
+      .row-go {
+        flex: none;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 6px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--surface-border);
+      }
+      .row-go:hover {
+        background: var(--orange-soft);
+      }
+      /* its label comes from a look at the page (popup.js initLangkey):
+         until then it would sit in the row as a blank pill */
+      .row-go:empty {
+        display: none;
+      }
       /* a button that can't be pressed right now loses its fill — it used to
          differ from a live one by the cursor alone. Dashed like a locked
-         card, and still AA (dimming it would not be). After .primary: a
-         disabled main action is disabled first */
+         card, and still AA (dimming it would not be). After .primary and
+         .row-go: a disabled main action is disabled first */
+      .row-go:disabled,
+      .row-go:disabled:hover,
       .mod-body button:disabled,
       .mod-body button:disabled:hover {
         background: transparent;
@@ -1107,22 +1135,25 @@
             Langkey Finder
             <span
               class="info"
-              title="Finds the i18n key behind text on a member-centre (MCR) page. Opens a panel on the page: pick a text to get its key, type what you see, or browse the keys rendered on this page right now. Click a key to copy it. ⌘⇧L / Ctrl+Shift+L opens and closes the panel without the popup."
+              title="Finds the i18n key behind text on a member-centre (MCR) page. Right-click a text there and choose “Find langkey of this text”, or press Open: a panel opens on the page, ready for you to click a text. You can also type what you see, or browse the keys rendered on the page right now. Click a key to copy it. The shortcut opens and closes the panel without the popup."
               >ⓘ</span
             >
           </div>
           <div class="s" id="lk-summary"></div>
         </div>
+        <button id="lk-go" class="row-go"></button>
         <span class="chev">▶</span>
         <span class="grip">⋮⋮</span>
       </summary>
       <div class="mod-body">
-        <div class="seg">
-          <button id="lk-go" class="primary"></button>
+        <div class="label-row">
+          <div class="label">Shortcut</div>
+          <button id="lk-rebind"></button>
         </div>
+        <div class="chips"><span class="chip" id="lk-key"></span></div>
         <div class="hint" id="lk-msg">
-          The panel stays on the page while you use it. Close it with × or the
-          shortcut.
+          On the page: right-click a text → Find langkey of this text. The panel
+          stays there while you use it; close it with × or the shortcut.
         </div>
       </div>
     </details>

@@ -7,14 +7,16 @@ matching `manifest.json`'s `version` and refuses to release without one.
 
 ## 1.18
 
-- **Langkey Finder** (new card): finds the i18n key behind any text on a member-centre (MCR) page. Open an MCR page (`…/account/v2020/…` on localhost, staging or production), then click **Open the finder** in the card or press `⌘⇧L` / `Ctrl+Shift+L`. A panel opens on the page and stays there while you use it.
-- **🎯 Pick**, then click a text on the page: its key is copied. It tells identical texts apart, e.g. the six different keys that all read "Cancel".
+- **Langkey Finder** (new card): finds the i18n key behind any text on a member-centre (MCR) page. It works on MCR pages (`…/account/v2020/…` on localhost, staging or production).
+- **Right-click a text** on the page → **Find langkey of this text**: a panel opens on the page with its key, already copied. It tells identical texts apart, e.g. the six different keys that all read "Cancel".
+- **Open** in the card's row (no need to unfold the card), or the shortcut, opens the same panel ready to pick: click a text and its key is copied. Esc, or typing in the search box, drops the pick. The panel stays on the page while you use it.
+- **The shortcut** is `⌘⇧L` / `Ctrl+Shift+L` unless something else has it. Unfold the card to see what it really is; **Change in Chrome ↗** there opens Chrome's page for setting your own.
 - **Type the text you see**, or part of a key. A placeholder matches whatever was put in it: "Hi Angus" finds `Hi {firstName}`.
 - **On this page** lists the keys rendered right now. Keys in something hidden, such as a closed dialog, are listed last and marked "hidden". Hover a key to see where it is on the page; click it to copy.
 - Drag the panel by its header. Close it with × or the shortcut; Esc only cancels a pick.
 - It reads the page's own translations, so there is no key list to update and it always matches the build you are looking at. Text that was translated before the panel opened and not since (a toast, for example) isn't listed; picking it shows the messages that read the same.
 - **It replaces the standalone Langkey Finder extension, so remove that one.** Not carried over: the "used on which page" line and `/path` search, which needed a hand-maintained route list, and the language dropdown (a page only loads its own language; switch market to see another).
-- If the shortcut does nothing, the old extension still holds it: remove it, or set the key at `chrome://extensions/shortcuts`.
+- If the card says the shortcut is "not set", the old extension still holds it: remove it, then set the key from the card.
 
 ## 1.17
 

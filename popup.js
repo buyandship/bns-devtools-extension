@@ -739,18 +739,31 @@ async function initWpEditor() {
 }
 
 // --- Langkey Finder: the i18n key behind text on a member-centre page ----
-// An action card (no toggle, absent from renderHero). Its one button opens
-// the finder's panel on the page: langkey.js, injected into the page's own
-// world by bg.js toggleLangkey — the keyboard shortcut calls the same
-// function, so it lives there. The card itself only peeks at the page for
-// its status line, then closes: the panel is the tool, and it has to stay
-// usable while the page is clicked, which a popup can't (it dies on blur).
+// An action card (no toggle, absent from renderHero). Its one button — in
+// the summary row, so it works with the card folded — opens the finder's
+// panel on the page: langkey.js, injected into the page's own world by
+// bg.js toggleLangkey — the keyboard shortcut calls the same function, so
+// it lives there. The card itself only peeks at the page for its status
+// line, then closes: the panel is the tool, and it has to stay usable
+// while the page is clicked, which a popup can't (it dies on blur).
 async function initLangkey() {
   await siteReady;
   if (!SITE.mcr) {
     $("#lk-summary").textContent = "MCR pages only";
     return lockCard($("#lk"));
   }
+  // The shortcut is Chrome's to hold: shown as Chrome has it — nothing, if
+  // another extension had the suggested key first — with the way to its
+  // page, the only place it can be changed.
+  const shortcut = (await chrome.commands.getAll()).find(
+    (c) => c.name === "toggle-langkey",
+  )?.shortcut;
+  $("#lk-key").textContent = shortcut || "not set";
+  $("#lk-rebind").textContent = `${shortcut ? "Change" : "Set"} in Chrome ↗`;
+  // no windowId: chrome:// pages don't open in incognito, so over an
+  // incognito tab this lands in the regular window — where it has to
+  $("#lk-rebind").onclick = () =>
+    chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
   // MAIN world: vue-i18n hangs off the page's #app.__vue_app__, which an
   // isolated world can't see. Nothing is left on the page by this look.
   const [{ result: page } = {}] = await chrome.scripting
@@ -790,12 +803,14 @@ async function initLangkey() {
   $("#lk-summary").textContent = page
     ? `${page.locale} · ${page.keys.toLocaleString()} keys`
     : "no vue-i18n on this page yet";
-  go.textContent = page?.open ? "Close the finder" : "Open the finder";
+  go.textContent = page?.open ? "Close" : "Open";
   go.disabled = !page;
-  go.onclick = async () => {
+  go.onclick = async (e) => {
+    e.preventDefault(); // a click inside <summary> would fold the card
     const res = await chrome.runtime.sendMessage({ langkey: SITE.tabId });
-    if (res?.error) return say($("#lk-msg"), res.error, true);
-    window.close();
+    if (!res?.error) return window.close();
+    $("#lk").open = true; // the status slot is in the body
+    say($("#lk-msg"), res.error, true);
   };
 }
 

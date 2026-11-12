@@ -16,6 +16,7 @@ const {
   editTargets,
   wpUsername,
   isMcrPath,
+  mcrPatterns,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -289,11 +290,28 @@ assert.strictEqual(
 
 // isMcrPath: where the member centre (bns-web-member) is served — its
 // router base, with or without a market's language prefix
-assert(isMcrPath("/account/v2020/account"));
-assert(isMcrPath("/account/v2020")); // the base itself
-assert(isMcrPath("/en/account/v2020/shipments/status/all")); // hk English
-// a staging preview build: /account/v2020/<N>/<sha>/…
-assert(isMcrPath("/account/v2020/1234/abc123/account/"));
+// — and mcrPatterns, the same scope as match patterns (the Langkey Finder's
+// right-click menu), must leave none of those paths out: a path added here
+// when isMcrPath widens fails until the patterns follow
+const menu = mcrPatterns(patterns).map(
+  (p) =>
+    new RegExp(
+      `^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`,
+    ),
+);
+const onMenu = (path) =>
+  menu.some((re) => re.test(`https://test-tw.buynship.com${path}`));
+for (const path of [
+  "/account/v2020/account",
+  "/account/v2020", // the base itself
+  "/en/account/v2020/shipments/status/all", // hk English
+  "/account/v2020/1234/abc123/account/", // a staging preview build
+]) {
+  assert(isMcrPath(path), path);
+  assert(onMenu(path), path);
+}
+assert(!onMenu("/")); // the patterns are looser, not everything
+assert(!onMenu("/account/"));
 assert(!isMcrPath("/")); // a storefront page
 assert(!isMcrPath("/account/")); // WordPress's own /account
 assert(!isMcrPath("/account/v20200/x")); // "/" boundary after the base

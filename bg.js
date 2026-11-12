@@ -607,8 +607,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 // reachable there — and on demand rather than as a manifest content
 // script: it is wanted on one tab a few times a day, not on every page
 // load. Named by tab id, so an incognito tab works from the regular
-// profile. Resolves to { open } or { error }.
-async function toggleLangkey(tabId) {
+// profile. Resolves to { open } or { error }. `how` is one of langkey.js's
+// two entries: "toggle" (the card's button, the shortcut) or "pick" (the
+// right-click menu, with the spot).
+async function callLangkey(tabId, how, at) {
   const { theme = "system" } = await chrome.storage.local.get("theme");
   const run = (inject) =>
     chrome.scripting.executeScript({
@@ -618,11 +620,12 @@ async function toggleLangkey(tabId) {
     });
   await run({ files: ["langkey.js"] });
   const [{ result }] = await run({
-    func: (theme) => window.__bnsLangkey.toggle(theme),
-    args: [theme],
+    func: (how, theme, at) => window.__bnsLangkey[how](theme, at),
+    args: [how, theme, at ?? null],
   });
   return result;
 }
+const toggleLangkey = (tabId) => callLangkey(tabId, "toggle");
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg?.langkey) return;
   toggleLangkey(msg.langkey).then(sendResponse, (e) =>
@@ -630,13 +633,54 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   );
   return true;
 });
-// The shortcut grants activeTab on whatever tab is in front, so the scope
-// check is ours to make: without it langkey.js would land on any site.
-chrome.commands.onCommand.addListener((command, tab) => {
-  if (command !== "toggle-langkey" || !/^https?:/.test(tab?.url ?? "")) return;
+// The shortcut and the menu grant activeTab on whatever tab is in front, so
+// the scope check is ours to make: without it langkey.js would land on any
+// site.
+function onMcr(tab) {
+  if (!/^https?:/.test(tab?.url ?? "")) return false;
   const url = new URL(tab.url);
-  if (hostInScope(url.hostname, SCOPE) && isMcrPath(url.pathname))
+  return hostInScope(url.hostname, SCOPE) && isMcrPath(url.pathname);
+}
+// The shortcut is Chrome's own command, rebound at
+// chrome://extensions/shortcuts (the card shows the binding and links
+// there): an extension can't rebind its command, and a keydown listener of
+// ours — prototyped 2026-11-12, branch prototype/langkey-open — is heard
+// only while the page has focus and has to sit on every BNS page.
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "toggle-langkey" && onMcr(tab))
     toggleLangkey(tab.id).catch(console.error);
+});
+
+// "Find langkey of this text" in the page's right-click menu, on
+// member-centre URLs only: the way in that starts where the question does
+// (chosen 2026-11-12 over a tab on the page's edge, same branch). Menu
+// items outlive the service worker but not an update, hence onInstalled.
+const LK_MENU = "langkey-at";
+chrome.runtime.onInstalled.addListener(() =>
+  chrome.contextMenus.removeAll(() =>
+    chrome.contextMenus.create({
+      id: LK_MENU,
+      title: "Find langkey of this text",
+      contexts: ["page", "selection", "link", "editable", "image"],
+      documentUrlPatterns: mcrPatterns(SCOPE), // site-scope.js
+    }),
+  ),
+);
+// The click names the tab, not the spot: langkey-at.js has it. A click in
+// a sub-frame, or on a tab that loaded before that script did, has none —
+// the finder then opens on a pick to aim instead.
+async function langkeyMenu(tab, frameId) {
+  if (!onMcr(tab)) return;
+  const at = frameId
+    ? null
+    : await chrome.tabs
+        .sendMessage(tab.id, "langkey-at", { frameId: 0 })
+        .catch(() => null);
+  return callLangkey(tab.id, "pick", at);
+}
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === LK_MENU)
+    langkeyMenu(tab, info.frameId).catch(console.error);
 });
 
 // Debug trace: logs every Basic Auth rule match (injections AND exclusions)

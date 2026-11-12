@@ -147,8 +147,29 @@ new features slot in without redesign.
   floating panel / inspector bar / side panel / inside the card): it has
   to stay usable while the page is clicked, and the popup dies on blur.
   `langkey.js` runs in the page's MAIN world — vue-i18n is only reachable
-  there — injected on demand by `bg.js` `toggleLangkey`, which the
-  `⌘⇧L` command calls too.
+  there — injected on demand by `bg.js` `callLangkey`, which every way
+  in goes through.
+  - **Ways in** (user call 2026-11-12, each from prototyped variants,
+    branch `prototype/langkey-open`; before, it was three clicks to the
+    panel and two more to a key). The card's **Open** button sits in its
+    summary row (`.row-go`), where a state card has its switch, so it
+    works folded (over: in the body / in the header) — an action card
+    with one launcher puts it there. The page's right-click menu has
+    **Find langkey of this text** (over: a tab on the page's edge): the
+    panel opens on that text's key. Chrome's click names no spot, so
+    `langkey-at.js` — a content script on every BNS page, the one part
+    not injected on demand — remembers the last right-click's; without
+    it (a tab loaded before the script, a sub-frame) the panel opens on a
+    pick instead. Opening any other way **lands on a pick** (over: the
+    list), which typing in the search box ends.
+  - **The shortcut is Chrome's command and is changed on Chrome's page**:
+    an extension can't rebind its own. The card shows the binding Chrome
+    actually holds ("not set" when another extension had the suggested
+    key first) and links to `chrome://extensions/shortcuts`. Recording a
+    combo in our own UI was prototyped and dropped: it needs a keydown
+    listener on every BNS page, is heard only while the page has focus,
+    and can't take a combo Chrome already owns. Never print the combo as
+    fixed text.
   - **Everything is read from the page at runtime; there is no key or
     route data to ship or fetch** (user call 2026-11-12). The standalone
     carried a static key → route map, right for 9 of 20 sampled keys, and
