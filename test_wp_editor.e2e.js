@@ -42,8 +42,7 @@ if (!EMAIL || !PASSWORD) {
 
 runIncognitoTest(async ({ ext, sitePage, openPopup, sleep }) => {
   await ext.evaluate(
-    (wpeAccount) =>
-      chrome.storage.local.set({ devMode: true, showWpe: true, wpeAccount }),
+    (wpeAccount) => chrome.storage.local.set({ showWpe: true, wpeAccount }),
     { email: EMAIL, password: PASSWORD },
   );
   // in scope for the card in every way but incognito

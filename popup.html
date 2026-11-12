@@ -938,18 +938,20 @@
             <div class="s">MCR dev server logins</div>
           </div>
         </label>
-        <!-- shown by the 7-tap unlock (initSettings) -->
+        <label class="menu-item">
+          <input type="checkbox" id="set-wpe" />
+          <span>✏️</span>
+          <div class="mod-text">
+            <div class="t">WP Editor</div>
+            <div class="s">edit this page on every market</div>
+          </div>
+        </label>
+        <!-- shown by the 7-tap unlock (initSettings); holds no card for
+             now — a card not ready for everyone gets its row here -->
         <div id="dev-group" hidden>
           <div class="menu-sep"></div>
           <div class="label">Developer</div>
-          <label class="menu-item">
-            <input type="checkbox" id="set-wpe" />
-            <span>✏️</span>
-            <div class="mod-text">
-              <div class="t">WP Editor</div>
-              <div class="s">edit this page on every market</div>
-            </div>
-          </label>
+          <div class="hint">No developer-only cards right now.</div>
           <button class="menu-off" id="dev-off">
             Turn off developer options
           </button>
@@ -1144,8 +1146,7 @@
       </div>
     </details>
 
-    <!-- hidden until developer options are on and it's ticked there
-         (initSettings) -->
+    <!-- hidden until ticked under ⚙️ Optional cards (initSettings) -->
     <details class="module" id="wpe" hidden>
       <summary>
         <div class="mod-icon">✏️</div>

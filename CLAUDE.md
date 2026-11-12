@@ -33,8 +33,8 @@ Slack post. Write it from the
 diff since the last `v*` tag, not from commit subjects (dropped 2026-11:
 they narrated intermediate steps like a card added then renamed, and
 missed moves existing users notice): what changed for a teammate opening
-the popup, where to find it (every step — e.g. a card behind developer options needs the 7 taps
-_and_ its ⚙️ tick), and
+the popup, where to find it (every step — e.g. an optional card needs
+its ⚙️ tick), and
 fixes in user terms. Commit it with the bump.
 The manifest `key` pins the extension ID; keep it.
 
@@ -172,13 +172,15 @@ new features slot in without redesign.
   reading the switch — WordPress `/onboarding2/` checks the flag during
   HTML parse and an async storage read lost every time, measured 2026-11),
   the **Optional cards** checklist, and **developer options**. Two cards
-  are hidden until ticked in the menu (most people never sign localhost
-  in or edit WordPress pages). Localhost Accounts is under Optional
-  cards, visible to everyone since 2026-11-11 rather than behind
-  developer options. WP Editor stays behind developer options (user call
-  2026-11-11, after a same-day trial under Optional cards) — unlocked
-  Android-style by tapping the header version 7 times, and turning them
-  off unticks it. Placement chosen 2026-11-11 from four prototyped
+  are hidden until ticked under Optional cards (most people never sign
+  localhost in or edit WordPress pages): Localhost Accounts (since
+  2026-11-11) and WP Editor (user call 2026-11-12). Both used to sit
+  behind developer options — unlocked Android-style by tapping the header
+  version 7 times. That group holds no card now but is kept on purpose
+  (user call 2026-11-12) for future cards not ready for everyone: such a
+  card's row goes in `#dev-group`, its visibility is `devMode && show*`,
+  and "Turn off developer options" clears its `show*` key too.
+  Placement chosen 2026-11-11 from four prototyped
   variants (menu switches / menu checklist / shelf under the cards / edit
   mode, branch `prototype/card-visibility`): it's popup-wide config so it
   belongs in the menu, but as leading checkboxes, not switches — a switch

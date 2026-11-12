@@ -771,9 +771,10 @@ async function initTheme() {
 // --- Settings menu (⚙️ in the header): popup-wide config, not per-site ---
 // Not locked off BNS sites: these change the extension, not the tab.
 // Two cards are hidden until ticked here (most people never sign localhost
-// in or edit WordPress pages): Localhost Accounts under Optional cards,
-// for anyone, and WP Editor under developer options, which unlock
-// Android-style — tap the version 7 times.
+// in or edit WordPress pages): Localhost Accounts and WP Editor, both
+// under Optional cards. Developer options (unlocked Android-style — tap
+// the version 7 times) hold no card for now; the group is kept for ones
+// not ready for everyone.
 async function initSettings() {
   const [stored, enabledRulesets] = await Promise.all([
     chrome.storage.local.get({
@@ -790,7 +791,7 @@ async function initSettings() {
 
   function render() {
     $("#acct").hidden = !s.showAccounts;
-    $("#wpe").hidden = !(s.devMode && s.showWpe);
+    $("#wpe").hidden = !s.showWpe;
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
     $("#set-ob").checked = s.onboarding;
@@ -867,8 +868,9 @@ async function initSettings() {
   };
   $("#set-accts").onchange = tickCard("showAccounts", $("#acct"));
   $("#set-wpe").onchange = tickCard("showWpe", $("#wpe"));
-  // like Android, turning developer options off resets what they enabled
-  $("#dev-off").onclick = () => save({ devMode: false, showWpe: false });
+  // like Android, turning developer options off resets what they enabled:
+  // a card added to the group gets its show* key cleared here too
+  $("#dev-off").onclick = () => save({ devMode: false });
 
   const toast = $("#toast");
   let toastTimer;

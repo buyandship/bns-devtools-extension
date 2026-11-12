@@ -109,8 +109,7 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   after. Passwords sit unencrypted in `chrome.storage.local` — staging
   test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
-- **WP Editor** — hidden until developer options are on (tap the version
-  next to the title 7 times, then tick the card under Developer in ⚙️).
+- **WP Editor** — hidden until ticked under Optional cards in ⚙️.
   On a staging or
   production storefront page, opens the WordPress editor for that page on
   every selected market: pick the environment (defaults to the tab's),
@@ -144,8 +143,10 @@ rather than states, have none), plus a ⚙️ menu for the simple on/off setting
   profile's cookie jar). No toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
   Onboarding page flag and the Cloudflare bypass, plus the cards
-  you can add to the popup: Localhost Accounts under Optional cards and,
-  once developer options are unlocked, WP Editor.
+  you can add to the popup under Optional cards: Localhost Accounts and
+  WP Editor. Tapping the version next to the title 7 times unlocks a
+  Developer group there, for cards not ready for everyone — empty for
+  now.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. Off by default; switch
