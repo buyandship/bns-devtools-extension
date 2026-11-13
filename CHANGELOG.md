@@ -8,8 +8,7 @@ matching `manifest.json`'s `version` and refuses to release without one.
 ## 1.18
 
 - **Langkey Finder** (new card): finds the i18n key behind any text on a member-centre (MCR) page. It works on MCR pages (`…/account/v2020/…` on localhost, staging or production).
-- **Right-click a text** on the page → **Find langkey of this text**: a panel opens on the page with its key, already copied. It tells identical texts apart, e.g. the six different keys that all read "Cancel".
-- **Open** in the card's row (no need to unfold the card), or the shortcut, opens the same panel ready to pick: click a text and its key is copied. Esc, or typing in the search box, drops the pick. The panel stays on the page while you use it.
+- **Open** in the card's row (no need to unfold the card), or the shortcut, opens a panel on the page ready to pick: click a text and its key is copied. It tells identical texts apart, e.g. the six different keys that all read "Cancel". Esc, or typing in the search box, drops the pick. The panel stays on the page while you use it.
 - **The shortcut** is `⌘⇧L` / `Ctrl+Shift+L` unless something else has it. Unfold the card to see what it really is; **Change in Chrome ↗** there opens Chrome's page for setting your own.
 - **Type the text you see**, or part of a key. A placeholder matches whatever was put in it: "Hi Angus" finds `Hi {firstName}`.
 - **On this page** lists the keys rendered right now. Keys in something hidden, such as a closed dialog, are listed last and marked "hidden". Hover a key to see where it is on the page; click it to copy.

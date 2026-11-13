@@ -147,21 +147,18 @@ new features slot in without redesign.
   floating panel / inspector bar / side panel / inside the card): it has
   to stay usable while the page is clicked, and the popup dies on blur.
   `langkey.js` runs in the page's MAIN world — vue-i18n is only reachable
-  there — injected on demand by `bg.js` `callLangkey`, which every way
+  there — injected on demand by `bg.js` `toggleLangkey`, which every way
   in goes through.
   - **Ways in** (user call 2026-11-12, each from prototyped variants,
     branch `prototype/langkey-open`; before, it was three clicks to the
     panel and two more to a key). The card's **Open** button sits in its
     summary row (`.row-go`), where a state card has its switch, so it
     works folded (over: in the body / in the header) — an action card
-    with one launcher puts it there. The page's right-click menu has
-    **Find langkey of this text** (over: a tab on the page's edge): the
-    panel opens on that text's key. Chrome's click names no spot, so
-    `langkey-at.js` — a content script on every BNS page, the one part
-    not injected on demand — remembers the last right-click's; without
-    it (a tab loaded before the script, a sub-frame) the panel opens on a
-    pick instead. Opening any other way **lands on a pick** (over: the
-    list), which typing in the search box ends.
+    with one launcher puts it there. Opening **lands on a pick** (over:
+    the list), which typing in the search box ends. A right-click menu
+    item, **Find langkey of this text**, shipped briefly and was removed
+    before release (user call 2026-11-13) along with its content script
+    on every BNS page; don't bring it back unasked.
   - **The shortcut is Chrome's command and is changed on Chrome's page**:
     an extension can't rebind its own. The card shows the binding Chrome
     actually holds ("not set" when another extension had the suggested

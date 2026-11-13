@@ -12,8 +12,7 @@
     "storage",
     "cookies",
     "scripting",
-    "tabGroups",
-    "contextMenus"
+    "tabGroups"
   ],
   "icons": {
     "128": "icon-128.png"
@@ -65,7 +64,7 @@
         "*://*.buyandship.in/*",
         "*://*.buyandship.co.jp/*"
       ],
-      "js": ["event-console.js", "langkey-at.js"],
+      "js": ["event-console.js"],
       "run_at": "document_start"
     },
     {

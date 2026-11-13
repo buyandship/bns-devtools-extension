@@ -73,13 +73,11 @@ simple on/off settings:
   twin elsewhere). Greyed out on non-BNS tabs. No toggle —
   it's an action, not a state.
 - **Langkey Finder** — finds the i18n key behind text on a member-centre
-  (MCR, bns-web-member) page. Right-click a text on the page → **Find
-  langkey of this text**: a draggable panel opens on the page with that
-  text's key, copied. The **Open** button in the card's row (it works with
-  the card folded) or the shortcut — `⌘⇧L` / `Ctrl+Shift+L` unless Chrome
-  has it otherwise; the card shows the real binding and links to
-  `chrome://extensions/shortcuts` to change it — opens the same panel on a
-  pick: click a text to get
+  (MCR, bns-web-member) page. The **Open** button in the card's row (it
+  works with the card folded) or the shortcut — `⌘⇧L` / `Ctrl+Shift+L`
+  unless Chrome has it otherwise; the card shows the real binding and links
+  to `chrome://extensions/shortcuts` to change it — opens a draggable panel
+  on the page, ready to pick: click a text to get
   its key (it tells identical texts apart — six keys read "Cancel"). Or type
   the text you see (a `{placeholder}` matches whatever was put in it), or
   browse **On this page**, the keys rendered right now — ones in something
@@ -289,9 +287,6 @@ differences are deliberate; Basic Auth is intentionally narrower):
 - **Langkey Finder** → `site-scope.js` (`isMcrPath`): the member centre's
   router base, `[/<lang>]/account/v2020/…`, on any `host_permissions`
   host. The same path test tells the Build Version badge a page is MCR.
-  The right-click menu's URL patterns are `mcrPatterns`, beside it —
-  looser, so the click still asks `isMcrPath`; `test_site_scope.js` keeps
-  the patterns from leaving an MCR path out.
 
 Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
@@ -355,8 +350,7 @@ forwards it to a production host, or (b) the request carries its own
   Vue, vue-i18n and vue-router (test-only devDependencies at
   bns-web-member's majors): the card opens the panel on a pick, the list
   is exactly what the page rendered and follows a dialog and a route
-  change, a pick tells three identical buttons apart, a right-click
-  answers for the text under it, and closing leaves nothing behind.
+  change, a pick tells three identical buttons apart, and closing leaves nothing behind.
 - `npm run test:wp-editor` with `BNS_TEST_EDITOR_EMAIL` and
   `BNS_TEST_EDITOR_PASSWORD` set (`node test_wp_editor.e2e.js`; kept out of `test:e2e`
   because it hits real staging as the shared editor account) — the WP

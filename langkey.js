@@ -1,7 +1,6 @@
 // Langkey Finder, the page half: runs in the MAIN world of a member-centre
-// (MCR, bns-web-member) page, injected on demand by bg.js callLangkey —
-// the popup card's button, the keyboard shortcut or the page's right-click
-// menu. Only the page's own
+// (MCR, bns-web-member) page, injected on demand by bg.js toggleLangkey —
+// the popup card's button or the keyboard shortcut. Only the page's own
 // world can reach vue-i18n (#app.__vue_app__). Also required by
 // test_langkey.js for the pure parts at the top.
 (() => {
@@ -179,8 +178,6 @@
   `;
 
   const HOST_ID = "__bns_langkey";
-  const frames = () =>
-    new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -366,18 +363,14 @@
         `All · ${flat.length.toLocaleString()}`;
       if (picked) {
         const n = picked.rows.length;
-        note.textContent = !n // only a right-click can land on no key
-          ? `No key at ${picked.text ? `“${picked.text}”` : "that spot"}. `
-          : picked.by === "text"
+        note.textContent =
+          picked.by === "text"
             ? `${n} ${n > 1 ? "messages read" : "message reads"} “${picked.text}” (matched by text: it wasn't translated while the finder was open). `
             : n > 1
               ? `“${picked.text}” holds ${n} keys — click one to copy. `
               : `Picked “${picked.text}”. `;
         note.append(link("← back to the list", () => show()));
-        return fill(
-          picked.rows,
-          "Not a translated text, or a whole section of them — right-click one text, or type it above.",
-        );
+        return fill(picked.rows); // a pick only answers with a key
       }
       note.textContent = ql
         ? `${rows.length} match${rows.length === 1 ? "" : "es"}${rows.length > 200 ? ", first 200 shown" : ""}. `
@@ -432,12 +425,11 @@
           ),
         ),
       ].map((i) => flat[i]);
-    // `cover` is whatever of ours lies over the page there: the veil, or
-    // the whole host (pointer-events inherits into its shadow tree)
-    function under(cover, x, y) {
-      cover.style.pointerEvents = "none";
+    // what lies under the veil at (x, y)
+    function under(veil, x, y) {
+      veil.style.pointerEvents = "none";
       let node = document.elementFromPoint(x, y);
-      cover.style.pointerEvents = "";
+      veil.style.pointerEvents = "";
       if (!node) return null;
       let rows = keysIn(node);
       // an icon inside a button has no text of its own: its key is on a
@@ -470,31 +462,12 @@
     const pickBtn = $(".lk-pick");
     let picked = null; // the last pick's answer, shown in place of the list
     let endPick = null; // set while a pick is on
-    // a pick's answer: the key(s) in place of the list
+    // a pick's answer: the key(s) in place of the list, copied straight
+    // away when there is one (the click is a user gesture)
     function answer(at) {
       show({ pick: at });
-      // Copied straight away. From the veil this is the click itself, a
-      // user gesture; from the right-click menu it is two frames after one
-      // that happened in Chrome's menu, so Chrome may refuse — the row then
-      // says "copy blocked", and a click on it copies.
       if (at.rows.length === 1 && at.by === "tag")
         copy(at.rows[0][0], list.firstElementChild);
-    }
-    // The right-click menu's pick: the answer for a point of the page, with
-    // nothing to aim. Tagged for two frames — Vue's re-render — not for a
-    // pick's duration.
-    async function pickAt(x, y) {
-      stopPick();
-      tagging = true;
-      rerender();
-      await frames();
-      const at = under(host, x, y);
-      tagging = false;
-      rerender();
-      // closed during those frames: the tags still had to come off, but
-      // there is no panel to answer in and nothing should be copied
-      if (!host.isConnected) return;
-      answer({ by: "tag", text: "", ...at, rows: at?.rows ?? [] });
     }
     function startPick() {
       if (endPick) return;
@@ -673,7 +646,7 @@
     refresh();
     render();
     q.focus();
-    return { close, startPick, pickAt };
+    return { close, startPick };
   }
 
   let session = null;
@@ -681,21 +654,14 @@
     // the card's button and the shortcut: opens the finder on a pick, or
     // closes it if it's up
     toggle(theme) {
-      if (!session) return this.pick(theme);
-      session.close();
-      return { open: false };
-    },
-    // the right-click menu: the key at `at` ([x, y] in the viewport),
-    // opening the finder if it isn't up and never closing it. No `at` (the
-    // tab loaded before langkey-at.js did): a pick to aim instead.
-    pick(theme, at) {
-      if (!session) {
-        const res = open(theme);
-        if (res.error) return res;
-        session = res;
+      if (session) {
+        session.close();
+        return { open: false };
       }
-      if (at) session.pickAt(...at);
-      else session.startPick();
+      const res = open(theme);
+      if (res.error) return res;
+      session = res;
+      session.startPick();
       return { open: true };
     },
   };

@@ -433,6 +433,12 @@ runIncognitoTest(
           .getAttribute("data-theme")) === "dark",
       JSON.stringify(opened),
     );
+    check("…on a pick", (await veil()) === 1);
+    await panel(".lk-q").fill("canc");
+    check(
+      "typing in the search box ends the pick",
+      (await veil()) === 0 && !(await tagged()),
+    );
     popup = await openPopup();
     const label = await until("card button", () =>
       popup.evaluate(`document.querySelector("#lk-go").textContent`),
@@ -446,83 +452,6 @@ runIncognitoTest(
     check(
       "…and it does",
       (await sitePage.locator("#__bns_langkey").count()) === 0,
-    );
-
-    // --- the page's right-click menu: bg.js langkeyMenu -------------------
-    // Chrome's menu itself can't be opened here; the right-click reaches
-    // langkey-at.js, and the handler is called as the menu's click would
-    const menu = await (
-      await worker()
-    ).evaluate(() =>
-      chrome.contextMenus.update("langkey-at", {}).then(
-        () => "",
-        (e) => e.message,
-      ),
-    );
-    check("the menu item is registered", menu === "", menu);
-    await sitePage.click("#nav-account");
-    await sitePage.waitForSelector("#cancel1");
-    const rightClick = async (sel, frameId = 0) => {
-      await sitePage.locator(sel).click({ button: "right" });
-      await (
-        await worker()
-      ).evaluate(
-        ([tab, frameId]) => langkeyMenu(tab, frameId),
-        [{ id: tabId, url: sitePage.url() }, frameId],
-      );
-    };
-    await sitePage.evaluate(() => (window.__copied = []));
-    await rightClick("#cancel1");
-    await until("the answer", async () => (await keys()).length === 1);
-    check(
-      "right-clicking a text opens the panel on its key, copied",
-      (await keys()).join() === "address_cancel" &&
-        (await copied()) === "address_cancel" &&
-        (await veil()) === 0,
-      `${await keys()} · copied ${await copied()}`,
-    );
-    check("…with no tags left behind", !(await tagged()));
-    await rightClick("#none");
-    const none = await until("the no-key note", async () => {
-      const text = await panel(".lk-note").textContent();
-      return text.startsWith("No key") && text;
-    }).catch(() => panel(".lk-note").textContent());
-    check(
-      "on untranslated text the open panel says so, and stays",
-      none.startsWith("No key at “Not a message at all”") &&
-        (await keys()).length === 0,
-      none,
-    );
-    // no spot to go by (a sub-frame's click): a pick to aim, not a close
-    await rightClick("#cancel1", 7);
-    await until("pick mode", veil).catch(() => {});
-    check("without the spot it arms a pick instead", (await veil()) === 1);
-    await panel(".lk-q").fill("canc");
-    check(
-      "typing in the search box ends the pick",
-      (await veil()) === 0 && !(await tagged()) && (await keys()).length === 3,
-      `${await keys()}`,
-    );
-    await (await worker()).evaluate((id) => toggleLangkey(id), tabId);
-    // a right-click's answer takes two frames: closed meanwhile, it must
-    // not arrive — the key copied after the panel is gone
-    await sitePage.evaluate(() => (window.__copied = []));
-    await sitePage.evaluate(
-      async (at) => {
-        window.__bnsLangkey.pick("dark", at);
-        // past Vue's re-render (the texts are tagged), before the frames
-        await new Promise((r) => setTimeout(r));
-        window.__bnsLangkey.toggle();
-      },
-      await centre("#cancel1"),
-    );
-    await sleep(500);
-    check(
-      "a right-click's answer is dropped if the panel closes first",
-      (await copied()) === "" &&
-        !(await tagged()) &&
-        (await sitePage.locator("#__bns_langkey").count()) === 0,
-      `copied ${await copied()}`,
     );
 
     // --- off the member centre the card is a locked row --------------------
