@@ -41,7 +41,7 @@ jobs:
 
       # ponytail: only the dependency-free tests; the rest need Playwright + Chromium
       - if: steps.version.outputs.released != 'true'
-        run: node test_rules.js && node test_site_scope.js && node test_langkey.js
+        run: node test_rules.js && node test_site_scope.js && node test_langkey.js && node test_langkey_routes.js
 
       - if: steps.version.outputs.released != 'true'
         env:

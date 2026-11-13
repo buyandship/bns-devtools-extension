@@ -606,7 +606,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 // up. langkey.js goes into the page's MAIN world — vue-i18n is only
 // reachable there — and on demand rather than as a manifest content
 // script: it is wanted on one tab a few times a day, not on every page
-// load. Named by tab id, so an incognito tab works from the regular
+// load. langkey-routes.js goes in first: the panel asks it which pages a
+// key is on. Named by tab id, so an incognito tab works from the regular
 // profile. Resolves to { open } or { error }.
 async function toggleLangkey(tabId) {
   const { theme = "system" } = await chrome.storage.local.get("theme");
@@ -616,7 +617,7 @@ async function toggleLangkey(tabId) {
       world: "MAIN",
       ...inject,
     });
-  await run({ files: ["langkey.js"] });
+  await run({ files: ["langkey-routes.js", "langkey.js"] });
   const [{ result }] = await run({
     func: (theme) => window.__bnsLangkey.toggle(theme),
     args: [theme],

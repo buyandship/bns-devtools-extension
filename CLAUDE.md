@@ -167,12 +167,30 @@ new features slot in without redesign.
     listener on every BNS page, is heard only while the page has focus,
     and can't take a combo Chrome already owns. Never print the combo as
     fixed text.
-  - **Everything is read from the page at runtime; there is no key or
-    route data to ship or fetch** (user call 2026-11-12). The standalone
-    carried a static key → route map, right for 9 of 20 sampled keys, and
-    refetched it from a personal public repo into the page as HTML. A
-    "which pages use this key" feature comes back as a file emitted by
-    bns-web-member's own build, or not at all.
+  - **The extension ships no key or route data** (user call 2026-11-12):
+    the keys are the page's own vue-i18n, the pages a file the page's own
+    build serves (next point). The standalone carried a static key → route
+    map and refetched it from a personal public repo into the page as HTML.
+  - **The pages a key is on come from `langkey-routes.json`, which
+    bns-web-member's build writes beside its entry script** (its
+    `scripts/langkey-routes.ts`; `langkey-routes.js` here fetches it and
+    joins it to the live vue-router). User call 2026-11-13, back to the
+    first plan the same day: reading the running bundle instead was built,
+    needed three patches in its first hours, and rested on Vite's minified
+    output, a Vue internal and a fetch of all 141 chunks, some of which
+    stalled on the live sites. The build knows the module graph for
+    certain: checked against the bundle it shipped with, every key the
+    bundle names is tagged and none it doesn't (the standalone's map named
+    a wrong page for 267 of 1,341). The file's `version` is the contract
+    between the two repos: a format change bumps `VERSION` in both, and
+    the finder refuses one it doesn't know. A tag says the page's code
+    _can_ show the key.
+    The words are the user's: **shared** for code every page loads (was
+    "app shell"), `?` for a page guessed from a runtime-built key, and
+    orange for the page in front only — a link gets an arrow, never a
+    colour (green links read as "this page"). The tags and the **Page
+    code** tab need the file: on a dev server, or a build from before the
+    plugin, the tab goes and the panel works without them.
   - **"On this page"** is vue-i18n's post-translation hook recording one
     forced re-render: `setLocaleMessage` with a shallow copy (an empty
     `mergeLocaleMessage` re-renders nothing, measured on 11.4). It
@@ -199,6 +217,10 @@ new features slot in without redesign.
   - `test_langkey.e2e.js` runs real `vue` / `vue-i18n` / `vue-router`
     (test-only devDependencies at bns-web-member's majors): the hook's
     behaviour is version-specific, so bump them when MCR moves a major.
+    `test_langkey_routes.e2e.js` serves a `langkey-routes.json` written
+    by hand; whether the build writes it right is tested where it is
+    written (bns-web-member's `src/tests/unit/langkeyRoutes.spec.ts`,
+    against its real router).
 - **One control per meaning** across the three action cards (chosen
   2026-11-11 from four prototyped variants: per-meaning controls /
   captioned grids / flags arm + button acts / one-card-at-a-time

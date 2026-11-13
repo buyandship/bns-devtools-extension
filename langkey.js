@@ -174,6 +174,17 @@
     .lk-said { font: 700 11px ui-monospace, Menlo, monospace;
       color: var(--green); margin-top: 2px; }
     .lk-said.err { color: var(--warn); }
+    /* the pages a key is on, as tags under it. Colour carries one meaning,
+       the popup's "the tab is here" orange: links were green at first and
+       read as "this page" (user report 2026-11-13) — a link has an arrow */
+    .lk-tags { font: 11px/1.4 ui-monospace, Menlo, monospace;
+      margin-top: 1px; word-break: break-all; }
+    .lk-tag { display: inline-block; margin: 3px 4px 0 0; padding: 1px 6px;
+      border-radius: 5px; background: var(--surface); color: var(--dim);
+      border: 1px solid var(--surface-border); text-decoration: none; }
+    a.lk-tag:hover { text-decoration: underline; }
+    .lk-tag.here { background: var(--orange-soft); color: var(--fg);
+      border-color: var(--orange); font-weight: 700; }
     .lk-empty { padding: 14px 12px; font-size: 12px; color: var(--dimmer); }
     /* rendered into something hidden (a closed dialog): listed, set apart */
     /* italic too: AA caps how pale light's grey can go (user call 2026-11-13) */
@@ -298,6 +309,7 @@
         <button class="lk-pick"></button>
       </div>
       <div class="lk-tabs"><button data-tab="page"></button>
+        <button data-tab="code"></button>
         <button data-tab="all"></button></div>
       <div class="lk-note"></div>
       <div class="lk-list"></div>`;
@@ -314,19 +326,133 @@
     const hit = ([k, v], ql) =>
       k.toLowerCase().includes(ql) || textMatches(v, ql);
 
+    // --- which pages a key is on (langkey-routes.js) -----------------------
+    // From the file the page's build wrote, fetched as the panel opens.
+    // data: key → routes; here: the keys this route's code holds. error:
+    // the build has no file (a dev server), and the panel is the finder it
+    // was without page data.
+    const pages = { data: null, here: null, error: "" };
+    // in the code every page loads: no page can be named for it
+    const sharedKey = (k) => !!pages.data?.shared.has(k);
+    // …or the page says so itself: the key was translated here
+    const codeKey = (k) =>
+      !!pages.here?.keys.has(k) ||
+      sharedKey(k) ||
+      !!pages.data?.sharedLikely.has(k) ||
+      rendered.has(k);
+    const GUESS_TIP = [
+      "A guess: this page's code makes key names like this one while it",
+      "runs (a template such as reason_${code}), so it probably shows it.",
+    ];
+    const SHARED_TIP = [
+      "In the code every page loads: menus, alerts, shared messages.",
+      "It can show on any page — the build can't tell which.",
+    ];
+    const RUNTIME_TIP = [
+      "The app puts this key's name together while it runs,",
+      "so the build can't say which other pages show it.",
+    ];
+    // The tags under a key, on every tab, as [text, link?, here?, tip?]:
+    // the pages whose code holds it. "Can show", not "does show".
+    function pageTags(k) {
+      const tags = [];
+      if (!pages.data) return tags;
+      if (tab === "code" && !rendered.has(k)) tags.push(["not rendered"]);
+      // The page in front first, in orange. By part, not by path: a layout
+      // and its index page share a path, and /account's keys aren't on
+      // /account/credits.
+      const here = new Set(pages.here?.parts);
+      // a page whose code only builds the key at runtime is a guess: "?"
+      const sure = pages.data.byKey.get(k) ?? [];
+      const guess = new Set(
+        (pages.data.likely.get(k) ?? []).filter((p) => !sure.includes(p)),
+      );
+      const parts = [...sure, ...guess].sort(
+        (a, b) => here.has(b) - here.has(a),
+      );
+      if (
+        !parts.some((p) => here.has(p)) &&
+        rendered.has(k) &&
+        pages.here?.path
+      )
+        tags.push([pages.here.path, null, true]);
+      for (const p of parts.slice(0, 6)) {
+        const text = guess.has(p) ? `${p.label} ?` : p.label;
+        const tip = guess.has(p) ? GUESS_TIP : null;
+        tags.push(
+          here.has(p)
+            ? [text, null, true, tip]
+            : p.path.includes(":") // needs a real id: nowhere to link to
+              ? [text, null, false, tip]
+              : [`${text} ↗`, pages.data.href(p.path), false, tip],
+        );
+      }
+      // the rest are listed when the tag is hovered
+      if (parts.length > 6)
+        tags.push([
+          `+${parts.length - 6} more`,
+          null,
+          false,
+          parts.slice(6).map((p) => p.label),
+        ]);
+      // "shared" is the user's word for it (2026-11-13); "app shell" was
+      // developer language
+      if (sharedKey(k)) tags.push(["shared", null, false, SHARED_TIP]);
+      else if (pages.data.sharedLikely.has(k))
+        tags.push(["shared ?", null, false, [...GUESS_TIP, ...SHARED_TIP]]);
+      else if (!parts.length)
+        tags.push(
+          rendered.has(k)
+            ? ["built at runtime", null, false, RUNTIME_TIP]
+            : ["no page — built at runtime, or unused"],
+        );
+      return tags;
+    }
+
     // Redrawn only when what it shows changed: the page's mutations ask for
     // a redraw many times a second, and a rebuilt list loses its scroll
     // position and a row's "✓ copied".
     let drawn;
+    let tagTip; // what a hovered tag has to say: the pages behind "+3 more"
     function fill(rows, empty, hid = new Set()) {
-      const now = JSON.stringify([rows.map(([k]) => [k, hid.has(k)]), empty]);
+      const now = JSON.stringify([
+        rows.map(([k]) => [k, hid.has(k), pageTags(k)]),
+        empty,
+      ]);
       if (now === drawn) return;
       drawn = now;
+      tagTip?.remove(); // its tag is about to go, with no mouseleave
       list.replaceChildren();
       if (!rows.length) list.append(el("div", "lk-empty", empty));
       for (const [k, v] of rows) {
         const row = el("div", hid.has(k) ? "lk-row hid" : "lk-row");
         row.append(el("div", "lk-key", k), el("div", "lk-text", v));
+        const tags = el("div", "lk-tags");
+        for (const [text, href, here, tip] of pageTags(k)) {
+          const tag = el(href ? "a" : "span", "lk-tag", text);
+          if (here) tag.classList.add("here");
+          // the pick's tooltip, by the tag, while it's hovered — fixed in
+          // the shadow root, so the scrolling list can't clip it
+          if (tip) {
+            tag.onmouseenter = () => {
+              tagTip?.remove();
+              tagTip = el("div", "lk-tip", tip.join("\n"));
+              shadow.append(tagTip);
+              const r = tag.getBoundingClientRect();
+              const h = tagTip.offsetHeight;
+              tagTip.style.left = `${Math.max(8, Math.min(r.left, innerWidth - tagTip.offsetWidth - 8))}px`;
+              tagTip.style.top = `${r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6}px`;
+            };
+            tag.onmouseleave = () => tagTip?.remove();
+          }
+          if (href) {
+            tag.href = href;
+            tag.target = "_blank";
+            tag.onclick = (e) => e.stopPropagation(); // not a copy
+          }
+          tags.append(tag);
+        }
+        if (tags.firstChild) row.append(tags);
         row.onclick = () => copy(k, row);
         row.onmouseenter = () => locate(k);
         row.onmouseleave = () => locate(null);
@@ -361,13 +487,26 @@
     function render() {
       const ql = q.value.trim().toLowerCase();
       const on = flat.filter(([k]) => rendered.has(k));
-      const pool = tab === "page" ? on : flat;
+      // The code tab: every key the code this page loads can show. Not
+      // rendered first — that is what the other tab can't tell — and last
+      // the shared ones nothing on this page vouches for.
+      const inCode = flat.filter(([k]) => codeKey(k));
+      const rank = ([k]) =>
+        rendered.has(k) ? 1 : pages.here?.keys.has(k) ? 0 : 2;
+      // no file to read: the tab goes, and the panel is as it was without
+      $('[data-tab="code"]').hidden = !!pages.error;
+      if (pages.error && tab === "code") tab = "page";
+      const pool = tab === "page" ? on : tab === "code" ? inCode : flat;
       const hid = hiddenKeys(on);
       const rows = (ql ? pool.filter((r) => hit(r, ql)) : [...pool]).sort(
-        (a, b) => hid.has(a[0]) - hid.has(b[0]), // hidden ones last
+        (a, b) =>
+          (tab === "code" && rank(a) - rank(b)) ||
+          hid.has(a[0]) - hid.has(b[0]), // hidden ones last
       );
       for (const b of root.querySelectorAll(".lk-tabs button"))
         b.classList.toggle("on", b.dataset.tab === tab);
+      $('[data-tab="code"]').textContent =
+        `Page code · ${pages.here ? inCode.length : "…"}`;
       $('[data-tab="page"]').textContent = `On this page · ${on.length}`;
       $('[data-tab="all"]').textContent =
         `All · ${flat.length.toLocaleString()}`;
@@ -380,13 +519,15 @@
               ? `“${picked.text}” holds ${n} keys — click one to copy. `
               : `Picked “${picked.text}”. `;
         note.append(link("← back to the list", () => show()));
-        return fill(picked.rows); // a pick only answers with a key
+        return fill(picked.rows); // a pick's answer, in place of the list
       }
       note.textContent = ql
         ? `${rows.length} match${rows.length === 1 ? "" : "es"}${rows.length > 200 ? ", first 200 shown" : ""}. `
         : tab === "page"
           ? `Rendered on this page right now. Hover a key to see where, click to copy it.${hid.size ? " Greyed keys are in something hidden, like a closed dialog." : ""}`
-          : "Every key in this language — type the text you see.";
+          : tab === "code"
+            ? "Every key this page's code can show, rendered or not. The tags are the pages a key is on. "
+            : `Every key in this language — type the text you see.${pages.error ? ` No page tags: ${pages.error}.` : ""} `;
       // typed text that is somewhere else (a toast, another page): say so
       // rather than show an empty list
       const elsewhere =
@@ -401,7 +542,9 @@
         rows.slice(0, 200),
         ql || tab === "all"
           ? "Nothing matches."
-          : "No translated text has rendered on this page yet.",
+          : tab === "code"
+            ? "Reading this page's code…"
+            : "No translated text has rendered on this page yet.",
         hid,
       );
     }
@@ -643,15 +786,41 @@
     };
 
     function close() {
+      closed = true;
       stopPick();
       locate(null);
       clearTimeout(staleTimer);
       watcher.disconnect();
       clearTimeout(timer);
       i18n.setPostTranslationHandler(before);
+      offRoute();
       host.remove();
       session = null;
     }
+
+    // The pages, fetched as the panel opens; the route in front is read
+    // again on every route change. Not by a panel closed while its file
+    // loaded — nothing would ever take its listener off.
+    let offRoute = () => {};
+    let closed = false;
+    const readPage = () => {
+      pages.here = pages.data.page();
+      render();
+    };
+    (async () => {
+      try {
+        if (!window.__bnsLangkeyRoutes)
+          throw new Error("its reader is missing");
+        const data = await window.__bnsLangkeyRoutes.load(app);
+        if (closed) return;
+        pages.data = data;
+        offRoute = data.onRouteChange(readPage);
+        pages.here = data.page();
+      } catch (e) {
+        pages.error = e.message;
+      }
+      render();
+    })();
 
     refresh();
     render();

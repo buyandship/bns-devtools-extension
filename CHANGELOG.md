@@ -12,9 +12,12 @@ matching `manifest.json`'s `version` and refuses to release without one.
 - **The shortcut** is `⌘⇧L` / `Ctrl+Shift+L` unless something else has it. Unfold the card to see what it really is; **Change in Chrome ↗** there opens Chrome's page for setting your own.
 - **Type the text you see**, or part of a key. A placeholder matches whatever was put in it: "Hi Angus" finds `Hi {firstName}`.
 - **On this page** lists the keys rendered right now. Keys in something hidden, such as a closed dialog, are listed last and marked "hidden". Hover a key to see where it is on the page; click it to copy.
+- **The pages a key is on** are tagged under it: the page you are on in orange, the others as links. `shared` is code every page loads, like the menus; a `?` is a guess, for a key the app builds while running. Hover a tag to see what it means.
+- **Page code** (new tab) lists every key the page you are on can show, including what isn't rendered yet, such as an error message.
+- Tags and Page code come from a page list that MCR's own build now writes, so they appear on a site once it runs a build that has it. On an older build, or a localhost dev server, the panel works without them.
 - Drag the panel by its header. Close it with × or the shortcut; Esc only cancels a pick.
 - It reads the page's own translations, so there is no key list to update and it always matches the build you are looking at. Text that was translated before the panel opened and not since (a toast, for example) isn't listed; picking it shows the messages that read the same.
-- **It replaces the standalone Langkey Finder extension, so remove that one.** Not carried over: the "used on which page" line and `/path` search, which needed a hand-maintained route list, and the language dropdown (a page only loads its own language; switch market to see another).
+- **It replaces the standalone Langkey Finder extension, so remove that one.** Not carried over: `/path` search (open the page and use Page code), and the language dropdown (a page only loads its own language; switch market to see another).
 - If the card says the shortcut is "not set", the old extension still holds it: remove it, then set the key from the card.
 
 ## 1.17

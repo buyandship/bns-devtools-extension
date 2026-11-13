@@ -434,6 +434,24 @@ runIncognitoTest(
       JSON.stringify(opened),
     );
     check("…on a pick", (await veil()) === 1);
+    // This fixture has no langkey-routes.json, and neither has a dev
+    // server's page: there are no pages to tag a key with, and the panel is
+    // the finder it was without them (the tags: test_langkey_routes.e2e.js).
+    const codeTab = panel('[data-tab="code"]');
+    await until("no page data", () => codeTab.isHidden()).catch(() => {});
+    await panel('[data-tab="all"]').click();
+    const noPages = await panel(".lk-note").textContent();
+    check(
+      "with no page file, the Page code tab goes and All says why",
+      (await codeTab.isHidden()) &&
+        /No page tags: .*no langkey-routes\.json/.test(noPages),
+      noPages,
+    );
+    check(
+      "…and no key carries a page tag",
+      (await panel(".lk-tag").count()) === 0,
+    );
+    await panel('[data-tab="page"]').click();
     const hostTheme = () =>
       sitePage.locator("#__bns_langkey").getAttribute("data-theme");
     await ext.evaluate(() => chrome.storage.local.set({ theme: "light" }));

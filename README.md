@@ -83,11 +83,22 @@ simple on/off settings:
   browse **On this page**, the keys rendered right now — ones in something
   hidden, like a closed dialog that stays mounted, are listed last and
   marked "hidden". Hovering a key boxes its text on the page; clicking
-  copies it. Esc cancels a pick; × or the shortcut closes the panel.
+  copies it. Under each key are the **pages it is on** — the routes whose
+  code can show it: the current page in orange, a page without `:params`
+  a link, `shared` for code every page loads (menus, alerts), `?` for a
+  guess at a key the app builds at runtime; a tag explains itself on
+  hover. **Page code** lists every key the current page's code can show,
+  the ones not rendered first. Esc cancels a pick; × or the shortcut
+  closes the panel.
   Works on `[/en]/account/v2020/…` on localhost, staging and production,
   incognito included; locked elsewhere. It reads the page's own vue-i18n
   (`langkey.js`, injected into the page on demand), so there is no key
-  list to keep up to date. Not listed: text translated before the panel
+  list to keep up to date — and the pages from `langkey-routes.json`, a
+  file bns-web-member's build writes beside its entry script
+  (`langkey-routes.js` fetches it), so there is no route list either.
+  Those need a build that carries the file: on a localhost dev server, or
+  a build from before bns-web-member wrote one, the panel works without
+  page tags and without Page code. Not listed: text translated before the panel
   opened and never since (a toast, a string made once at load) — a pick
   on it falls back to messages that read the same. If the card's shortcut
   reads "not set", another extension had the key first: set one from the
@@ -345,6 +356,14 @@ forwards it to a production host, or (b) the request carries its own
   an update (Chrome clears it on every one).
 - `node test_langkey.js` — the Langkey Finder's pure parts: the invisible
   tags a pick puts on translations, and typed-text matching.
+- `node test_langkey_routes.js` — the pure part of the page tags: the
+  file bns-web-member's build writes (`langkey-routes.json`), joined to
+  the router's records.
+- `node test_langkey_routes.e2e.js` (also run by `npm run test:e2e`) — the
+  page tags and Page code, on a member centre in miniature with a real
+  vue-router and a `langkey-routes.json` written by hand: the tags, the
+  route in front, a build with no file, a file in a newer format. Whether
+  the build writes the file right is tested in bns-web-member.
 - `node test_langkey.e2e.js` (also run by `npm run test:e2e`) — the
   Langkey Finder over an incognito tab, on a fixture page running real
   Vue, vue-i18n and vue-router (test-only devDependencies at
