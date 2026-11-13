@@ -90,7 +90,10 @@
     --dim: #4b5563; --dimmer: #5a6472; --surface: #e4e7ec;
     --surface-border: rgba(0,0,0,.05); --control-border: rgba(0,0,0,.26);
     --code: #374151; --grip-hover: rgba(0,0,0,.04); --green: #059669;
-    --warn: #b91c1c; --scheme: light;`;
+    --warn: #b91c1c; --hid: #626a79; --scheme: light;`;
+  // --hid is the panel's own: a hidden row's text. Light's --dimmer sat too
+  // close to its --code to tell the rows apart (user call 2026-11-13), so
+  // light goes to the palest grey that still holds 4.5:1 on a hovered row.
   // Tokens sit on :host so the pick layer (outside the panel) gets them
   // too; the theme is the host's data-theme, as on the popup's <html>.
   const CSS = `
@@ -99,7 +102,7 @@
       --line: rgba(255,255,255,.125); --dim: #c1c9d5; --dimmer: #9ba4b3;
       --surface: rgba(255,255,255,.13); --surface-border: rgba(255,255,255,.1);
       --control-border: rgba(255,255,255,.34); --code: #dfe5ed;
-      --grip-hover: rgba(255,255,255,.07); --scheme: dark; }
+      --grip-hover: rgba(255,255,255,.07); --hid: #9ba4b3; --scheme: dark; }
     @media (prefers-color-scheme: light) {
       :host(:not([data-theme])) { ${LIGHT} }
     }
@@ -173,11 +176,18 @@
     .lk-said.err { color: var(--warn); }
     .lk-empty { padding: 14px 12px; font-size: 12px; color: var(--dimmer); }
     /* rendered into something hidden (a closed dialog): listed, set apart */
-    .lk-row.hid .lk-key { color: var(--dimmer); }
+    /* italic too: AA caps how pale light's grey can go (user call 2026-11-13) */
+    .lk-row.hid .lk-key, .lk-row.hid .lk-text { color: var(--hid);
+      font-style: italic; }
     .lk-row.hid .lk-key::after { content: " · hidden"; }
   `;
 
   const HOST_ID = "__bns_langkey";
+  // "system" leaves data-theme off, so the media query above drives it
+  const setTheme = (host, theme) => {
+    if (theme && theme !== "system") host.dataset.theme = theme;
+    else delete host.dataset.theme;
+  };
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -278,7 +288,7 @@
     sheet.replaceSync(CSS);
     shadow.adoptedStyleSheets = [sheet];
     const root = el("div", "lk");
-    if (theme && theme !== "system") host.dataset.theme = theme;
+    setTheme(host, theme);
     root.innerHTML = `
       <div class="lk-head"><span class="lk-title">🔤 Langkey Finder</span>
         <span class="lk-meta"></span>
@@ -663,6 +673,11 @@
       session = res;
       session.startPick();
       return { open: true };
+    },
+    // the popup's theme toggle, while the finder is up (bg.js)
+    theme(theme) {
+      const host = document.getElementById(HOST_ID);
+      if (host) setTheme(host, theme);
     },
   };
 })();

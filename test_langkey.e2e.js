@@ -434,6 +434,21 @@ runIncognitoTest(
       JSON.stringify(opened),
     );
     check("…on a pick", (await veil()) === 1);
+    const hostTheme = () =>
+      sitePage.locator("#__bns_langkey").getAttribute("data-theme");
+    await ext.evaluate(() => chrome.storage.local.set({ theme: "light" }));
+    await until("light", async () => (await hostTheme()) === "light").catch(
+      () => {},
+    );
+    const wentLight = (await hostTheme()) === "light";
+    await ext.evaluate(() => chrome.storage.local.set({ theme: "system" }));
+    await until("auto", async () => (await hostTheme()) === null).catch(
+      () => {},
+    );
+    check(
+      "the popup's theme toggle reaches the open panel",
+      wentLight && (await hostTheme()) === null,
+    );
     await panel(".lk-q").fill("canc");
     check(
       "typing in the search box ends the pick",

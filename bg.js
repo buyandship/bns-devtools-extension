@@ -623,6 +623,23 @@ async function toggleLangkey(tabId) {
   });
   return result;
 }
+// The theme is read once at open, so a pick in the popup's toggle is pushed
+// to every finder already up. `?.` twice: a page may hold no finder, or
+// one injected before this method existed (the first copy stays).
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== "local" || !changes.theme) return;
+  for (const tab of await chrome.tabs.query({})) {
+    if (!onMcr(tab)) continue;
+    chrome.scripting
+      .executeScript({
+        target: { tabId: tab.id },
+        world: "MAIN",
+        func: (theme) => window.__bnsLangkey?.theme?.(theme),
+        args: [changes.theme.newValue ?? "system"],
+      })
+      .catch(() => {}); // a discarded or still-loading tab: nothing is up
+  }
+});
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg?.langkey) return;
   toggleLangkey(msg.langkey).then(sendResponse, (e) =>
