@@ -78,12 +78,16 @@ simple on/off settings:
   the card shows the binding and links to `chrome://extensions/shortcuts`
   to set it — opens a draggable panel
   on the page, ready to pick: click a text to get
-  its key (it tells identical texts apart — six keys read "Cancel"). Or type
+  its key. That key is the text's own, not a match on its words: for the
+  length of a pick every translation carries its key as invisible
+  characters, which is how six keys that all read "Cancel" are told
+  apart. Or type
   the text you see (a `{placeholder}` matches whatever was put in it), or
   browse **On this page**, the keys rendered right now — ones in something
   hidden, like a closed dialog that stays mounted, are listed last and
-  marked "hidden". Hovering a key boxes its text on the page; clicking
-  copies it. Under each key are the **pages it is on** — the routes whose
+  marked "hidden". Hovering a key boxes its text on the page (found by
+  its words, so the same words from somewhere else get a box too);
+  clicking copies it. Under each key are the **pages it is on** — the routes whose
   code can show it: the current page in orange, a page without `:params`
   a link, `shared` for code every page loads (menus, alerts), `?` for a
   guess at a key the app builds at runtime; a tag explains itself on
@@ -99,8 +103,14 @@ simple on/off settings:
   Those need a build that carries the file: on a localhost dev server, or
   a build from before bns-web-member wrote one, the panel works without
   page tags and without Page code. Not listed: text translated before the panel
-  opened and never since (a toast, a string made once at load) — a pick
-  on it falls back to messages that read the same. Hidden until ticked
+  opened and never since (a toast, a string made once at load, like the
+  shipment tab labels). A pick on it carries no key, so it falls back to
+  every message that reads the same and its tip says **matched by
+  text**: guesses, and each of them boxes the picked text on hover. Text
+  that was never a translation (from the API, hardcoded) gets the same
+  answer when it reads exactly like a message — there the finder can't
+  tell the two apart; without that line in the tip it can, and the key
+  is exact. Hidden until ticked
   under ⚙️ → Optional cards; unticked, the shortcut does nothing. Replaces the standalone Langkey Finder extension.
 - **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
   on every page load of a BNS site, OFF by default. Both post-signup pages
