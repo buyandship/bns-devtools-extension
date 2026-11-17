@@ -1,5 +1,5 @@
-// E2E check for the two cards that start hidden (Localhost Accounts, WP
-// Editor): each is shown by ticking it under ⚙️ → Optional cards, still
+// E2E check for the three cards that start hidden (Localhost Accounts, WP
+// Editor, Langkey Finder): each is shown by ticking it under ⚙️ → Optional cards, still
 // shown when the popup reopens, and hidden again once unticked. Developer
 // options hold no card now, so only the unlock is checked: 7 taps on the
 // version show the group, it survives a reopen, and "turn off" hides it.
@@ -35,7 +35,9 @@ const { chromium } = require("playwright");
       popup.waitForFunction(() => !document.body.classList.contains("preload"));
     const shown = () =>
       popup.evaluate(() =>
-        ["acct", "wpe"].filter((id) => !document.getElementById(id).hidden),
+        ["acct", "wpe", "lk"].filter(
+          (id) => !document.getElementById(id).hidden,
+        ),
       );
 
     await ready();
@@ -44,7 +46,8 @@ const { chromium } = require("playwright");
     await popup.click("#set-accts");
     const ticked = await shown();
     await popup.click("#set-wpe");
-    const both = await shown();
+    await popup.click("#set-lk");
+    const all = await shown();
     const reopen = async () => {
       await popup.reload();
       await ready();
@@ -71,7 +74,7 @@ const { chromium } = require("playwright");
       JSON.stringify({
         fresh,
         ticked,
-        both,
+        all,
         reopened,
         unticked,
         reopenedAgain,
@@ -81,11 +84,11 @@ const { chromium } = require("playwright");
     const ok =
       fresh.length === 0 &&
       ticked.join() === "acct" &&
-      both.join() === "acct,wpe" &&
-      reopened.join() === "acct,wpe" &&
+      all.join() === "acct,wpe,lk" &&
+      reopened.join() === "acct,wpe,lk" &&
       [devFresh, devOn, devKept, devOff].join() === "false,true,true,false" &&
-      unticked.join() === "acct" &&
-      reopenedAgain.join() === "acct";
+      unticked.join() === "acct,lk" &&
+      reopenedAgain.join() === "acct,lk";
     console.log(ok ? "PASS" : "FAIL: a hidden card didn't follow its rule");
     process.exitCode = ok ? 0 : 1;
   } finally {

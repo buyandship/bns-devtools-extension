@@ -160,6 +160,8 @@ runIncognitoTest(
     await sitePage.waitForSelector("#title");
 
     // --- the card reads the page and opens the panel on the incognito tab
+    // (an optional card: ticked under ⚙️ first)
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: true }));
     let popup = await openPopup();
     const status = await until("card status line", () =>
       popup.evaluate(`document.querySelector("#lk-summary").textContent`),
@@ -176,8 +178,8 @@ runIncognitoTest(
       `document.querySelector("#lk-key").textContent + " | " + document.querySelector("#lk-rebind").textContent`,
     );
     check(
-      "the card shows the shortcut as Chrome has it, and the way to change it",
-      !!bound && shown === `${bound} | Change in Chrome ↗`,
+      "no key is bound by default, and the card says so and where to set one",
+      !bound && shown === "not set | Set in Chrome ↗",
       shown,
     );
     // the button is in the summary row: it works with the card folded
@@ -431,17 +433,29 @@ runIncognitoTest(
         !(await tagged()),
     );
 
-    // --- the shortcut's path: bg.js toggleLangkey, in the popup's theme ----
+    // --- the shortcut's path: bg.js langkeyCommand, in the popup's theme ---
     const [{ id: tabId }] = await ext.evaluate(
       (windowId) => chrome.tabs.query({ windowId }),
       win.id,
     );
-    await ext.evaluate(() => chrome.storage.local.set({ theme: "dark" }));
-    const opened = await (
-      await worker()
-    ).evaluate((id) => toggleLangkey(id), tabId);
+    const shortcut = async () =>
+      (await worker()).evaluate(
+        (id) => chrome.tabs.get(id).then(langkeyCommand),
+        tabId,
+      );
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: false }));
+    const off = await shortcut();
     check(
-      "toggleLangkey opens the panel, in the popup's theme",
+      "with the card unticked, the shortcut does nothing",
+      off === null && (await sitePage.locator("#__bns_langkey").count()) === 0,
+      JSON.stringify(off),
+    );
+    await ext.evaluate(() =>
+      chrome.storage.local.set({ showLangkey: true, theme: "dark" }),
+    );
+    const opened = await shortcut();
+    check(
+      "the shortcut opens the panel, in the popup's theme",
       opened?.open === true &&
         (await sitePage
           .locator("#__bns_langkey")
@@ -501,6 +515,26 @@ runIncognitoTest(
       "…and it does",
       (await sitePage.locator("#__bns_langkey").count()) === 0,
     );
+    // unticking the card turns the tool off: an open finder closes, and
+    // none opens where none was up
+    const reopened = (await shortcut())?.open === true;
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: false }));
+    await until(
+      "panel closed by the untick",
+      async () => (await sitePage.locator("#__bns_langkey").count()) === 0,
+    ).catch(() => {});
+    const closedByUntick =
+      (await sitePage.locator("#__bns_langkey").count()) === 0;
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: true }));
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: false }));
+    await sleep(500);
+    check(
+      "unticking the card closes an open finder, and opens none",
+      reopened &&
+        closedByUntick &&
+        (await sitePage.locator("#__bns_langkey").count()) === 0,
+    );
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: true }));
 
     // --- off the member centre the card is a locked row --------------------
     await sitePage.goto(SITE);

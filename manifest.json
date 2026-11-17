@@ -27,10 +27,6 @@
   },
   "commands": {
     "toggle-langkey": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+L",
-        "mac": "Command+Shift+L"
-      },
       "description": "Open or close the Langkey Finder"
     }
   },

@@ -752,9 +752,9 @@ async function initLangkey() {
     $("#lk-summary").textContent = "MCR pages only";
     return lockCard($("#lk"));
   }
-  // The shortcut is Chrome's to hold: shown as Chrome has it — nothing, if
-  // another extension had the suggested key first — with the way to its
-  // page, the only place it can be changed.
+  // The shortcut is Chrome's to hold: shown as Chrome has it — nothing
+  // until the user sets one (the manifest suggests no key) — with the way
+  // to its page, the only place it can be set.
   const shortcut = (await chrome.commands.getAll()).find(
     (c) => c.name === "toggle-langkey",
   )?.shortcut;
@@ -844,9 +844,10 @@ async function initTheme() {
 
 // --- Settings menu (⚙️ in the header): popup-wide config, not per-site ---
 // Not locked off BNS sites: these change the extension, not the tab.
-// Two cards are hidden until ticked here (most people never sign localhost
-// in or edit WordPress pages): Localhost Accounts and WP Editor, both
-// under Optional cards. Developer options (unlocked Android-style — tap
+// Three cards are hidden until ticked here, under Optional cards:
+// Localhost Accounts and WP Editor (most people never sign localhost in or
+// edit WordPress pages), and Langkey Finder (only for those who work on
+// MCR's translations). Developer options (unlocked Android-style — tap
 // the version 7 times) hold no card for now; the group is kept for ones
 // not ready for everyone.
 async function initSettings() {
@@ -857,6 +858,7 @@ async function initSettings() {
       devMode: false,
       showAccounts: false,
       showWpe: false,
+      showLangkey: false,
     }),
     chrome.declarativeNetRequest.getEnabledRulesets(),
     siteReady,
@@ -866,11 +868,13 @@ async function initSettings() {
   function render() {
     $("#acct").hidden = !s.showAccounts;
     $("#wpe").hidden = !s.showWpe;
+    $("#lk").hidden = !s.showLangkey;
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
     $("#set-ob").checked = s.onboarding;
     $("#set-accts").checked = s.showAccounts;
     $("#set-wpe").checked = s.showWpe;
+    $("#set-lk").checked = s.showLangkey;
     $("#dev-group").hidden = !s.devMode;
   }
   async function save(patch) {
@@ -942,6 +946,7 @@ async function initSettings() {
   };
   $("#set-accts").onchange = tickCard("showAccounts", $("#acct"));
   $("#set-wpe").onchange = tickCard("showWpe", $("#wpe"));
+  $("#set-lk").onchange = tickCard("showLangkey", $("#lk"));
   // like Android, turning developer options off resets what they enabled:
   // a card added to the group gets its show* key cleared here too
   $("#dev-off").onclick = () => save({ devMode: false });

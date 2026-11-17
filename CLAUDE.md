@@ -139,7 +139,8 @@ new features slot in without redesign.
   `site-scope.js`, tested by `test_site_scope.js`.
 - The **Langkey Finder** card (designed 2026-11-12, replacing a
   colleague's standalone extension) is the fourth action card: no toggle,
-  absent from `renderHero()`, visible by default. It finds the i18n key
+  absent from `renderHero()`, hidden until ticked under ⚙️ Optional cards
+  (user call 2026-11-13). It finds the i18n key
   behind text on a member-centre page (`isMcrPath`, `site-scope.js`; the
   2024 storefront uses a different i18n library and was left out until
   asked). The tool is a **panel on the page**, the card only its launcher
@@ -164,12 +165,14 @@ new features slot in without redesign.
     on every BNS page; don't bring it back unasked.
   - **The shortcut is Chrome's command and is changed on Chrome's page**:
     an extension can't rebind its own. The card shows the binding Chrome
-    actually holds ("not set" when another extension had the suggested
-    key first) and links to `chrome://extensions/shortcuts`. Recording a
+    actually holds and links to `chrome://extensions/shortcuts`. Recording a
     combo in our own UI was prototyped and dropped: it needs a keydown
     listener on every BNS page, is heard only while the page has focus,
     and can't take a combo Chrome already owns. Never print the combo as
     fixed text.
+    No key is bound by default — the manifest has no `suggested_key`
+    (user call 2026-11-13): the card is off by default, and a bound key
+    that does nothing still takes it from other extensions.
   - **The extension ships no key or route data** (user call 2026-11-12):
     the keys are the page's own vue-i18n, the pages a file the page's own
     build serves (next point). The standalone carried a static key → route
@@ -268,10 +271,13 @@ new features slot in without redesign.
   `onboarding.js` only while it's on instead of a manifest content script
   reading the switch — WordPress `/onboarding2/` checks the flag during
   HTML parse and an async storage read lost every time, measured 2026-11),
-  the **Optional cards** checklist, and **developer options**. Two cards
+  the **Optional cards** checklist, and **developer options**. Three cards
   are hidden until ticked under Optional cards (most people never sign
-  localhost in or edit WordPress pages): Localhost Accounts (since
-  2026-11-11) and WP Editor (user call 2026-11-12). Both used to sit
+  localhost in, edit WordPress pages or hunt i18n keys): Localhost
+  Accounts (since 2026-11-11), WP Editor (user call 2026-11-12) and
+  Langkey Finder (user call 2026-11-13; unticked, its shortcut does
+  nothing too — `langkeyCommand` in `bg.js` — and an open finder
+  closes). The first two used to sit
   behind developer options — unlocked Android-style by tapping the header
   version 7 times. That group holds no card now but is kept on purpose
   (user call 2026-11-12) for future cards not ready for everyone: such a
@@ -287,7 +293,7 @@ new features slot in without redesign.
   closes (it lands under the menu or below the fold). Both groups are
   clutter control, not access control. `initSettings` in `popup.js`; its state is
   `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` /
-  `showWpe` in `chrome.storage.local`. A row's explainer is an ⓘ after its
+  `showWpe` / `showLangkey` in `chrome.storage.local`. A row's explainer is an ⓘ after its
   name, like the cards'. No off-state markers (no dot on ⚙️, no warning
   line) — removed 2026-11 as noise for deliberate choices.
 - An ⓘ's text is its `title` in `popup.html`; `initTips` in `popup.js`

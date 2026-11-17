@@ -624,22 +624,34 @@ async function toggleLangkey(tabId) {
   });
   return result;
 }
-// The theme is read once at open, so a pick in the popup's toggle is pushed
-// to every finder already up. `?.` twice: a page may hold no finder, or
-// one injected before this method existed (the first copy stays).
-chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== "local" || !changes.theme) return;
+// Runs func in every member-centre tab, where a finder may be up.
+async function eachFinder(func, args = []) {
   for (const tab of await chrome.tabs.query({})) {
     if (!onMcr(tab)) continue;
     chrome.scripting
-      .executeScript({
-        target: { tabId: tab.id },
-        world: "MAIN",
-        func: (theme) => window.__bnsLangkey?.theme?.(theme),
-        args: [changes.theme.newValue ?? "system"],
-      })
+      .executeScript({ target: { tabId: tab.id }, world: "MAIN", func, args })
       .catch(() => {}); // a discarded or still-loading tab: nothing is up
   }
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  // The theme is read once at open, so a pick in the popup's toggle is
+  // pushed to every finder already up. `?.` twice: a page may hold no
+  // finder, or one injected before this method existed (the first copy
+  // stays).
+  if (changes.theme)
+    eachFinder(
+      (theme) => window.__bnsLangkey?.theme?.(theme),
+      [changes.theme.newValue ?? "system"],
+    );
+  // Unticking the card turns the tool off, so a finder left up goes too:
+  // the shortcut could no longer close it. toggle() opens one when none is
+  // up, hence the check for the panel first.
+  if (changes.showLangkey && !changes.showLangkey.newValue)
+    eachFinder(() => {
+      if (document.getElementById("__bns_langkey"))
+        window.__bnsLangkey?.toggle();
+    });
 });
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg?.langkey) return;
@@ -661,9 +673,15 @@ function onMcr(tab) {
 // there): an extension can't rebind its command, and a keydown listener of
 // ours — prototyped 2026-11-12, branch prototype/langkey-open — is heard
 // only while the page has focus and has to sit on every BNS page.
+// The shortcut is dead while the card is unticked under ⚙️ Optional cards
+// (user call 2026-11-13): hiding the card turns the tool off. Chrome keeps
+// the binding either way; an extension can't unbind its own command.
+async function langkeyCommand(tab) {
+  const { showLangkey } = await chrome.storage.local.get("showLangkey");
+  return showLangkey && onMcr(tab) ? toggleLangkey(tab.id) : null;
+}
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command === "toggle-langkey" && onMcr(tab))
-    toggleLangkey(tab.id).catch(console.error);
+  if (command === "toggle-langkey") langkeyCommand(tab).catch(console.error);
 });
 
 // Debug trace: logs every Basic Auth rule match (injections AND exclusions)

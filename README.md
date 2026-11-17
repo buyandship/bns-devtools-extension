@@ -74,9 +74,9 @@ simple on/off settings:
   it's an action, not a state.
 - **Langkey Finder** — finds the i18n key behind text on a member-centre
   (MCR, bns-web-member) page. The **Open** button in the card's row (it
-  works with the card folded) or the shortcut — `⌘⇧L` / `Ctrl+Shift+L`
-  unless Chrome has it otherwise; the card shows the real binding and links
-  to `chrome://extensions/shortcuts` to change it — opens a draggable panel
+  works with the card folded) or the shortcut — no key until you set one;
+  the card shows the binding and links to `chrome://extensions/shortcuts`
+  to set it — opens a draggable panel
   on the page, ready to pick: click a text to get
   its key (it tells identical texts apart — six keys read "Cancel"). Or type
   the text you see (a `{placeholder}` matches whatever was put in it), or
@@ -100,9 +100,8 @@ simple on/off settings:
   a build from before bns-web-member wrote one, the panel works without
   page tags and without Page code. Not listed: text translated before the panel
   opened and never since (a toast, a string made once at load) — a pick
-  on it falls back to messages that read the same. If the card's shortcut
-  reads "not set", another extension had the key first: set one from the
-  card. Replaces the standalone Langkey Finder extension.
+  on it falls back to messages that read the same. Hidden until ticked
+  under ⚙️ → Optional cards; unticked, the shortcut does nothing. Replaces the standalone Langkey Finder extension.
 - **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
   on every page load of a BNS site, OFF by default. Both post-signup pages
   — bns-web-revamp2024's `/onboarding` and WordPress `/onboarding2/` —

@@ -33,6 +33,7 @@ const stub = ({ scheme, rules }) => {
     accounts: [{ email: "qa@example.com", password: "x" }],
     showAccounts: true,
     showWpe: true,
+    showLangkey: true,
     devMode: true,
   };
   const get = async (d) =>
