@@ -196,6 +196,18 @@ runIncognitoTest(
     // the panel lives in an open shadow root; Playwright's CSS pierces it
     const panel = (sel) => sitePage.locator(`#__bns_langkey ${sel}`);
     const keys = () => panel(".lk-key").allTextContents();
+    // the hovered row's box is around this element of the page
+    const boxedAround = (sel) =>
+      until("a box on the page", async () => {
+        const box = await panel(".lk-box").first().boundingBox();
+        const at = await sitePage.locator(sel).boundingBox();
+        return (
+          box &&
+          box.x <= at.x &&
+          box.y <= at.y &&
+          box.x + box.width >= at.x + at.width
+        );
+      }).catch(() => false);
     const sorted = (a) => [...a].sort().join(" ");
 
     sitePage.on("pageerror", (e) => console.log("PAGE ERROR:", e.message));
@@ -333,6 +345,12 @@ runIncognitoTest(
         (await panel(".lk-note").textContent()).includes("matched by text"),
       `${await keys()} · ${await panel(".lk-note").textContent()}`,
     );
+    await panel(".lk-row").hover();
+    check(
+      "a key matched by text boxes the text that was picked",
+      await boxedAround("#plain"),
+    );
+    await sitePage.mouse.move(5, 5);
     check(
       "a pick that lands clears the search typed before it",
       (await panel(".lk-q").inputValue()) === "",
@@ -468,17 +486,10 @@ runIncognitoTest(
 
     // --- the list follows the page ---------------------------------------
     await panel(".lk-row").filter({ hasText: "page_title" }).hover();
-    const boxed = await until("a box on the page", async () => {
-      const box = await panel(".lk-box").first().boundingBox();
-      const title = await sitePage.locator("#title").boundingBox();
-      return (
-        box &&
-        box.x <= title.x &&
-        box.y <= title.y &&
-        box.x + box.width >= title.x + title.width
-      );
-    }).catch(() => false);
-    check("hovering a key boxes its text on the page", boxed);
+    check(
+      "hovering a key boxes its text on the page",
+      await boxedAround("#title"),
+    );
     await sitePage.mouse.move(5, 5);
     check(
       "the box goes when the row is left",

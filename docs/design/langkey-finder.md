@@ -104,6 +104,17 @@ in goes through.
   `v-html` made of two messages (MCR's Facebook-sharing terms). An element with its own shadow tree (the How-it-works
   views, WordPress HTML) has no key; the climb for icons stops at it.
   Test fixtures need all of these, listening the way MCR does.
+- **A "matched by text" answer is a list of guesses, and every row of it
+  boxes the text that was picked** (user call 2026-11-17). Text
+  translated in `setup()` before the finder opened (MCR's shipment tab
+  labels) has no tag, and nothing left on the page says which of the
+  same-reading keys made it. By their own output, only a key translated
+  meanwhile had a box, and for another key's text: MCR translates every
+  status label per order card and shows one. The exact key was within
+  reach — re-mounting the app's tree during the pick re-runs `setup()`
+  under the tags (`#app._vnode.component`, a new `subTree.key`,
+  `update()`; it worked on production Vue 3.5) — and left out: it resets
+  the page twice per pick and rests on three Vue internals.
 - Esc cancels a pick and leaves the panel. MCR's dialogs close on Esc
   coming _up_ (`OverlayHandler.ts`, `keyup` on document), so both the
   keydown and the keyup after it are stopped, in the search box too;

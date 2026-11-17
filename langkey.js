@@ -835,17 +835,25 @@
     }
 
     // Where a listed key is on the page: boxes around what it rendered.
+    // The rows of a by-text answer are guesses at one text, the one picked,
+    // and none of them was seen rendering it: each boxes that text instead.
     // ponytail: a v-html message with markup spans several text nodes and
     // gets no box; match on the element's textContent if that's missed
     let boxes = [];
     function locate(k) {
       for (const b of boxes) b.remove();
       boxes = [];
-      const needle = k && rendered.get(k)?.trim();
-      if (!needle) return;
-      const found = pageTexts()
-        .filter(([, t]) => t.includes(needle))
-        .map(([e]) => e);
+      if (!k) return;
+      let found;
+      if (picked?.by === "text") found = [picked.node];
+      else {
+        const needle = rendered.get(k)?.trim();
+        found = needle
+          ? pageTexts()
+              .filter(([, t]) => t.includes(needle))
+              .map(([e]) => e)
+          : [];
+      }
       for (const e of found.slice(0, 12)) {
         const r = e.getBoundingClientRect();
         if (!r.width) continue; // not displayed
