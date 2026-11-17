@@ -18,7 +18,7 @@ const RULES = fs.readFileSync(path.join(__dirname, "rules.json"), "utf8");
 const FLOOR = 4.5;
 
 // documented exception: white on --orange #f97316 is 2.80:1 and the accent is
-// pinned by CLAUDE.md, so anything painted on it is excluded by design
+// pinned by docs/design/popup.md, so anything painted on it is excluded by design
 const BRAND = "rgb(249, 115, 22)";
 
 // enough of chrome.* for popup.js to reach the end of its init; the card
