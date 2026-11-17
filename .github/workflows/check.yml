@@ -1,0 +1,23 @@
+name: Check
+
+# The pre-commit hook's gate (.githooks/pre-commit), for commits made without
+# it: formatting, lint and the tests that need no browser.
+on: push
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # ponytail: no Chromium, so no e2e — the same line release.yml draws
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+
+      - run: npm run check

@@ -1,0 +1,10 @@
+#!/bin/sh
+# The gate CI runs too (.github/workflows/check.yml). `npm install` switches
+# this folder on (package.json "prepare").
+# ponytail: checks the working tree, not the index — lint-staged if partly
+# staged commits start slipping through
+if [ ! -x node_modules/.bin/prettier ]; then
+  echo "pre-commit: no node_modules here. Run npm install, or symlink node_modules into this worktree." >&2
+  exit 1
+fi
+exec npm run -s check

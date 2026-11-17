@@ -327,13 +327,20 @@ forwards it to a production host, or (b) the request carries its own
 
 ## Test
 
+- `npm run check` — Prettier, quick-lint-js on the extension's scripts
+  (`quick-lint-js.config` lists the globals they share), and the tests
+  that need no browser (`npm run test:unit`). The pre-commit hook
+  (`.githooks/`, switched on by `npm install`) and CI
+  (`.github/workflows/check.yml`, every push) both run it.
 - `node test_rules.js` — validates `rules.json` after any edit.
 - `node test_site_scope.js` — checks `site-scope.js` host matching against
   `manifest.json` `host_permissions` and the `rules.json` `regexFilter`s.
-- `node test_event_console.js` — end-to-end check of the Event Console in
+- `node test_event_console.js` (also run by `npm run test:e2e`) —
+  end-to-end check of the Event Console in
   headless Chromium (replays the web repos' `document.dispatchEvent`
   pattern).
-- `node test_build_version.js` — end-to-end check of the Build Version
+- `node test_build_version.js` (also run by `npm run test:e2e`) —
+  end-to-end check of the Build Version
   badge in headless Chromium (fixture served on a storefront URL via
   route interception).
 - `npm run test:e2e` (`node test_incognito_ab.e2e.js`) — end-to-end check
