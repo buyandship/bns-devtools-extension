@@ -280,12 +280,18 @@ runIncognitoTest(
         (await copied()) === soFar,
       `${await keys()} · copied ${await copied()}`,
     );
+    await panel(".lk-q").fill("blog"); // a search left in the box
     await pick("#plain");
     check(
       "text that never passed vue-i18n falls back to messages that read the same",
       (await keys()).join() === "unused_key" &&
         (await panel(".lk-note").textContent()).includes("matched by text"),
       `${await keys()} · ${await panel(".lk-note").textContent()}`,
+    );
+    check(
+      "a pick that lands clears the search typed before it",
+      (await panel(".lk-q").inputValue()) === "",
+      await panel(".lk-q").inputValue(),
     );
     // a text that is no message: the pick stays on; Esc ends it, and only it
     await startPick();
@@ -314,6 +320,15 @@ runIncognitoTest(
       "typing the text on screen finds the placeholder message",
       (await keys()).join() === "greeting",
       `${await keys()}`,
+    );
+    await startPick();
+    await sitePage.keyboard.press("Escape");
+    await until("Esc to end the pick", async () => !(await tagged()));
+    check(
+      "a cancelled pick keeps the typed search",
+      (await panel(".lk-q").inputValue()) === "Hi Angus" &&
+        (await keys()).join() === "greeting",
+      `${await panel(".lk-q").inputValue()} · ${await keys()}`,
     );
     await panel(".lk-q").fill("never");
     check(

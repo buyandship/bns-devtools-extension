@@ -618,6 +618,9 @@
     // a pick's answer: the key(s) in place of the list, copied straight
     // away when there is one (the click is a user gesture)
     function answer(at) {
+      // the answer isn't filtered by the search box, so text left there
+      // would read as what was searched for; a cancelled pick keeps it
+      q.value = "";
       show({ pick: at });
       if (at.rows.length === 1 && at.by === "tag")
         copy(at.rows[0][0], list.firstElementChild);

@@ -155,7 +155,10 @@ new features slot in without redesign.
     summary row (`.row-go`), where a state card has its switch, so it
     works folded (over: in the body / in the header) — an action card
     with one launcher puts it there. Opening **lands on a pick** (over:
-    the list), which typing in the search box ends. A right-click menu
+    the list), which typing in the search box ends. A pick that lands
+    clears the search box in turn (user call 2026-11-13: the answer isn't
+    filtered by it, so text left there read as what was searched for); a
+    cancelled pick keeps it. A right-click menu
     item, **Find langkey of this text**, shipped briefly and was removed
     before release (user call 2026-11-13) along with its content script
     on every BNS page; don't bring it back unasked.
