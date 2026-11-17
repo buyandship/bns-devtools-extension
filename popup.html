@@ -60,8 +60,11 @@
         --ok-bg: rgba(52, 211, 153, 0.08);
         --ok-border: rgba(52, 211, 153, 0.44);
         --shadow: none;
-        /* native parts (the reserved scrollbar gutter) follow the theme;
-           without it the gutter paints white beside the dark cards */
+        /* native parts (the scrollbar) follow the theme; without it the
+           scrollbar paints white beside the dark cards. No
+           scrollbar-gutter: Chrome 157 sizes the popup without it (149
+           still counted it), so the gutter came out of the 360px and
+           clipped the cards' right border under always-on scrollbars */
         color-scheme: dark;
       }
       @media (prefers-color-scheme: light) {
@@ -129,11 +132,6 @@
       * {
         box-sizing: border-box;
         margin: 0;
-      }
-      html {
-        /* reserve the scrollbar strip so content doesn't jump when the
-           popup grows enough to scroll */
-        scrollbar-gutter: stable;
       }
       body {
         width: 360px;

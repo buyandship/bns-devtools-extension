@@ -80,8 +80,7 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
   for (const scheme of ["light", "dark"]) {
     const page = await browser.newPage({
       colorScheme: scheme,
-      // wider than the 360px body: popup.html's scrollbar-gutter reserves a
-      // strip inside the viewport, which clipped the cards' right edge
+      // anything at least as wide as the 360px body
       viewport: { width: 400, height: 1200 },
       deviceScaleFactor: 3,
     });
