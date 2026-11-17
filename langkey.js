@@ -8,7 +8,7 @@
   // While picking, every translation carries its key's index as a run of
   // zero-width characters: U+FEFF, then six base-4 digits (4096 keys; MCR
   // has ~1,800). It is the only way to tell six identical "Cancel"s apart
-  // (584 keys share their text with another, measured 2026-11).
+  // (584 keys share their text with another, measured).
   const DIGITS = ["\u200B", "\u200C", "\u200D", "\u2060"];
   const TAG = /\uFEFF([\u200B\u200C\u200D\u2060]{6})/g;
   const tagFor = (i) =>
@@ -92,7 +92,7 @@
     --code: #374151; --grip-hover: rgba(0,0,0,.04); --green: #059669;
     --warn: #b91c1c; --hid: #626a79; --scheme: light;`;
   // --hid is the panel's own: a hidden row's text. Light's --dimmer sat too
-  // close to its --code to tell the rows apart (user call 2026-11-13), so
+  // close to its --code to tell the rows apart (user call), so
   // light goes to the palest grey that still holds 4.5:1 on a hovered row.
   // Tokens sit on :host so the pick layer (outside the panel) gets them
   // too; the theme is the host's data-theme, as on the popup's <html>.
@@ -176,7 +176,7 @@
     .lk-said.err { color: var(--warn); }
     /* the pages a key is on, as tags under it. Colour carries one meaning,
        the popup's "the tab is here" orange: links were green at first and
-       read as "this page" (user report 2026-11-13) — a link has an arrow */
+       read as "this page" (user report) — a link has an arrow */
     .lk-tags { font: 11px/1.4 ui-monospace, Menlo, monospace;
       margin-top: 1px; word-break: break-all; }
     .lk-tag { display: inline-block; margin: 3px 4px 0 0; padding: 1px 6px;
@@ -187,7 +187,7 @@
       border-color: var(--orange); font-weight: 700; }
     .lk-empty { padding: 14px 12px; font-size: 12px; color: var(--dimmer); }
     /* rendered into something hidden (a closed dialog): listed, set apart */
-    /* italic too: AA caps how pale light's grey can go (user call 2026-11-13) */
+    /* italic too: AA caps how pale light's grey can go (user call) */
     .lk-row.hid .lk-key, .lk-row.hid .lk-text { color: var(--hid);
       font-style: italic; }
     .lk-row.hid .lk-key::after { content: " · hidden"; }
@@ -230,8 +230,8 @@
     const rendered = new Map(); // key → its output, since the last refresh
     const index = new Map(flat.map(([k], i) => [k, i]));
     // A pick is on: every translation carries its tag, for the whole pick.
-    // Tagging only the pick's first render pass was tried (review
-    // 2026-11-12) and undone: a component that re-renders by itself — MCR's
+    // Tagging only the pick's first render pass was tried in
+    // review and undone: a component that re-renders by itself — MCR's
     // countdowns do, every second — came back untagged, and its identical
     // texts could no longer be told apart. The price of the whole pick: a
     // string the app translates in code meanwhile (a toast) keeps its tag.
@@ -276,7 +276,7 @@
     // change): that only redraws the list, for its "hidden" marks.
     // Gone, not moved: a carousel's loop re-inserts its slides (Swiper on
     // /account, every 3s), and a move makes nothing stale.
-    // Not a debounce (it was until the 2026-11-17 review): a page that keeps
+    // Not a debounce (it was until a review): a page that keeps
     // removing elements pushed it back for good. And at most one a second:
     // each is a re-render of the whole app.
     let staleTimer;
@@ -407,7 +407,7 @@
           false,
           parts.slice(6).map((p) => p.label),
         ]);
-      // "shared" is the user's word for it (2026-11-13); "app shell" was
+      // "shared" is the user's word for it; "app shell" was
       // developer language
       if (sharedKey(k)) tags.push(["shared", null, false, SHARED_TIP]);
       else if (pages.data.sharedLikely.has(k))
@@ -582,7 +582,7 @@
     // along wherever the app takes a translation (MCR passes four
     // URL-valued keys to window.open), and the veil swallows every click
     // meanwhile.
-    // Opening the panel starts one (chosen 2026-11-12, branch
+    // Opening the panel starts one (chosen on branch
     // prototype/langkey-open): "what is this text" is why it gets opened,
     // and the panel stays usable above the veil for everything else.
     const ATTRS = ["placeholder", "title", "aria-label", "alt", "value"];
@@ -599,7 +599,7 @@
     // ends the whole message, outside it — in the v-html element's own text,
     // right after the message. So the part clicked belongs to the message
     // whose tag is the first one after it there. By place, not by words;
-    // by words it went wrong twice (review 2026-11-17). "The message's
+    // by words it went wrong twice in review. "The message's
     // words include the click's" gave untranslated text nearby — a number,
     // "days" — that message's key; "the element's whole text is the
     // message's" lost a v-html made of two messages (MCR's Facebook-sharing

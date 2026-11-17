@@ -26,7 +26,7 @@ const MCR = "account/v2020/account";
 // dialog's and the other route's keys aren't rendered at first, and
 // unused_key never is — its text is on the page hardcoded, as a toast's
 // would be (a separate Vue app handed a finished string).
-// The page listens the way MCR does (review 2026-11-17: the finder passed
+// The page listens the way MCR does (found in review: the finder passed
 // against a fixture with no listeners of its own and failed on MCR): the
 // dialog closes on Esc coming UP, on document (OverlayHandler.ts); the menu
 // closes on any click outside it, heard on window in the capture phase

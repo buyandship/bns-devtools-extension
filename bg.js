@@ -673,10 +673,10 @@ function onMcr(tab) {
 // The shortcut is Chrome's own command, rebound at
 // chrome://extensions/shortcuts (the card shows the binding and links
 // there): an extension can't rebind its command, and a keydown listener of
-// ours — prototyped 2026-11-12, branch prototype/langkey-open — is heard
+// ours — prototyped on branch prototype/langkey-open — is heard
 // only while the page has focus and has to sit on every BNS page.
 // The shortcut is dead while the card is unticked under ⚙️ Optional cards
-// (user call 2026-11-13): hiding the card turns the tool off. Chrome keeps
+// (user call): hiding the card turns the tool off. Chrome keeps
 // the binding either way; an extension can't unbind its own command.
 async function langkeyCommand(tab) {
   const { showLangkey } = await chrome.storage.local.get("showLangkey");

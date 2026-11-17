@@ -10,7 +10,7 @@
 // knows the route in front. The file says "can show", not "does show" — a
 // branch the page never takes counts.
 //
-// Until 2026-11-13 this read the answer out of the running bundle instead:
+// This used to read the answer out of the running bundle instead:
 // Vite's preload table, minified imports and route table, a Vue internal,
 // and a fetch of every chunk (141 of them, some of which stalled). It
 // needed nothing from bns-web-member and was patched three times in its
