@@ -261,7 +261,9 @@
     // mergeLocaleMessage does not — measured against vue-i18n 11.4.)
     const rerender = () =>
       i18n.setLocaleMessage(locale, { ...i18n.getLocaleMessage(locale) });
+    let refreshedAt = 0;
     function refresh() {
+      refreshedAt = Date.now();
       rendered.clear();
       rerender();
     }
@@ -272,14 +274,24 @@
     // refresh itself removes nothing (same output, no DOM change).
     // Anything else may have shown or hidden something (v-show is a style
     // change): that only redraws the list, for its "hidden" marks.
+    // Gone, not moved: a carousel's loop re-inserts its slides (Swiper on
+    // /account, every 3s), and a move makes nothing stale.
+    // Not a debounce (it was until the 2026-11-17 review): a page that keeps
+    // removing elements pushed it back for good. And at most one a second:
+    // each is a re-render of the whole app.
     let staleTimer;
     const watcher = new MutationObserver((records) => {
-      if (
-        !records.some((r) => [...r.removedNodes].some((n) => n.nodeType === 1))
-      )
-        return changed();
-      clearTimeout(staleTimer);
-      staleTimer = setTimeout(refresh, 200);
+      const gone = records.some((r) =>
+        [...r.removedNodes].some((n) => n.nodeType === 1 && !n.isConnected),
+      );
+      if (!gone) return changed();
+      staleTimer ??= setTimeout(
+        () => {
+          staleTimer = null;
+          refresh();
+        },
+        Math.max(200, refreshedAt + 1000 - Date.now()),
+      );
     });
     watcher.observe(document.body, {
       childList: true,
@@ -484,6 +496,7 @@
       render();
     };
 
+    const LIMIT = 200; // rows drawn; the note says when a list is cut
     function render() {
       const ql = q.value.trim().toLowerCase();
       const on = flat.filter(([k]) => rendered.has(k));
@@ -522,7 +535,7 @@
         return fill(picked.rows); // a pick's answer, in place of the list
       }
       note.textContent = ql
-        ? `${rows.length} match${rows.length === 1 ? "" : "es"}${rows.length > 200 ? ", first 200 shown" : ""}. `
+        ? `${rows.length} match${rows.length === 1 ? "" : "es"}. `
         : tab === "page"
           ? `Rendered on this page right now. Hover a key to see where, click to copy it.${hid.size ? " Greyed keys are in something hidden, like a closed dialog." : ""}`
           : tab === "code"
@@ -534,12 +547,16 @@
         tab === "page" && ql
           ? flat.filter((r) => !rendered.has(r[0]) && hit(r, ql)).length
           : 0;
+      if (rows.length > LIMIT)
+        note.append(
+          ` First ${LIMIT} of ${rows.length.toLocaleString()} shown${ql ? "" : " — type to narrow them down"}. `,
+        );
       if (elsewhere)
         note.append(
           link(`${elsewhere} more not on this page`, () => show({ to: "all" })),
         );
       fill(
-        rows.slice(0, 200),
+        rows.slice(0, LIMIT),
         ql || tab === "all"
           ? "Nothing matches."
           : tab === "code"
@@ -578,6 +595,39 @@
           ),
         ),
       ].map((i) => flat[i]);
+    // A link or bold part of a v-html message has no tag of its own: the tag
+    // ends the whole message, outside it — in the v-html element's own text,
+    // right after the message. So the part clicked belongs to the message
+    // whose tag is the first one after it there. By place, not by words;
+    // by words it went wrong twice (review 2026-11-17). "The message's
+    // words include the click's" gave untranslated text nearby — a number,
+    // "days" — that message's key; "the element's whole text is the
+    // message's" lost a v-html made of two messages (MCR's Facebook-sharing
+    // terms). The words are still checked, as a guard on top.
+    // ponytail: entities aren't decoded (&amp; ≠ &); no MCR message has one
+    const shown = (s) =>
+      untag(s.replace(/<[^>]+>/g, ""))
+        .replace(/\s+/g, " ")
+        .trim();
+    function inMarkup(node, text) {
+      for (
+        let at = node, up = at.parentElement;
+        up && up !== document.body;
+        at = up, up = up.parentElement
+      ) {
+        if (!keysIn(up).length) continue;
+        for (let n = at.nextSibling; n; n = n.nextSibling) {
+          const [i] = n.nodeType === 3 ? tagsIn(n.nodeValue) : [];
+          if (i === undefined) continue;
+          const [k, v] = flat[i] ?? [];
+          return v?.includes("<") && shown(rendered.get(k) ?? v).includes(text)
+            ? [flat[i]]
+            : [];
+        }
+        return [];
+      }
+      return [];
+    }
     // what lies under the veil at (x, y)
     function under(veil, x, y) {
       veil.style.pointerEvents = "none";
@@ -587,10 +637,14 @@
       let rows = keysIn(node);
       // an icon inside a button has no text of its own: its key is on a
       // parent. Text of its own without a tag is just untranslated text —
-      // climbing from it would hand it a sibling's key.
+      // climbing from it would hand it a sibling's key. Nor from an element
+      // that draws its own shadow tree (MCR's How-it-works views, WordPress
+      // HTML): its text isn't the app's, and the climb handed it the drawer
+      // title's key.
       while (
         !rows.length &&
         !node.textContent.trim() &&
+        !node.shadowRoot &&
         node.parentElement &&
         node.parentElement !== document.body
       ) {
@@ -599,9 +653,9 @@
       }
       const text = untag(node.textContent).trim().replace(/\s+/g, " ");
       let by = "tag";
-      if (rows.length > 6)
-        rows = []; // a whole section, not a text
-      else if (!rows.length && text) {
+      if (rows.length > 6) return { node, rows: [], by, text }; // a section
+      if (!rows.length && text) rows = inMarkup(node, text);
+      if (!rows.length && text) {
         // never passed the hook (a toast's separate app, a string made at
         // setup): the messages that read exactly like it
         // ponytail: exact text only — an interpolated toast finds nothing;
@@ -661,8 +715,15 @@
         tip.style.top = `${e.clientY + 110 > innerHeight ? e.clientY - 70 : e.clientY + 18}px`;
       };
       veil.onmouseleave = () => (box.hidden = tip.hidden = true);
+      // Read as the button goes down, not on the click: MCR's dropdowns
+      // close on the click itself (vueuse onClickOutside, on window in the
+      // capture phase, so ahead of the veil), and what was under the cursor
+      // by then was the page beneath the menu — copied as the answer.
+      let pressed = null;
+      veil.onpointerdown = (e) => (pressed = under(veil, e.clientX, e.clientY));
       veil.onclick = (e) => {
-        const at = under(veil, e.clientX, e.clientY);
+        const at = pressed ?? under(veil, e.clientX, e.clientY);
+        pressed = null;
         if (!at?.rows.length) return; // no key there: keep picking
         stopPick();
         answer(at);
@@ -671,6 +732,7 @@
       const esc = (e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();
+        escDown = true;
         stopPick();
       };
       addEventListener("keydown", esc, true);
@@ -683,9 +745,38 @@
         tip.remove();
         tagging = false;
         rerender();
+        // after Vue has put the untagged texts back; not into a new pick
+        setTimeout(() => tagging || scrub());
         pickBtn.classList.remove("on");
         pickBtn.textContent = "🎯 Pick";
       };
+    }
+    // …and MCR closes them on the key coming up (OverlayHandler.ts listens
+    // for keyup on document), so the Esc that ended a pick is stopped on
+    // its way up too. For as long as the panel is open: the pick's own
+    // listener is gone by then.
+    let escDown = false;
+    const escUp = (e) => {
+      if (e.key !== "Escape" || !escDown) return;
+      escDown = false;
+      e.stopPropagation();
+    };
+    addEventListener("keyup", escUp, true);
+    // What a pick leaves behind: a component that mounted during it and
+    // translated in setup() (MCR's CouponCenterTabs) holds tagged strings
+    // no re-render reaches. Off the page they come; a remount brings them
+    // back, as a toast keeps its own (accepted).
+    function scrub() {
+      const clean = (s) => s.replace(TAG, "");
+      const walker = document.createTreeWalker(document.body, 4); // text
+      for (let n; (n = walker.nextNode());)
+        if (clean(n.nodeValue) !== n.nodeValue)
+          n.nodeValue = clean(n.nodeValue);
+      for (const e of document.querySelectorAll(ATTRS.map((a) => `[${a}]`)))
+        for (const a of ATTRS) {
+          const v = e.getAttribute(a);
+          if (v && clean(v) !== v) e.setAttribute(a, clean(v));
+        }
     }
     function stopPick() {
       endPick?.();
@@ -700,8 +791,9 @@
       stopPick();
       show();
     };
-    // the page's own keyboard shortcuts must not fire on typing here
-    q.onkeydown = (e) => e.stopPropagation();
+    // the page's own keyboard shortcuts must not fire on typing here —
+    // keyup too: that is where MCR's dialogs listen for Esc
+    q.onkeydown = q.onkeyup = (e) => e.stopPropagation();
     for (const b of root.querySelectorAll(".lk-tabs button"))
       b.onclick = () => show({ to: b.dataset.tab });
     $(".lk-x").onclick = () => close();
@@ -795,6 +887,7 @@
       clearTimeout(staleTimer);
       watcher.disconnect();
       clearTimeout(timer);
+      removeEventListener("keyup", escUp, true);
       i18n.setPostTranslationHandler(before);
       offRoute();
       host.remove();

@@ -622,7 +622,9 @@ async function toggleLangkey(tabId) {
     func: (theme) => window.__bnsLangkey.toggle(theme),
     args: [theme],
   });
-  return result;
+  // toggle() threw in the page (Chrome resolves with no result): an error
+  // the card can show, rather than a popup that closes on nothing
+  return result ?? { error: "the finder couldn't start — reload the page" };
 }
 // Runs func in every member-centre tab, where a finder may be up.
 async function eachFinder(func, args = []) {

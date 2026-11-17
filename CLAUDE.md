@@ -202,7 +202,10 @@ new features slot in without redesign.
     `mergeLocaleMessage` re-renders nothing, measured on 11.4). It
     refreshes when _elements_ leave the page; Vue swaps a text node on
     every text update, so counting those re-rendered the app on each tick
-    of a countdown. MCR's dialogs (`BasePopup`) stay mounted behind
+    of a countdown. Left, not moved (a carousel's loop re-inserts its
+    slides), and at most once a second, never a debounce: a page that
+    keeps removing elements pushed one back for good (review 2026-11-17).
+    MCR's dialogs (`BasePopup`) stay mounted behind
     `v-show` and translate their title while closed, so "rendered" includes
     every closed dialog: those rows are marked **hidden** and listed last
     (found by text, so a hidden key that reads like a visible one isn't
@@ -217,8 +220,29 @@ new features slot in without redesign.
     untagged, and their identical texts became ambiguous. Test fixtures
     need a component that re-renders on a timer. `<i18n-t>` hands the
     hook an array and throws unless it gets one back. Keep those
-    characters as `\u` escapes in source.
-  - Esc cancels a pick and leaves the panel (MCR's dialogs close on Esc);
+    characters as `\u` escapes in source. A component that mounts during
+    a pick and translates in `setup()` holds tagged strings no re-render
+    reaches: the pick's end strips them from the DOM (`scrub`); a remount
+    brings them back, accepted like the toast.
+  - **The pick has to survive the page's own listeners** (review
+    2026-11-17: it passed a fixture that had none and failed on MCR). The
+    click is read at `pointerdown`: MCR's dropdowns close on the click
+    itself (vueuse `onClickOutside`, on window in the capture phase, ahead
+    of the veil), and the page beneath the menu was copied as the answer.
+    The dropdown still closes, and the Pick button's own click closes it
+    too — such text is picked by opening the finder with the shortcut. The
+    link or bold part of a `v-html` message has no tag of its own (the tag
+    ends the whole message, in the `v-html` element's own text) and
+    belongs to the message whose tag is the first one after it there
+    (`inMarkup`). By place, not by words: matching the clicked words
+    inside the message gave nearby untranslated text that message's key,
+    and requiring the element's whole text to be the message's lost a
+    `v-html` made of two messages (MCR's Facebook-sharing terms). An element with its own shadow tree (the How-it-works
+    views, WordPress HTML) has no key; the climb for icons stops at it.
+    Test fixtures need all of these, listening the way MCR does.
+  - Esc cancels a pick and leaves the panel. MCR's dialogs close on Esc
+    coming _up_ (`OverlayHandler.ts`, `keyup` on document), so both the
+    keydown and the keyup after it are stopped, in the search box too;
     the page's locale is a label, since MCR loads one language per page.
   - `test_langkey.e2e.js` runs real `vue` / `vue-i18n` / `vue-router`
     (test-only devDependencies at bns-web-member's majors): the hook's

@@ -26,6 +26,12 @@ const MCR = "account/v2020/account";
 // dialog's and the other route's keys aren't rendered at first, and
 // unused_key never is — its text is on the page hardcoded, as a toast's
 // would be (a separate Vue app handed a finished string).
+// The page listens the way MCR does (review 2026-11-17: the finder passed
+// against a fixture with no listeners of its own and failed on MCR): the
+// dialog closes on Esc coming UP, on document (OverlayHandler.ts); the menu
+// closes on any click outside it, heard on window in the capture phase
+// (vueuse onClickOutside); <how-it-works> draws WordPress text in its own
+// shadow tree; Late translates in setup(), where no re-render reaches.
 const MESSAGES = {
   nav_account: "Account",
   nav_shipments: "Shipments",
@@ -43,6 +49,12 @@ const MESSAGES = {
   shipments_title: "Your shipments",
   unused_key: "Never rendered",
   hidden_title: "Hidden until shown",
+  terms_html: 'Read our <a id="terms" href="#t">terms of use</a> first',
+  drawer_title: "How it works",
+  option_sea: "By sea",
+  late_label: "Made in setup",
+  share_terms: "Details are in",
+  share_link: '<a id="share" href="#s">the group post</a>',
   gender: { male: "Male" },
 };
 const ON_ACCOUNT = [
@@ -59,6 +71,10 @@ const ON_ACCOUNT = [
   "eta_html",
   "profile_link",
   "hidden_title",
+  "terms_html",
+  "drawer_title",
+  "share_terms",
+  "share_link",
 ];
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
@@ -68,11 +84,30 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
 <script src="/lib/vue-i18n.js"></script>
 <script src="/lib/vue-router.js"></script>
 <script>
+  customElements.define("how-it-works", class extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: "open" }).innerHTML = "<p>WordPress text</p>";
+    }
+  });
+  const Late = {
+    setup() { return { label: VueI18n.useI18n().t("late_label") }; },
+    template: \`<p id="late">{{ label }}</p>\`,
+  };
   const Account = {
-    data: () => ({ open: false, shown: false, ticks: 0 }),
-    // re-renders on a timer, as MCR's countdown components do
-    mounted() { setInterval(() => this.ticks++, 200); },
+    components: { Late },
+    data: () => ({ open: false, shown: false, ticks: 0, menu: false, late: false, churn: false, spin: 0 }),
+    mounted() {
+      // re-renders on a timer, as MCR's countdown components do
+      setInterval(() => this.ticks++, 200);
+      setInterval(() => this.churn && this.spin++, 100);
+      document.addEventListener("keyup", (e) => { if (e.key === "Escape") this.open = false; });
+      addEventListener("click", (e) => {
+        if (!e.composedPath().includes(this.$refs.menu)) this.menu = false;
+      }, true);
+    },
     template: \`<main>
+      <p><button id="dd" @click="menu = true">ship by</button></p>
+      <ul v-if="menu" ref="menu" id="menu"><li id="opt">{{ $t("option_sea") }}</li></ul>
       <h1 id="title">{{ $t("page_title") }}</h1>
       <p id="greeting">{{ $t("greeting", { firstName: "Angus" }) }}</p>
       <p><button id="cancel0">{{ $t("order_cancel") }}</button>
@@ -81,9 +116,18 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
       <p id="two">{{ $t("blog_title") }} · {{ $t("news_title") }}</p>
       <p><input id="search" :placeholder="$t('search_placeholder')" /></p>
       <p id="eta" v-html="$t('eta_html')"></p>
+      <p id="notice" v-html="$t('terms_html')"></p>
+      <section id="drawer"><h3>{{ $t("drawer_title") }}</h3>
+        <how-it-works id="how" style="display: block"></how-it-works></section>
+      <button id="late-btn" @click="late = !late">late</button>
+      <Late v-if="late" />
+      <button id="churn" @click="churn = !churn">churn</button>
+      <span v-if="churn" :key="spin">·</span>
       <i18n-t keypath="profile_link" tag="p" id="profile"></i18n-t>
       <p id="plain">Never rendered</p>
       <p id="none">Not a message at all</p>
+      <p id="stray">terms of use</p>
+      <p id="composed" v-html="$t('share_terms') + ' ' + $t('share_link')"></p>
       <p id="ticks">{{ ticks }}</p>
       <div v-show="shown" id="vshow">{{ $t("hidden_title") }}</div>
       <button id="reveal" @click="shown = true">reveal</button>
@@ -108,14 +152,13 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
     locale: "en_US",
   });
   i18n.global.setLocaleMessage("en_US", ${JSON.stringify(MESSAGES)});
-  Vue.createApp({
+  const app = Vue.createApp({
     template: \`<nav><router-link id="nav-account" to="/account">{{ $t("nav_account") }}</router-link> ·
       <router-link id="nav-shipments" to="/shipments">{{ $t("nav_shipments") }}</router-link></nav>
       <router-view />\`,
-  })
-    .use(router)
-    .use(i18n)
-    .mount("#app");
+  });
+  app.config.compilerOptions.isCustomElement = (tag) => tag === "how-it-works";
+  app.use(router).use(i18n).mount("#app");
 </script>`;
 
 function serve(req, res) {
@@ -168,7 +211,7 @@ runIncognitoTest(
     );
     check(
       "card names the page's locale and key count",
-      status === "en_US · 17 keys",
+      status === "en_US · 23 keys",
       status,
     );
     const bound = (await ext.evaluate(() => chrome.commands.getAll())).find(
@@ -201,7 +244,7 @@ runIncognitoTest(
     );
     check(
       "its header names the locale and every key",
-      (await panel(".lk-meta").textContent()) === "en_US · 17 keys",
+      (await panel(".lk-meta").textContent()) === "en_US · 23 keys",
     );
     // MCR's dialogs stay mounted behind v-show and translate while closed
     const hidden = () => panel(".lk-row.hid .lk-key").allTextContents();
@@ -316,6 +359,81 @@ runIncognitoTest(
       sorted(await keys()) === sorted(ON_ACCOUNT),
     );
 
+    // --- the page's own listeners (MCR's, see the fixture) ----------------
+    await pick("#terms");
+    check(
+      "picks the link inside a v-html message",
+      (await keys()).join() === "terms_html",
+      `${await keys()}`,
+    );
+    // MCR's Facebook-sharing terms: two messages joined in one v-html
+    await pick("#share");
+    check(
+      "…and the link in a v-html made of two messages, as its own key",
+      (await keys()).join() === "share_link",
+      `${await keys()}`,
+    );
+    await startPick();
+    await sitePage.mouse.click(...(await centre("#stray")));
+    check(
+      "…but plain text that reads like part of that message has no key",
+      (await tagged()) && (await veil()) === 1,
+      `${await keys()}`,
+    );
+    await sitePage.mouse.click(...(await centre("#how")));
+    check(
+      "text in an element's own shadow tree has no key: not its neighbour's",
+      (await tagged()) && (await veil()) === 1,
+      `${await keys()}`,
+    );
+    // the veil takes real clicks during a pick: opened from the page's side
+    await sitePage.evaluate(() => document.getElementById("open").click());
+    await sitePage.keyboard.press("Escape");
+    await until("Esc to end the pick", async () => !(await tagged()));
+    check(
+      "Esc that ends a pick leaves the page's dialog open",
+      (await sitePage.locator("#dialog").count()) === 1,
+    );
+    await panel(".lk-q").click();
+    await sitePage.keyboard.press("Escape");
+    check(
+      "…and so does Esc typed in the search box",
+      (await sitePage.locator("#dialog").count()) === 1,
+    );
+    await sitePage.click("#shut");
+    // a component that mounts during a pick and translates in setup()
+    await startPick();
+    await sitePage.evaluate(() => document.getElementById("late-btn").click());
+    await until("the late text, tagged", () =>
+      sitePage.evaluate(() =>
+        /\uFEFF/.test(document.getElementById("late")?.textContent ?? ""),
+      ),
+    );
+    await sitePage.keyboard.press("Escape");
+    await until("the pick to end", async () => !(await tagged())).catch(
+      () => {},
+    );
+    check(
+      "no tag outlasts the pick, even on text translated in setup()",
+      !(await tagged()),
+    );
+    await sitePage.click("#late-btn");
+    // a dropdown that closes on the click: opened first, then the finder by
+    // its shortcut's route (the Pick button's own click would close it)
+    await panel(".lk-x").click();
+    await sitePage.click("#dd");
+    await sitePage.evaluate(() => void window.__bnsLangkey.toggle());
+    await until("pick mode", tagged);
+    await sitePage.mouse.click(...(await centre("#opt")));
+    await until("the pick to end", async () => !(await tagged()));
+    check(
+      "a pick in a dropdown that closes on the click gives the option's key",
+      (await keys()).join() === "option_sea" &&
+        (await copied()).endsWith(",option_sea"),
+      `${await keys()} · copied ${await copied()}`,
+    );
+    await panel(".lk-note a").click();
+
     // --- typed search ----------------------------------------------------
     await panel(".lk-q").fill("Hi Angus");
     check(
@@ -367,6 +485,8 @@ runIncognitoTest(
       (await panel(".lk-box").count()) === 0,
     );
 
+    // …even on a page that removes an element ten times a second
+    await sitePage.click("#churn");
     await sitePage.click("#open");
     await until("the dialog's key", async () =>
       (await keys()).includes("dialog_title"),
@@ -385,6 +505,7 @@ runIncognitoTest(
       sorted(await keys()) === sorted(ON_ACCOUNT),
       sorted(await keys()),
     );
+    await sitePage.click("#churn");
 
     await sitePage.click("#nav-shipments");
     await until(
@@ -535,6 +656,39 @@ runIncognitoTest(
         (await sitePage.locator("#__bns_langkey").count()) === 0,
     );
     await ext.evaluate(() => chrome.storage.local.set({ showLangkey: true }));
+
+    // --- a finder that throws in the page says so in the card -------------
+    await sitePage.evaluate(() => {
+      window.__bnsLangkey.toggle = () => {
+        throw new Error("boom");
+      };
+    });
+    popup = await openPopup();
+    await until("card button", () =>
+      popup.evaluate(`document.querySelector("#lk-go").textContent`),
+    );
+    // raced with a clock: a popup that closes instead (the bug) leaves its
+    // evaluate calls hanging, not rejected
+    const gone = (ms) => sleep(ms).then(() => "");
+    const failed = await Promise.race([
+      popup
+        .evaluate(`document.querySelector("#lk-go").click()`)
+        .then(() =>
+          until("the card to say so", () =>
+            popup.evaluate(
+              `document.querySelector("#lk-msg.err")?.textContent ?? ""`,
+            ),
+          ),
+        )
+        .catch(() => ""),
+      gone(8000),
+    ]);
+    check("a finder that fails to start says so in the card", !!failed, failed);
+    // the popup stays up on a failure; the next one can't open over it
+    await Promise.race([
+      popup.evaluate(`window.close()`).catch(() => {}),
+      gone(2000),
+    ]);
 
     // --- off the member centre the card is a locked row --------------------
     await sitePage.goto(SITE);
