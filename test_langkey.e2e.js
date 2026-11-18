@@ -313,12 +313,15 @@ runIncognitoTest(
         (await copied()) === "address_cancel",
       `${await keys()} · copied ${await copied()}`,
     );
-    // the pick's own re-render (tags off) must not redraw the answer away
-    await sleep(600);
+    // said where the click was, on the page: a line added to the row moved
+    // every row under it
+    const done = (await panel(".lk-tip.lk-done").allTextContents()).join();
     check(
-      "…and the row still says so a moment later",
-      (await panel(".lk-said").allTextContents()).join() === "✓ copied",
-      `${await panel(".lk-said").allTextContents()}`,
+      "…and the page says so: the key by the cursor, the picked text boxed green",
+      done === "address_cancel✓ copied" &&
+        (await panel(".lk-box.ok").count()) === 1 &&
+        (await boxedAround("#cancel1")),
+      done,
     );
     for (const [sel, want, what] of [
       ["#search", "search_placeholder", "a placeholder attribute"],
@@ -383,6 +386,11 @@ runIncognitoTest(
       "picks the link inside a v-html message",
       (await keys()).join() === "terms_html",
       `${await keys()}`,
+    );
+    check(
+      "…and boxes it green, though the pick's end re-rendered the link away",
+      (await panel(".lk-box.ok").count()) === 1 &&
+        (await boxedAround("#terms")),
     );
     // MCR's Facebook-sharing terms: two messages joined in one v-html
     await pick("#share");
@@ -495,6 +503,46 @@ runIncognitoTest(
       "the box goes when the row is left",
       (await panel(".lk-box").count()) === 0,
     );
+    const rowTops = async () =>
+      String(
+        await panel(".lk-row").evaluateAll((rows) =>
+          rows.map((r) => r.getBoundingClientRect().top),
+        ),
+      );
+    const tops = await rowTops();
+    await panel(".lk-row").filter({ hasText: "page_title" }).click();
+    const said = await until("the copy's tip", () =>
+      panel(".lk-tip.lk-done").boundingBox(),
+    );
+    const side = await panel(".lk-head").boundingBox();
+    check(
+      "a row's click copies its key and says so beside the panel, moving no row",
+      (await copied()).endsWith(",page_title") &&
+        said.x + said.width <= side.x &&
+        (await rowTops()) === tops,
+      `copied ${await copied()} · tip ends at ${said.x + said.width}, panel starts at ${side.x}`,
+    );
+    // a window with room on neither side of the panel (DevTools docked)
+    await until(
+      "that tip to fade",
+      async () => (await panel(".lk-tip.lk-done").count()) === 0,
+    );
+    const wide = await sitePage.evaluate(() => ({
+      width: innerWidth,
+      height: innerHeight,
+    }));
+    await sitePage.setViewportSize({ width: 480, height: wide.height });
+    await panel(".lk-row").filter({ hasText: "page_title" }).click();
+    const narrow = await until("the copy's tip", () =>
+      panel(".lk-tip.lk-done").boundingBox(),
+    );
+    check(
+      "…and in a window too narrow for that, the tip stays in view",
+      narrow.x >= 0 && narrow.x + narrow.width <= 480,
+      `tip at ${narrow.x}–${narrow.x + narrow.width} of 480`,
+    );
+    await sitePage.setViewportSize(wide);
+    await sitePage.mouse.move(5, 5);
 
     // …even on a page that removes an element ten times a second
     await sitePage.click("#churn");

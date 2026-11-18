@@ -115,6 +115,19 @@ in goes through.
   under the tags (`#app._vnode.component`, a new `subTree.key`,
   `update()`; it worked on production Vue 3.5) — and left out: it resets
   the page twice per pick and rests on three Vue internals.
+- **A copy is confirmed where the click was, and nothing in the panel
+  moves** (user call 2026-11-18, from five prototyped variants beside
+  the old one, branch `prototype/langkey-copied`). After a pick, the
+  picked text's box turns green and the tip that read "click to copy"
+  names the key, for 1.5s: the eyes are on the page then, not on the
+  panel. A row's click gets the same tip beside the panel, level with
+  the row (at the cursor it covered the next row). A failed copy says so
+  in that tip. Before, "✓ copied" was a line added to the row and taken
+  away: every row under it moved twice, and a pick's panel changed
+  height. Dropped: the line in the translation's place, a badge on the
+  key line, a mark that stays until the next copy (stale once something
+  else is copied), a toast under the panel (inside it, it covered a
+  pick's answer).
 - Esc cancels a pick and leaves the panel. MCR's dialogs close on Esc
   coming _up_ (`OverlayHandler.ts`, `keyup` on document), so both the
   keydown and the keyup after it are stopped, in the search box too;

@@ -171,9 +171,12 @@
     .lk-text { font-size: 12px; color: var(--dim); margin-top: 2px;
       overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
       -webkit-box-orient: vertical; }
-    .lk-said { font: 700 11px ui-monospace, Menlo, monospace;
-      color: var(--green); margin-top: 2px; }
-    .lk-said.err { color: var(--warn); }
+    /* a copy's answer: a box and a tip like the pick's, fading out */
+    @keyframes lk-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+    .lk-done { animation: lk-fade 1.5s forwards; }
+    .lk-box.ok { outline-color: var(--green);
+      background: color-mix(in srgb, var(--green) 18%, transparent); }
+    .lk-tip.err { background: var(--warn); }
     /* the pages a key is on, as tags under it. Colour carries one meaning,
        the popup's "the tab is here" orange: links were green at first and
        read as "this page" (user report) — a link has an arrow */
@@ -204,6 +207,18 @@
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  };
+  // a .lk-box around a rect of the page; a .lk-tip by the cursor
+  const frame = (box, r) =>
+    Object.assign(box.style, {
+      left: `${r.left - 3}px`,
+      top: `${r.top - 3}px`,
+      width: `${r.width + 6}px`,
+      height: `${r.height + 6}px`,
+    });
+  const tipAt = (tip, x, y) => {
+    tip.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - 440))}px`;
+    tip.style.top = `${y + 110 > innerHeight ? y - 70 : y + 18}px`;
   };
 
   // One open finder. Everything it puts on the page — the panel, the
@@ -423,7 +438,7 @@
 
     // Redrawn only when what it shows changed: the page's mutations ask for
     // a redraw many times a second, and a rebuilt list loses its scroll
-    // position and a row's "✓ copied".
+    // position.
     let drawn;
     let tagTip; // what a hovered tag has to say: the pages behind "+3 more"
     function fill(rows, empty, hid = new Set()) {
@@ -465,22 +480,55 @@
           tags.append(tag);
         }
         if (tags.firstChild) row.append(tags);
-        row.onclick = () => copy(k, row);
+        row.onclick = () => copy(k, { row });
         row.onmouseenter = () => locate(k);
         row.onmouseleave = () => locate(null);
         list.append(row);
       }
     }
-    function said(row, text, err) {
-      row.querySelector(".lk-said")?.remove();
-      const s = el("div", err ? "lk-said err" : "lk-said", text);
-      row.append(s);
-      setTimeout(() => s.remove(), 1500);
+    // A copy is confirmed where the click was, and nothing in the panel
+    // moves: a line added to the row moved every row under it, twice
+    // (chosen on branch prototype/langkey-copied). `at` is where — after a
+    // pick { rect, x, y }: the picked text's box turns green and the tip
+    // that read "click to copy" names the key. After a row's click
+    // { row }: a tip beside the panel, level with the row — at the cursor
+    // it covered the next row.
+    let saying = [];
+    function said(k, err, at) {
+      for (const e of saying) e.remove();
+      const tip = el("div", err ? "lk-tip lk-done err" : "lk-tip lk-done", k);
+      tip.append(
+        el(
+          "small",
+          "",
+          err ? "copy blocked — select the key instead" : "✓ copied",
+        ),
+      );
+      shadow.append(tip); // over the panel
+      saying = [tip];
+      if (at.row) {
+        const p = root.getBoundingClientRect();
+        const w = tip.offsetWidth;
+        const left = p.left - w - 8;
+        // the panel dragged to the left edge: on its other side. Room on
+        // neither (a narrow window, DevTools docked): over the row's end
+        tip.style.left = `${Math.max(8, Math.min(left < 8 ? p.right + 8 : left, innerWidth - w - 8))}px`;
+        tip.style.top = `${at.row.getBoundingClientRect().top}px`;
+      } else {
+        tipAt(tip, at.x, at.y);
+        if (at.rect.width) {
+          const box = el("div", err ? "lk-box lk-done" : "lk-box lk-done ok");
+          frame(box, at.rect);
+          shadow.prepend(box);
+          saying.push(box);
+        }
+      }
+      for (const e of saying) e.onanimationend = () => e.remove();
     }
-    const copy = (k, row) =>
+    const copy = (k, at) =>
       navigator.clipboard.writeText(k).then(
-        () => said(row, "✓ copied"),
-        () => said(row, "copy blocked — select the key instead", true),
+        () => said(k, false, at),
+        () => said(k, true, at),
       );
 
     // a line of the note the user can act on
@@ -671,13 +719,12 @@
     let endPick = null; // set while a pick is on
     // a pick's answer: the key(s) in place of the list, copied straight
     // away when there is one (the click is a user gesture)
-    function answer(at) {
+    function answer(at, where) {
       // the answer isn't filtered by the search box, so text left there
       // would read as what was searched for; a cancelled pick keeps it
       q.value = "";
       show({ pick: at });
-      if (at.rows.length === 1 && at.by === "tag")
-        copy(at.rows[0][0], list.firstElementChild);
+      if (at.rows.length === 1 && at.by === "tag") copy(at.rows[0][0], where);
     }
     function startPick() {
       if (endPick) return;
@@ -692,13 +739,7 @@
         const at = under(veil, e.clientX, e.clientY);
         box.hidden = tip.hidden = !at?.rows.length;
         if (box.hidden) return;
-        const r = at.node.getBoundingClientRect();
-        Object.assign(box.style, {
-          left: `${r.left - 3}px`,
-          top: `${r.top - 3}px`,
-          width: `${r.width + 6}px`,
-          height: `${r.height + 6}px`,
-        });
+        frame(box, at.node.getBoundingClientRect());
         tip.textContent = at.rows.map(([k]) => k).join("\n");
         tip.append(
           el(
@@ -711,8 +752,7 @@
                 : "click to copy",
           ),
         );
-        tip.style.left = `${Math.max(8, Math.min(e.clientX + 14, innerWidth - 440))}px`;
-        tip.style.top = `${e.clientY + 110 > innerHeight ? e.clientY - 70 : e.clientY + 18}px`;
+        tipAt(tip, e.clientX, e.clientY);
       };
       veil.onmouseleave = () => (box.hidden = tip.hidden = true);
       // Read as the button goes down, not on the click: MCR's dropdowns
@@ -725,8 +765,16 @@
         const at = pressed ?? under(veil, e.clientX, e.clientY);
         pressed = null;
         if (!at?.rows.length) return; // no key there: keep picking
+        // measured now: the pick's end re-renders the page without its
+        // tags, and a v-html message's link or bold part is a new element
+        // by the time the copy is confirmed
+        const where = {
+          x: e.clientX,
+          y: e.clientY,
+          rect: at.node.getBoundingClientRect(),
+        };
         stopPick();
-        answer(at);
+        answer(at, where);
       };
       // Esc ends the pick and nothing else: MCR's own dialogs close on Esc
       const esc = (e) => {
@@ -858,12 +906,7 @@
         const r = e.getBoundingClientRect();
         if (!r.width) continue; // not displayed
         const box = el("div", "lk-box");
-        Object.assign(box.style, {
-          left: `${r.left - 3}px`,
-          top: `${r.top - 3}px`,
-          width: `${r.width + 6}px`,
-          height: `${r.height + 6}px`,
-        });
+        frame(box, r);
         shadow.prepend(box);
         boxes.push(box);
       }
