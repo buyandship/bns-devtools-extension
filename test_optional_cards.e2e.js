@@ -1,5 +1,6 @@
-// E2E check for the three cards that start hidden (Localhost Accounts, WP
-// Editor, Langkey Finder): each is shown by ticking it under ⚙️ → Optional cards, still
+// E2E check for the four cards that start hidden (Localhost Accounts, WP
+// Editor, Langkey Finder, Test Shipments): each is shown by ticking it under
+// ⚙️ → Optional cards, still
 // shown when the popup reopens, and hidden again once unticked. Developer
 // options hold no card now, so only the unlock is checked: 7 taps on the
 // version show the group, it survives a reopen, and "turn off" hides it.
@@ -35,7 +36,7 @@ const { chromium } = require("playwright");
       popup.waitForFunction(() => !document.body.classList.contains("preload"));
     const shown = () =>
       popup.evaluate(() =>
-        ["acct", "wpe", "lk"].filter(
+        ["acct", "wpe", "lk", "ship"].filter(
           (id) => !document.getElementById(id).hidden,
         ),
       );
@@ -47,6 +48,7 @@ const { chromium } = require("playwright");
     const ticked = await shown();
     await popup.click("#set-wpe");
     await popup.click("#set-lk");
+    await popup.click("#set-ship");
     const all = await shown();
     const reopen = async () => {
       await popup.reload();
@@ -84,11 +86,11 @@ const { chromium } = require("playwright");
     const ok =
       fresh.length === 0 &&
       ticked.join() === "acct" &&
-      all.join() === "acct,wpe,lk" &&
-      reopened.join() === "acct,wpe,lk" &&
+      all.join() === "acct,wpe,lk,ship" &&
+      reopened.join() === "acct,wpe,lk,ship" &&
       [devFresh, devOn, devKept, devOff].join() === "false,true,true,false" &&
-      unticked.join() === "acct,lk" &&
-      reopenedAgain.join() === "acct,lk";
+      unticked.join() === "acct,lk,ship" &&
+      reopenedAgain.join() === "acct,lk,ship";
     console.log(ok ? "PASS" : "FAIL: a hidden card didn't follow its rule");
     process.exitCode = ok ? 0 : 1;
   } finally {

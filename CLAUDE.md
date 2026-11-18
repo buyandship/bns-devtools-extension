@@ -46,6 +46,9 @@ for its area.
 - Langkey Finder (`langkey*.js`, `toggleLangkey` / `langkeyCommand` in
   `bg.js`, `isMcrPath`, the `test_langkey*` files) →
   `docs/design/langkey-finder.md`.
+- Test Shipments (`initShipments` in `popup.js`, `inTab` / `shipmentJob`
+  in `bg.js`, `shipment*` / `SHIPMENT_*` in `site-scope.js`,
+  `test_shipments.e2e.js`) → `docs/design/test-shipments.md`.
 - `version` in `manifest.json`, `CHANGELOG.md`, or
   `.github/workflows/release.yml` → `docs/releasing.md`: a push to `main`
   touching either of the first two posts any untagged version to Slack.

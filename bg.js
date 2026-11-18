@@ -601,6 +601,140 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true; // sendResponse is called after the handler returns
 });
 
+// --- Test Shipments (popup.js initShipments) -------------------------------
+// The card's requests are sent from inside the tab: same origin as the
+// site's own calls, so they carry that tab's login — an incognito tab's own
+// jar — and the Basic Auth the browser already holds, and on localhost they
+// go through the dev server's /api proxy. One after another, stopping at
+// the first that fails. Resolves to one { ok, data, error } per request sent.
+// `origin` is the site the popup unlocked the card for: a tab is named by
+// id, and one that has since moved on — to production, say, where the
+// declaration is a member's real one — must get nothing. Checked in the
+// page, so by the very document that would send.
+async function inTab(tabId, origin, requests) {
+  const [{ result } = {}] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: async (origin, requests) => {
+      if (location.origin !== origin)
+        return [
+          {
+            ok: false,
+            error: `This tab is now on ${location.host} — reopen the popup.`,
+          },
+        ];
+      const out = [];
+      for (const { method, path, body } of requests) {
+        try {
+          const res = await fetch(path, {
+            method,
+            signal: AbortSignal.timeout(20_000),
+            headers: {
+              Accept: "application/json",
+              ...(body && { "Content-Type": "application/json" }),
+            },
+            body: body && JSON.stringify(body),
+          });
+          const text = await res.text();
+          // a 2xx alone isn't success: a dev server that isn't the member
+          // centre, or a redirect to a login page, answers 200 with HTML.
+          // Every answer of the API's is wrapped in { data }
+          let ok = false;
+          try {
+            ok = res.ok && JSON.parse(text).data != null;
+          } catch {
+            // not JSON
+          }
+          out.push({ ok, status: res.status, text });
+        } catch (e) {
+          out.push({ ok: false, error: e.message });
+        }
+        if (!out.at(-1).ok) break;
+      }
+      return out;
+    },
+    args: [origin, requests],
+  });
+  if (!result) throw new Error("This page didn't answer — reload it.");
+  // parsed here, not in the page: a result crosses to the worker with its
+  // object keys sorted, which would lose the order the site lists its
+  // warehouses in
+  return result.map(({ ok, status, text, error }) => {
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // not JSON: an HTML error page, or no body at all
+    }
+    return {
+      ok,
+      data: json?.data,
+      error: ok
+        ? null
+        : (error ??
+          json?.error?.message ??
+          (status < 300
+            ? `HTTP ${status}, but not the API's answer — is this the right server?`
+            : `HTTP ${status}`)),
+    };
+  });
+}
+// The market's warehouses and an item category, for the card's Create tab
+async function shipmentOptionsJob({ tabId, origin }) {
+  const [res] = await inTab(tabId, origin, [
+    { method: "GET", path: SHIPMENT_SETTINGS },
+  ]);
+  if (!res.ok) throw new Error(res.error);
+  return shipmentOptions(res.data);
+}
+// Create or Update, run here rather than in the popup: the popup dies on
+// blur, and a click on the page mid-run would skip the reload and forget
+// the tracking number of a shipment that was just declared. Whatever
+// reached the server is remembered — the last ten per site, newest first,
+// as the card's suggestions — and the tab reloaded to show it, a create
+// whose status change failed included: that shipment exists, at publish.
+async function shipmentJob({ tabId, origin, create, trackno, status, weight }) {
+  const results = await inTab(
+    tabId,
+    origin,
+    shipmentRequests({ create, trackno, status, weight }),
+  );
+  const { host } = new URL(origin);
+  const failed = results.find((r) => !r.ok);
+  const sent = results.filter((r) => r.ok).length;
+  if (sent) {
+    const set = !failed && !(create && status === "publish");
+    const now = set
+      ? { trackno, status, weight }
+      : { trackno, status: "publish", weight: "" };
+    const { shipMade = {} } = await chrome.storage.local.get("shipMade");
+    shipMade[host] = [
+      now,
+      ...(shipMade[host] ?? []).filter((s) => s.trackno !== trackno),
+    ].slice(0, 10);
+    await chrome.storage.local.set({ shipMade });
+    await chrome.tabs.reload(tabId);
+  }
+  if (failed)
+    throw new Error(
+      sent
+        ? `${trackno} was declared, but its status was not set: ${failed.error}`
+        : failed.error,
+    );
+}
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  const run = msg?.shipment
+    ? shipmentJob(msg.shipment)
+    : msg?.shipmentOptions
+      ? shipmentOptionsJob(msg.shipmentOptions)
+      : null;
+  if (!run) return;
+  run.then(
+    (result) => sendResponse({ ok: true, result }),
+    (e) => sendResponse({ error: e.message }),
+  );
+  return true; // sendResponse is called after the handler returns
+});
+
 // --- Langkey Finder (popup.js initLangkey, the keyboard shortcut) ---------
 // Opens the finder's panel on a member-centre tab, or closes it if it's
 // up. langkey.js goes into the page's MAIN world — vue-i18n is only

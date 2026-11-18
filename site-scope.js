@@ -195,8 +195,86 @@ function wpUsername(value, now = Date.now() / 1000) {
   }
 }
 
+// --- Test Shipments (docs/design/test-shipments.md) -----------------------
+// A shipment's statuses in lifecycle order, then the two side states, each
+// with what it means (bns-web-member's ShipmentStatus). The test endpoint
+// stores any status it is sent, unchecked, so the card offers only these.
+const SHIPMENT_STATUSES = [
+  ["publish", "declared"],
+  ["bns_in", "at the overseas warehouse"],
+  ["bns_out", "left the overseas warehouse"],
+  ["bns_warehouse_in", "local warehouse, sorting"],
+  ["bns_warehouse", "ready to consolidate"],
+  ["bns_complete", "complete"],
+  ["bns_unclaim", "arrived undeclared"],
+  ["bns_problem", "problem"],
+];
+// Where Update aims a shipment by default: one step on along the lifecycle.
+// A side state or an unknown one has no next step, so it gets the status
+// most tests want
+function nextShipmentStatus(status) {
+  const i = SHIPMENT_STATUSES.findIndex(([code]) => code === status);
+  return SHIPMENT_STATUSES[i < 0 || i > 5 ? 4 : Math.min(i + 1, 5)][0];
+}
+// The tracking number a test shipment is declared under. AAA_ only marks it
+// as made up: the declaration form takes any [A-Za-z0-9_]+
+const shipmentTrackno = (rand = Math.random()) =>
+  "AAA_" + String(Math.floor(rand * 1e9)).padStart(9, "0");
+// What Create needs from a market, all of it in its public settings: the
+// warehouses as [id, label], and a category for the made-up item
+const SHIPMENT_SETTINGS =
+  "/api/settings?k[]=warehouses&k[]=declaration_categories";
+function shipmentOptions(settings) {
+  return {
+    warehouses: Object.entries(settings?.warehouses ?? {}).map(([id, w]) => [
+      id,
+      `${w?.name ?? id} · ${id.replace(/^warehouse-/, "")}`,
+    ]),
+    // [[group, local name, [[id, name, icon], …]], …] — the first id
+    category: settings?.declaration_categories?.[0]?.[2]?.[0]?.[0] ?? null,
+  };
+}
+// The requests one action sends, in order. Create declares the shipment —
+// which leaves it at publish, unweighed — then sets any other status
+// through the test endpoint; Update is that second request alone. The test
+// endpoint names a shipment by its tracking number, not its id
+function shipmentRequests({ create, trackno, status, weight }) {
+  const set = {
+    method: "POST",
+    path: `/api/tests/shipments/${trackno}`,
+    body: { weight, status },
+  };
+  if (!create) return [set];
+  const declare = {
+    method: "POST",
+    path: "/api/shipments",
+    body: {
+      shipment_type: "shipment-type-consolidate",
+      warehouse_id: create.warehouse,
+      courier_trackno: trackno,
+      content: [
+        {
+          name: "Test item",
+          price: 100,
+          quantity: 1,
+          category2: create.category,
+        },
+      ],
+      insurance: "no",
+      share: "no",
+    },
+  };
+  return status === "publish" ? [declare] : [declare, set];
+}
+
 if (typeof module !== "undefined")
   module.exports = {
+    SHIPMENT_STATUSES,
+    nextShipmentStatus,
+    shipmentTrackno,
+    SHIPMENT_SETTINGS,
+    shipmentOptions,
+    shipmentRequests,
     hostInScope,
     isMcrPath,
     authRuleFor,

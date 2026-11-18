@@ -4,9 +4,9 @@
 
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
-toggle (the Market Switcher, Langkey Finder, Localhost Accounts and WP
-Editor, actions rather than states, have none), plus a ⚙️ menu for the
-simple on/off settings:
+toggle (the Market Switcher, Langkey Finder, Localhost Accounts, WP
+Editor and Test Shipments, actions rather than states, have none), plus
+a ⚙️ menu for the simple on/off settings:
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
   (`Authorization: Basic …`) on `localhost` and the staging domains, so
@@ -182,10 +182,22 @@ simple on/off settings:
   Update in a tab. Locked on localhost, non-BNS tabs, `/wp-admin` pages
   and in incognito windows (the editors would open in the regular
   profile's cookie jar). No toggle — an action.
+- **Test Shipments** — hidden until ticked under Optional cards in ⚙️.
+  On staging or localhost, makes test shipments on the account the tab
+  is logged in as, without the declaration form or Postman. **＋ new** in
+  the card's row declares one with a made-up item and tracking number
+  (`AAA_…`), then sets the status and weight chosen on the Create tab
+  (warehouse, status, weight — remembered per site), as the warehouse
+  would; it works with the card folded. The Update tab sets the status
+  and weight of a shipment that already exists, named by its tracking
+  number: it starts on the last one the card touched, one status on, and
+  suggests its last ten. The tab reloads after either. Locked off
+  staging and localhost — the test endpoint it calls isn't on production.
+  No toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
   Onboarding page flag and the Cloudflare bypass, plus the cards
-  you can add to the popup under Optional cards: Localhost Accounts and
-  WP Editor. Tapping the version next to the title 7 times unlocks a
+  you can add to the popup under Optional cards: Localhost Accounts,
+  WP Editor, Langkey Finder and Test Shipments. Tapping the version next to the title 7 times unlocks a
   Developer group there, for cards not ready for everyone — empty for
   now.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
@@ -308,6 +320,10 @@ differences are deliberate; Basic Auth is intentionally narrower):
   router base, `[/<lang>]/account/v2020/…`, on any `host_permissions`
   host. The same path test tells the Build Version badge a page is MCR.
 
+- **Test Shipments** → `site-scope.js` (`marketFor`): staging hosts, and
+  `localhost` (`popup.js` `initShipments`). Its statuses and the two
+  requests it sends are `SHIPMENT_STATUSES` and `shipmentRequests` there.
+
 Everything else (the Basic Auth rules themselves) lives in `rules.json`:
 
 - **Rules 1 & 4** — the injection, one rule per scope (1 = localhost,
@@ -356,6 +372,12 @@ forwards it to a production host, or (b) the request carries its own
 - `npm run test:e2e` (`node test_incognito_ab.e2e.js`) — end-to-end check
   of the A/B card against a real incognito window in headless Chromium
   (per-card scenarios over the shared `e2e_harness.js`).
+- `node test_shipments.e2e.js` (also run by `npm run test:e2e`) — the
+  Test Shipments card over an incognito tab, against a stub of its three
+  endpoints: ＋ new on the folded card declares a shipment and sets its
+  status as the incognito tab's user (never the regular profile's),
+  reloads the tab and remembers the tracking number; Update then aims at
+  it; a refused update is reported and nothing is remembered as changed.
 - `node test_market.e2e.js` (also run by `npm run test:e2e`) — the Market
   Switcher over a real incognito window: a plain click must navigate the
   incognito tab, ⌘-click must open the new tab in the incognito window.

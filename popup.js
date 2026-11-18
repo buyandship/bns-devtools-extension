@@ -814,6 +814,216 @@ async function initLangkey() {
   };
 }
 
+// --- Test Shipments: declare a test shipment, or set one's status ---------
+// Two actions, each with its own fields (docs/design/test-shipments.md).
+// Create's are a preset — warehouse, status, weight, kept per site — fired
+// by ＋ new in the card's row or the Create tab's button. Update's aim at
+// one shipment and start from where it stands. bg.js shipmentJob sends the
+// requests from inside the tab, so they act as whoever that tab is logged
+// in as. An action like the Market Switcher: no toggle, absent from
+// renderHero.
+async function initShipments() {
+  const [stored] = await Promise.all([
+    chrome.storage.local.get({
+      shipPrefs: {},
+      shipMade: {},
+      showShipments: false,
+    }),
+    siteReady,
+  ]);
+  const card = $("#ship");
+  const msg = $("#ship-msg");
+  // the test endpoint is absent from production; localhost's dev server
+  // proxies /api to the staging market it is pointed at
+  if (!SITE.isLocal && SITE.market.env !== "staging") {
+    $("#ship-summary").textContent = "localhost · test-* only";
+    return lockCard(card);
+  }
+
+  const host = SITE.host;
+  const prefs = {
+    tab: "create",
+    warehouse: "",
+    status: "bns_warehouse",
+    weight: "1",
+    ...stored.shipPrefs[host],
+  };
+  const savePrefs = async () => {
+    const { shipPrefs } = await chrome.storage.local.get({ shipPrefs: {} });
+    await chrome.storage.local.set({
+      shipPrefs: { ...shipPrefs, [host]: prefs },
+    });
+  };
+  // this site's last ten, newest first: { trackno, status, weight } as the
+  // card last left each — a suggestion, the site may have moved it since
+  let made = stored.shipMade[host] ?? [];
+  let options; // { warehouses, category } once the tab has answered
+  let busy = false;
+
+  const fillStatuses = (select, value) => {
+    select.replaceChildren(
+      ...SHIPMENT_STATUSES.map(
+        ([code, means]) => new Option(`${code} — ${means}`, code),
+      ),
+    );
+    select.value = value;
+  };
+  // point Update at a shipment: its next step, at the weight it has
+  const aim = (shipment) => {
+    $("#ship-trackno").value = shipment.trackno;
+    $("#ship-to").value = nextShipmentStatus(shipment.status);
+    $("#ship-to-weight").value = shipment.weight || prefs.weight;
+  };
+  const weighed = (weight) => weight !== "" && Number(weight) >= 0;
+
+  function render() {
+    for (const b of $("#ship-tabs").children)
+      b.classList.toggle("on", b.dataset.tab === prefs.tab);
+    $("#ship-create").hidden = prefs.tab !== "create";
+    $("#ship-update").hidden = prefs.tab !== "update";
+    // a shipment only just declared hasn't been weighed
+    const declared = prefs.status === "publish";
+    $("#ship-weight").disabled = declared;
+    // what ＋ new makes: the card can be folded when it is clicked
+    $("#ship-summary").textContent = declared
+      ? "→ publish"
+      : `→ ${prefs.status} · ${prefs.weight}kg`;
+    $("#ship-go").disabled = $("#ship-create-go").disabled =
+      busy || !options?.warehouses.length;
+    $("#ship-update-go").disabled = busy;
+    $("#ship-made").replaceChildren(
+      ...made.map((s) => new Option(s.status, s.trackno)),
+    );
+  }
+  const fail = (text) => {
+    card.open = true; // ＋ new works folded; the status slot is in the body
+    say(msg, text, true);
+  };
+  async function run(request, doing, done) {
+    busy = true;
+    render();
+    say(msg, doing);
+    const res = await chrome.runtime
+      .sendMessage({
+        shipment: { tabId: SITE.tabId, origin: SITE.origin, ...request },
+      })
+      .catch((e) => ({ error: e.message }));
+    busy = false;
+    made =
+      (await chrome.storage.local.get({ shipMade: {} })).shipMade[host] ?? [];
+    // only at what this run recorded — a create whose status change failed
+    // too, it exists at publish. Not after a refused update: nothing was
+    // recorded, and re-aiming would put back the status and weight the
+    // refused ones replaced
+    if ((res?.ok || request.create) && made[0]?.trackno === request.trackno)
+      aim(made[0]);
+    render();
+    if (res?.ok) say(msg, `${done} Tab reloaded.`);
+    else fail(res?.error ?? "The extension didn't answer — try again.");
+  }
+  function create() {
+    if (!options.category)
+      return fail("This market's settings list no item category.");
+    if (prefs.status !== "publish" && !weighed(prefs.weight))
+      return fail("Enter a weight in kg.");
+    const trackno = shipmentTrackno();
+    run(
+      {
+        create: { warehouse: prefs.warehouse, category: options.category },
+        trackno,
+        status: prefs.status,
+        weight: prefs.weight,
+      },
+      `Creating ${trackno}…`,
+      `Created ${trackno} at ${prefs.status}.`,
+    );
+  }
+  function update() {
+    const trackno = $("#ship-trackno").value.trim();
+    const status = $("#ship-to").value;
+    const weight = $("#ship-to-weight").value;
+    // the declaration form's own rule for a tracking number
+    if (!/^\w+$/.test(trackno))
+      return fail("Enter the shipment's tracking number.");
+    if (!weighed(weight)) return fail("Enter a weight in kg.");
+    run(
+      { trackno, status, weight },
+      `Updating ${trackno}…`,
+      `${trackno} is now ${status}.`,
+    );
+  }
+
+  fillStatuses($("#ship-status"), prefs.status);
+  fillStatuses($("#ship-to"), "bns_warehouse");
+  $("#ship-weight").value = prefs.weight;
+  if (made[0]) aim(made[0]);
+  else $("#ship-to-weight").value = prefs.weight;
+
+  const keep = (patch) => {
+    Object.assign(prefs, patch);
+    render();
+    savePrefs();
+  };
+  $("#ship-tabs").onclick = (e) => {
+    const tab = e.target.dataset.tab;
+    if (tab) keep({ tab });
+  };
+  $("#ship-warehouse").onchange = (e) => keep({ warehouse: e.target.value });
+  $("#ship-status").onchange = (e) => keep({ status: e.target.value });
+  $("#ship-weight").oninput = (e) => keep({ weight: e.target.value });
+  // a suggestion picked, or a known number typed: aim at that shipment
+  $("#ship-trackno").onchange = (e) => {
+    const known = made.find((s) => s.trackno === e.target.value.trim());
+    if (known) aim(known);
+  };
+  $("#ship-copy").onclick = async (e) => {
+    await navigator.clipboard.writeText($("#ship-trackno").value.trim());
+    e.target.textContent = "✓";
+    setTimeout(() => (e.target.textContent = "⧉"), 700);
+  };
+  $("#ship-go").onclick = (e) => {
+    e.preventDefault(); // a click inside <summary> would fold the card
+    create();
+  };
+  $("#ship-create-go").onclick = create;
+  $("#ship-update-go").onclick = update;
+  render();
+
+  // Create needs the market's warehouses, which only the tab can ask for.
+  // Not while the card is unticked in ⚙️: most popups never show it, and
+  // this would run a script in every staging tab they open over
+  async function loadOptions() {
+    const res = await chrome.runtime
+      .sendMessage({
+        shipmentOptions: { tabId: SITE.tabId, origin: SITE.origin },
+      })
+      .catch((e) => ({ error: e.message }));
+    if (!res?.ok)
+      return say(
+        msg,
+        `Create is off: this site's warehouses couldn't be read (${res?.error ?? "no answer"}). Reload the tab and reopen.`,
+        true,
+      );
+    options = res.result;
+    $("#ship-warehouse").replaceChildren(
+      ...options.warehouses.map(([id, name]) => new Option(name, id)),
+    );
+    if (!options.warehouses.some(([id]) => id === prefs.warehouse))
+      prefs.warehouse = options.warehouses[0]?.[0] ?? "";
+    $("#ship-warehouse").value = prefs.warehouse;
+    render();
+  }
+  // never awaited: the popup keeps its transitions muted until every
+  // init has settled, and this one waits on the tab and the network
+  if (stored.showShipments) loadOptions();
+  else
+    chrome.storage.onChanged.addListener(function ticked(changes) {
+      if (!changes.showShipments?.newValue) return;
+      chrome.storage.onChanged.removeListener(ticked);
+      loadOptions();
+    });
+}
+
 // --- Theme: header toggle cycles auto → light → dark ---
 // "system" leaves data-theme off so the popup.html prefers-color-scheme
 // media query drives it (no flash); light/dark pin data-theme.
@@ -859,6 +1069,7 @@ async function initSettings() {
       showAccounts: false,
       showWpe: false,
       showLangkey: false,
+      showShipments: false,
     }),
     chrome.declarativeNetRequest.getEnabledRulesets(),
     siteReady,
@@ -869,12 +1080,14 @@ async function initSettings() {
     $("#acct").hidden = !s.showAccounts;
     $("#wpe").hidden = !s.showWpe;
     $("#lk").hidden = !s.showLangkey;
+    $("#ship").hidden = !s.showShipments;
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
     $("#set-ob").checked = s.onboarding;
     $("#set-accts").checked = s.showAccounts;
     $("#set-wpe").checked = s.showWpe;
     $("#set-lk").checked = s.showLangkey;
+    $("#set-ship").checked = s.showShipments;
     $("#dev-group").hidden = !s.devMode;
   }
   async function save(patch) {
@@ -947,6 +1160,7 @@ async function initSettings() {
   $("#set-accts").onchange = tickCard("showAccounts", $("#acct"));
   $("#set-wpe").onchange = tickCard("showWpe", $("#wpe"));
   $("#set-lk").onchange = tickCard("showLangkey", $("#lk"));
+  $("#set-ship").onchange = tickCard("showShipments", $("#ship"));
   // like Android, turning developer options off resets what they enabled:
   // a card added to the group gets its show* key cleared here too
   $("#dev-off").onclick = () => save({ devMode: false });
@@ -1149,6 +1363,7 @@ Promise.allSettled([
   initAccounts(),
   initWpEditor(),
   initLangkey(),
+  initShipments(),
   initTheme(),
   initSettings(),
   initCards(),

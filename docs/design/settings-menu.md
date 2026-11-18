@@ -11,13 +11,14 @@ menu over a card chosen 2026-11; `bg.js` `syncOnboarding` registers
 `onboarding.js` only while it's on instead of a manifest content script
 reading the switch — WordPress `/onboarding2/` checks the flag during
 HTML parse and an async storage read lost every time, measured 2026-11),
-the **Optional cards** checklist, and **developer options**. Three cards
+the **Optional cards** checklist, and **developer options**. Four cards
 are hidden until ticked under Optional cards (most people never sign
-localhost in, edit WordPress pages or hunt i18n keys): Localhost
-Accounts (since 2026-11-11), WP Editor (user call 2026-11-12) and
-Langkey Finder (user call 2026-11-13; unticked, its shortcut does
-nothing too — `langkeyCommand` in `bg.js` — and an open finder
-closes). The first two used to sit
+localhost in, edit WordPress pages, hunt i18n keys or seed test
+shipments): Localhost Accounts (since 2026-11-11), WP Editor (user call
+2026-11-12), Langkey Finder (user call 2026-11-13; unticked, its
+shortcut does nothing too — `langkeyCommand` in `bg.js` — and an open
+finder closes) and Test Shipments (optional from its first day,
+2026-11-18). The first two used to sit
 behind developer options — unlocked Android-style by tapping the header
 version 7 times. That group holds no card now but is kept on purpose
 (user call 2026-11-12) for future cards not ready for everyone: such a
@@ -33,7 +34,7 @@ checkbox, never a switch. Ticking one highlights the card once the menu
 closes (it lands under the menu or below the fold). Both groups are
 clutter control, not access control. `initSettings` in `popup.js`; its state is
 `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` /
-`showWpe` / `showLangkey` in `chrome.storage.local`. A row's explainer is an ⓘ after its
+`showWpe` / `showLangkey` / `showShipments` in `chrome.storage.local`. A row's explainer is an ⓘ after its
 name, like the cards'. No off-state markers (no dot on ⚙️, no warning
 line) — removed 2026-11 as noise for deliberate choices.
 

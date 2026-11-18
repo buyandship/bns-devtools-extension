@@ -604,7 +604,8 @@
         gap: 4px;
         margin-top: 8px;
       }
-      .acct-add input {
+      .acct-add input,
+      .ship-row input {
         flex: 1;
         min-width: 0;
         font-family: ui-monospace, Menlo, monospace;
@@ -616,12 +617,53 @@
         border: 1px solid var(--surface-border);
         user-select: text;
       }
-      .acct-add input::placeholder {
+      .acct-add input::placeholder,
+      .ship-row input::placeholder {
         color: var(--dimmer);
       }
-      .acct-add input:focus {
+      .acct-add input:focus,
+      .ship-row input:focus {
         outline: none;
         border-color: var(--orange);
+      }
+      /* Test Shipments: one row per field and what belongs beside it — a
+         status with its weight, the tracking number with its copy button.
+         Its two tabs are a .seg whose .on is the action on screen (chosen
+         from prototyped layouts, branch prototype/test-shipments: create
+         and update each own a status and a weight, so they can't share a
+         form) */
+      .seg.ship-row {
+        margin-top: 0;
+      }
+      .ship-row .region {
+        text-overflow: ellipsis;
+      }
+      .ship-row button {
+        flex: none;
+        padding: 8px 11px;
+      }
+      .ship-row input[type="number"] {
+        flex: none;
+        width: 58px;
+        appearance: textfield;
+      }
+      .ship-row input::-webkit-inner-spin-button {
+        display: none;
+      }
+      /* a declared shipment has no weight yet: off like a button that
+         can't be pressed (dashed, not dimmed) */
+      .ship-row input:disabled {
+        background: transparent;
+        border-style: dashed;
+        border-color: var(--na-border);
+        color: var(--dimmer);
+      }
+      .ship-row .unit {
+        flex: none;
+        align-self: center;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        color: var(--dimmer);
       }
       /* One control per meaning (chosen from four prototyped
          variants, branch prototype/market-chips): all three action cards
@@ -983,6 +1025,14 @@
             <div class="s">i18n key behind MCR text</div>
           </div>
         </label>
+        <label class="menu-item">
+          <input type="checkbox" id="set-ship" />
+          <span>📦</span>
+          <div class="mod-text">
+            <div class="t">Test Shipments</div>
+            <div class="s">make a shipment, set its status</div>
+          </div>
+        </label>
         <!-- shown by the 7-tap unlock (initSettings); holds no card for
              now — a card not ready for everyone gets its row here -->
         <div id="dev-group" hidden>
@@ -1272,6 +1322,94 @@
           Untick a market to leave it out. Tabs open in the background and are
           grouped next to this one. The password is kept unencrypted in this
           Chrome profile — the shared editor account only.
+        </div>
+      </div>
+    </details>
+
+    <!-- hidden until ticked under ⚙️ Optional cards (initSettings) -->
+    <details class="module" id="ship" hidden>
+      <summary>
+        <div class="mod-icon">📦</div>
+        <div class="mod-text">
+          <div class="t">
+            Test Shipments
+            <span
+              class="info"
+              title="Makes test shipments on the account this tab is logged in as. ＋ new declares one with a made-up item and tracking number, then sets the status and weight on the Create tab, as the warehouse would — with the card folded too. The Update tab sets the status and weight of a shipment that already exists, named by its tracking number. The tab reloads after either. Staging and localhost only."
+              >ⓘ</span
+            >
+          </div>
+          <div class="s" id="ship-summary"></div>
+        </div>
+        <button class="row-go" id="ship-go">＋ new</button>
+        <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
+      </summary>
+      <div class="mod-body">
+        <div class="seg" id="ship-tabs">
+          <button data-tab="create">＋ Create new</button>
+          <button data-tab="update">✎ Update existing</button>
+        </div>
+        <div id="ship-create">
+          <div class="label">Warehouse</div>
+          <select
+            class="region"
+            id="ship-warehouse"
+            aria-label="Warehouse"
+          ></select>
+          <div class="label">Status · weight</div>
+          <div class="seg ship-row">
+            <select
+              class="region"
+              id="ship-status"
+              aria-label="Status"
+            ></select>
+            <input
+              type="number"
+              id="ship-weight"
+              min="0"
+              step="0.1"
+              aria-label="Weight in kg"
+            />
+            <span class="unit">kg</span>
+          </div>
+          <div class="seg">
+            <button class="primary" id="ship-create-go">Create shipment</button>
+          </div>
+        </div>
+        <div id="ship-update" hidden>
+          <div class="label">Tracking number</div>
+          <div class="seg ship-row">
+            <input
+              id="ship-trackno"
+              list="ship-made"
+              placeholder="tracking number"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Tracking number"
+            />
+            <button id="ship-copy" title="Copy the tracking number">⧉</button>
+          </div>
+          <datalist id="ship-made"></datalist>
+          <div class="label">Status · weight</div>
+          <div class="seg ship-row">
+            <select class="region" id="ship-to" aria-label="Status"></select>
+            <input
+              type="number"
+              id="ship-to-weight"
+              min="0"
+              step="0.1"
+              aria-label="Weight in kg"
+            />
+            <span class="unit">kg</span>
+          </div>
+          <div class="seg">
+            <button class="primary" id="ship-update-go">Update shipment</button>
+          </div>
+        </div>
+        <div class="hint" id="ship-msg">
+          Shipments are made on the account this tab is logged in as, with a
+          made-up item. Test data only.
         </div>
       </div>
     </details>

@@ -7,6 +7,7 @@ matching `manifest.json`'s `version` and refuses to release without one.
 
 ## 1.18
 
+- **Test Shipments** (new card): on staging or localhost, **＋ new** makes a test shipment on the account you're logged in as, already at the status and weight you chose (e.g. ready to consolidate). Its Update tab moves an existing one by tracking number. To show it, open ⚙️ and tick **Test Shipments** under Optional cards.
 - **Langkey Finder** (new card): finds the i18n key behind any text on a member-centre (MCR) page. It works on MCR pages (`…/account/v2020/…` on localhost, staging or production). To show it, open ⚙️ and tick **Langkey Finder** under Optional cards; the shortcut works only while it is ticked.
 - **Open** in the card's row (no need to unfold the card), or the shortcut, opens a panel on the page ready to pick: click a text and its key is copied. It tells identical texts apart, e.g. the six different keys that all read "Cancel". Esc, or typing in the search box, drops the pick. The panel stays on the page while you use it.
 - **When the tip says "matched by text"**, the keys are guesses: that text was translated before the panel opened (a toast, the shipment tab labels) or isn't a translation at all (text from the API), so you get every message that reads the same, and hovering one boxes the text you picked. Without that line, the key is the text's own.

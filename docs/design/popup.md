@@ -5,7 +5,7 @@ Fixed — do not redesign. Decided 2026-07 after prototyping three layouts;
 
 Decisions about one card or the ⚙️ menu are beside this file:
 `localhost-accounts.md`, `wp-editor.md`, `langkey-finder.md`,
-`settings-menu.md`.
+`test-shipments.md`, `settings-menu.md`.
 
 ## Layout
 
@@ -23,8 +23,8 @@ Cards remember their expand/collapse state via
 first-run default.
 
 The action cards — Market Switcher, Localhost Accounts, WP Editor, Langkey
-Finder — have no toggle (actions, not states), so they're absent from
-`renderHero()`'s `anyActive`.
+Finder, Test Shipments — have no toggle (actions, not states), so they're
+absent from `renderHero()`'s `anyActive`.
 
 ## The local_rand_0to9_force card's status line
 

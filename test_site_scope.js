@@ -16,6 +16,11 @@ const {
   editTargets,
   wpUsername,
   isMcrPath,
+  SHIPMENT_STATUSES,
+  nextShipmentStatus,
+  shipmentTrackno,
+  shipmentOptions,
+  shipmentRequests,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -301,5 +306,99 @@ assert(!isMcrPath("/account/")); // WordPress's own /account
 assert(!isMcrPath("/account/v20200/x")); // "/" boundary after the base
 assert(!isMcrPath("/a/b/account/v2020/x")); // one prefix segment at most
 assert(!isMcrPath("/wp-admin/post.php"));
+
+// Test Shipments. nextShipmentStatus: one step along the lifecycle, and the
+// usual target for a status that has no next step
+assert.strictEqual(nextShipmentStatus("publish"), "bns_in");
+assert.strictEqual(nextShipmentStatus("bns_warehouse_in"), "bns_warehouse");
+assert.strictEqual(nextShipmentStatus("bns_warehouse"), "bns_complete");
+assert.strictEqual(nextShipmentStatus("bns_complete"), "bns_complete");
+for (const side of ["bns_unclaim", "bns_problem", "?", undefined])
+  assert.strictEqual(nextShipmentStatus(side), "bns_warehouse");
+assert.strictEqual(SHIPMENT_STATUSES.length, 8);
+
+// shipmentTrackno: AAA_ and nine digits, something the declaration form
+// would take
+assert.strictEqual(shipmentTrackno(0), "AAA_000000000");
+assert.strictEqual(shipmentTrackno(0.308856557), "AAA_308856557");
+assert.match(shipmentTrackno(), /^AAA_\d{9}$/);
+
+// shipmentOptions: /api/settings as test-tw answers it
+const TW_SETTINGS = {
+  warehouses: {
+    "warehouse-4px-uspdx": { name: "美國波特蘭 (免稅)", currency: "usd" },
+    "warehouse-qs-osaka": { name: "日本茨城/千葉", currency: "jpy" },
+  },
+  declaration_categories: [
+    [
+      "Home, Garden & Tools",
+      "家庭及寵物",
+      [
+        ["57019000", "家居", "home"],
+        ["39241000", "廚房", "recipe"],
+      ],
+    ],
+  ],
+};
+assert.deepStrictEqual(shipmentOptions(TW_SETTINGS), {
+  warehouses: [
+    ["warehouse-4px-uspdx", "美國波特蘭 (免稅) · 4px-uspdx"],
+    ["warehouse-qs-osaka", "日本茨城/千葉 · qs-osaka"],
+  ],
+  category: "57019000",
+});
+// a market that answers without them: nothing to offer, not a throw
+assert.deepStrictEqual(shipmentOptions({}), { warehouses: [], category: null });
+assert.deepStrictEqual(shipmentOptions(null), {
+  warehouses: [],
+  category: null,
+});
+
+// shipmentRequests: Create declares, then sets the status; at publish the
+// declaration is all there is; Update only sets
+const CREATE = { warehouse: "warehouse-qs-osaka", category: "57019000" };
+const made = shipmentRequests({
+  create: CREATE,
+  trackno: "AAA_1",
+  status: "bns_warehouse",
+  weight: "15.2",
+});
+assert.deepStrictEqual(
+  made.map((r) => `${r.method} ${r.path}`),
+  ["POST /api/shipments", "POST /api/tests/shipments/AAA_1"],
+);
+assert.deepStrictEqual(made[0].body, {
+  shipment_type: "shipment-type-consolidate",
+  warehouse_id: "warehouse-qs-osaka",
+  courier_trackno: "AAA_1",
+  content: [
+    { name: "Test item", price: 100, quantity: 1, category2: "57019000" },
+  ],
+  insurance: "no",
+  share: "no",
+});
+assert.deepStrictEqual(made[1].body, {
+  weight: "15.2",
+  status: "bns_warehouse",
+});
+assert.strictEqual(
+  shipmentRequests({
+    create: CREATE,
+    trackno: "AAA_1",
+    status: "publish",
+    weight: "1",
+  }).length,
+  1,
+);
+assert.deepStrictEqual(
+  shipmentRequests({ trackno: "AAA_2", status: "bns_in", weight: "3" }),
+  [
+    {
+      method: "POST",
+      path: "/api/tests/shipments/AAA_2",
+      body: { weight: "3", status: "bns_in" },
+    },
+  ],
+);
 
 console.log("site scope OK");
