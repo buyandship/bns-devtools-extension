@@ -62,4 +62,4 @@ Default vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Single-context. Design decisions live in `docs/design/` (list above); `GLOSSARY.md` and `docs/adr/` come later, when `/domain-modeling` first writes them. See `docs/agents/domain.md`.
+Single-context. Design decisions live in `docs/design/` (list above) and terms in `GLOSSARY.md`; `docs/adr/` comes later, when `/domain-modeling` first writes one. See `docs/agents/domain.md`.
