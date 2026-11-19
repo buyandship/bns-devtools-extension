@@ -827,6 +827,7 @@ async function initShipments() {
     chrome.storage.local.get({
       shipPrefs: {},
       shipMade: {},
+      devMode: false,
       showShipments: false,
     }),
     siteReady,
@@ -990,8 +991,8 @@ async function initShipments() {
   render();
 
   // Create needs the market's warehouses, which only the tab can ask for.
-  // Not while the card is unticked in ⚙️: most popups never show it, and
-  // this would run a script in every staging tab they open over
+  // Not while the card is hidden: most popups never show it, and this
+  // would run a script in every staging tab they open over
   async function loadOptions() {
     const res = await chrome.runtime
       .sendMessage({
@@ -1015,11 +1016,15 @@ async function initShipments() {
   }
   // never awaited: the popup keeps its transitions muted until every
   // init has settled, and this one waits on the tab and the network
-  if (stored.showShipments) loadOptions();
+  // once the card shows, whichever came last: the tick, or the 7-tap unlock
+  // over a tick saved while it was an optional card
+  const on = { devMode: stored.devMode, showShipments: stored.showShipments };
+  if (on.devMode && on.showShipments) loadOptions();
   else
-    chrome.storage.onChanged.addListener(function ticked(changes) {
-      if (!changes.showShipments?.newValue) return;
-      chrome.storage.onChanged.removeListener(ticked);
+    chrome.storage.onChanged.addListener(function shown(changes) {
+      for (const k in on) if (changes[k]) on[k] = changes[k].newValue;
+      if (!(on.devMode && on.showShipments)) return;
+      chrome.storage.onChanged.removeListener(shown);
       loadOptions();
     });
 }
@@ -1058,8 +1063,8 @@ async function initTheme() {
 // Localhost Accounts and WP Editor (most people never sign localhost in or
 // edit WordPress pages), and Langkey Finder (only for those who work on
 // MCR's translations). Developer options (unlocked Android-style — tap
-// the version 7 times) hold no card for now; the group is kept for ones
-// not ready for everyone.
+// the version 7 times) hold the cards only for those who turn them on:
+// Test Shipments.
 async function initSettings() {
   const [stored, enabledRulesets] = await Promise.all([
     chrome.storage.local.get({
@@ -1080,7 +1085,7 @@ async function initSettings() {
     $("#acct").hidden = !s.showAccounts;
     $("#wpe").hidden = !s.showWpe;
     $("#lk").hidden = !s.showLangkey;
-    $("#ship").hidden = !s.showShipments;
+    $("#ship").hidden = !(s.devMode && s.showShipments);
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
     $("#set-ob").checked = s.onboarding;
@@ -1163,7 +1168,7 @@ async function initSettings() {
   $("#set-ship").onchange = tickCard("showShipments", $("#ship"));
   // like Android, turning developer options off resets what they enabled:
   // a card added to the group gets its show* key cleared here too
-  $("#dev-off").onclick = () => save({ devMode: false });
+  $("#dev-off").onclick = () => save({ devMode: false, showShipments: false });
 
   const toast = $("#toast");
   let toastTimer;

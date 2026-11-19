@@ -16,7 +16,9 @@ they narrated intermediate steps like a card added then renamed, and
 missed moves existing users notice): what changed for a teammate opening
 the popup, where to find it (every step — e.g. an optional card needs
 its ⚙️ tick), and
-fixes in user terms. Commit it with the bump.
+fixes in user terms. Leave out anything behind developer options (user
+call 2026-11-19): only those who unlock them should find it, and the post
+would point everyone at it. Commit it with the bump.
 
 Before the bump, run `npm run test:e2e`, or smoke-test tab-affecting
 features by hand in an incognito window (extension allowed in incognito):

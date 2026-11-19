@@ -3,8 +3,8 @@
 Added 2026-11-18. It replaces a two-tool chore: declaring a shipment by
 hand at `/account/v2020/shipments/new`, then POSTing
 `/api/tests/shipments/<tracking number>` with `{"weight","status"}` from
-Postman to stand in for the warehouse. An optional action card
-(`settings-menu.md`): no toggle, absent from `renderHero()`. Terms are in
+Postman to stand in for the warehouse. An action card behind developer
+options (`settings-menu.md`): no toggle, absent from `renderHero()`. Terms are in
 `GLOSSARY.md`.
 
 ## Two actions, each with its own fields
@@ -72,7 +72,7 @@ and left out for the same reason. The declaration needs no
 
 The warehouses and the category come from the market's public
 `/api/settings`, read when the popup opens — but not while the card is
-unticked in ⚙️, or every popup over a staging tab would run a script in
+hidden, or every popup over a staging tab would run a script in
 it.
 
 ## Sent from inside the tab

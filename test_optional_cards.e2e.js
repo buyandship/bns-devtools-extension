@@ -1,9 +1,9 @@
-// E2E check for the four cards that start hidden (Localhost Accounts, WP
-// Editor, Langkey Finder, Test Shipments): each is shown by ticking it under
-// ⚙️ → Optional cards, still
-// shown when the popup reopens, and hidden again once unticked. Developer
-// options hold no card now, so only the unlock is checked: 7 taps on the
-// version show the group, it survives a reopen, and "turn off" hides it.
+// E2E check for the four cards that start hidden. Localhost Accounts, WP
+// Editor and Langkey Finder are shown by ticking them under ⚙️ → Optional
+// cards, still shown when the popup reopens, and hidden again once
+// unticked. Test Shipments sits in the developer group: 7 taps on the
+// version show the group, ticking it there shows the card, both survive a
+// reopen, and "turn off" hides the group and the card.
 //
 // Setup once: npm install && npx playwright install chromium
 // Usage: node test_optional_cards.e2e.js
@@ -48,7 +48,6 @@ const { chromium } = require("playwright");
     const ticked = await shown();
     await popup.click("#set-wpe");
     await popup.click("#set-lk");
-    await popup.click("#set-ship");
     const all = await shown();
     const reopen = async () => {
       await popup.reload();
@@ -66,11 +65,15 @@ const { chromium } = require("playwright");
     const devFresh = await dev();
     for (let i = 0; i < 7; i++) await popup.click("#ver");
     const devOn = await dev();
-    await reopen();
+    await popup.click("#menu-btn");
+    await popup.click("#set-ship");
+    const shipOn = await shown();
+    const shipKept = await reopen();
     const devKept = await dev();
     await popup.click("#menu-btn");
     await popup.click("#dev-off");
     const devOff = await dev();
+    const shipOff = await reopen();
 
     console.log(
       JSON.stringify({
@@ -81,16 +84,22 @@ const { chromium } = require("playwright");
         unticked,
         reopenedAgain,
         dev: [devFresh, devOn, devKept, devOff],
+        shipOn,
+        shipKept,
+        shipOff,
       }),
     );
     const ok =
       fresh.length === 0 &&
       ticked.join() === "acct" &&
-      all.join() === "acct,wpe,lk,ship" &&
-      reopened.join() === "acct,wpe,lk,ship" &&
+      all.join() === "acct,wpe,lk" &&
+      reopened.join() === "acct,wpe,lk" &&
+      unticked.join() === "acct,lk" &&
+      reopenedAgain.join() === "acct,lk" &&
       [devFresh, devOn, devKept, devOff].join() === "false,true,true,false" &&
-      unticked.join() === "acct,lk,ship" &&
-      reopenedAgain.join() === "acct,lk,ship";
+      shipOn.join() === "acct,lk,ship" &&
+      shipKept.join() === "acct,lk,ship" &&
+      shipOff.join() === "acct,lk";
     console.log(ok ? "PASS" : "FAIL: a hidden card didn't follow its rule");
     process.exitCode = ok ? 0 : 1;
   } finally {

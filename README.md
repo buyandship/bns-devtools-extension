@@ -182,7 +182,8 @@ a ⚙️ menu for the simple on/off settings:
   Update in a tab. Locked on localhost, non-BNS tabs, `/wp-admin` pages
   and in incognito windows (the editors would open in the regular
   profile's cookie jar). No toggle — an action.
-- **Test Shipments** — hidden until ticked under Optional cards in ⚙️.
+- **Test Shipments** — a developer option: tap the version 7 times,
+  then tick it under Developer in ⚙️.
   On staging or localhost, makes test shipments on the account the tab
   is logged in as, without the declaration form or Postman. **＋ new** in
   the card's row declares one with a made-up item and tracking number
@@ -197,9 +198,9 @@ a ⚙️ menu for the simple on/off settings:
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
   Onboarding page flag and the Cloudflare bypass, plus the cards
   you can add to the popup under Optional cards: Localhost Accounts,
-  WP Editor, Langkey Finder and Test Shipments. Tapping the version next to the title 7 times unlocks a
-  Developer group there, for cards not ready for everyone — empty for
-  now.
+  WP Editor and Langkey Finder. Tapping the version next to the title 7
+  times unlocks a Developer group there, for cards only those who turn
+  it on should see: Test Shipments.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. Off by default; switch

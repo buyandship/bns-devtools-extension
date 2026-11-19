@@ -8,8 +8,9 @@
 // the incognito tab's user, reloads the tab and remembers the tracking
 // number; that Update then aims at it; that a refused update is reported,
 // remembered as nothing and leaves the form as submitted; that a 200 which
-// isn't the API's answer is a failure too; and that a job naming another
-// origin than the tab's sends nothing.
+// isn't the API's answer is a failure too; that a job naming another
+// origin than the tab's sends nothing; and that a tick saved with developer
+// options off loads the warehouses once the 7-tap unlock shows the card.
 //
 // Setup once: npm install && npx playwright install chromium
 // Usage: node test_shipments.e2e.js [extension-dir]   (default: this repo)
@@ -67,12 +68,12 @@ function serve(req, res) {
 runIncognitoTest(
   async ({ ext, sitePage, win, SITE, openPopup, sleep }) => {
     const host = new URL(SITE).host;
-    // the card is optional; and a DIFFERENT login in each jar, so a request
+    // the card is a developer option; and a DIFFERENT login in each jar, so a request
     // sent from the wrong place shows
     await ext.evaluate(
       (SITE) =>
         Promise.all([
-          chrome.storage.local.set({ showShipments: true }),
+          chrome.storage.local.set({ devMode: true, showShipments: true }),
           chrome.cookies.set({ url: SITE, name: "who", value: "regular" }),
         ]),
       SITE,
@@ -213,11 +214,43 @@ runIncognitoTest(
       win.tabs[0].id,
     );
     console.log("other origin:", JSON.stringify(moved));
+    const movedSentNothing = seen.length === before;
 
     const after = await ext.evaluate(
       async () => (await chrome.storage.local.get("shipMade")).shipMade,
     );
     console.log("remembered after:", JSON.stringify(after));
+
+    // a tick saved while developer options were off (the card used to be
+    // an optional one): the 7-tap unlock shows the card, and its warehouses
+    // load in that same popup
+    await ext.evaluate(() =>
+      chrome.storage.local.set({ devMode: false, showShipments: true }),
+    );
+    await popup.evaluate(`window.close()`).catch(() => {});
+    await sleep(500);
+    const again = await openPopup();
+    let ready = false;
+    for (let i = 0; i < 20 && !ready; i++) {
+      ready = await again.evaluate(
+        `!document.body.classList.contains('preload')`,
+      );
+      if (!ready) await sleep(250);
+    }
+    const hiddenLocked = await again.evaluate(
+      `document.querySelector('#ship').hidden`,
+    );
+    await again.evaluate(
+      `for (let i = 0; i < 7; i++) document.querySelector('#ver').click()`,
+    );
+    let unlocked = false;
+    for (let i = 0; i < 40 && !unlocked; i++) {
+      unlocked = await again.evaluate(
+        `!document.querySelector('#ship').hidden && !document.querySelector('#ship-go').disabled`,
+      );
+      if (!unlocked) await sleep(250);
+    }
+    console.log("unlocked over a saved tick:", hiddenLocked, unlocked);
 
     const api = seen.filter((r) => r.call !== "GET /api/settings");
     return (
@@ -250,12 +283,14 @@ runIncognitoTest(
       kept === "bns_problem 2.5" && // not the remembered 1
       notApi &&
       /now on localhost/.test(moved?.error ?? "") &&
-      seen.length === before &&
+      movedSentNothing &&
       // declare, set, update, the refused update, the one answered in HTML
       api.length === 5 &&
       isDeepStrictEqual(after, {
         [host]: [{ trackno, status: "bns_complete", weight: "1" }],
-      })
+      }) &&
+      hiddenLocked &&
+      unlocked
     );
   },
   { serve },

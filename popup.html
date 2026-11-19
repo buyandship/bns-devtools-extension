@@ -1025,20 +1025,19 @@
             <div class="s">i18n key behind MCR text</div>
           </div>
         </label>
-        <label class="menu-item">
-          <input type="checkbox" id="set-ship" />
-          <span>📦</span>
-          <div class="mod-text">
-            <div class="t">Test Shipments</div>
-            <div class="s">make a shipment, set its status</div>
-          </div>
-        </label>
-        <!-- shown by the 7-tap unlock (initSettings); holds no card for
-             now — a card not ready for everyone gets its row here -->
+        <!-- shown by the 7-tap unlock (initSettings): cards only for those
+             who turned developer options on -->
         <div id="dev-group" hidden>
           <div class="menu-sep"></div>
           <div class="label">Developer</div>
-          <div class="hint">No developer-only cards right now.</div>
+          <label class="menu-item">
+            <input type="checkbox" id="set-ship" />
+            <span>📦</span>
+            <div class="mod-text">
+              <div class="t">Test Shipments</div>
+              <div class="s">make a shipment, set its status</div>
+            </div>
+          </label>
           <button class="menu-off" id="dev-off">
             Turn off developer options
           </button>
@@ -1326,7 +1325,7 @@
       </div>
     </details>
 
-    <!-- hidden until ticked under ⚙️ Optional cards (initSettings) -->
+    <!-- hidden until ticked under ⚙️ Developer (initSettings) -->
     <details class="module" id="ship" hidden>
       <summary>
         <div class="mod-icon">📦</div>
