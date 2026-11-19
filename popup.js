@@ -856,7 +856,7 @@ async function initShipments() {
     });
   };
   // this site's last ten, newest first: { trackno, status, weight } as the
-  // card last left each — a suggestion, the site may have moved it since
+  // card last left each — a guess, the site may have moved it since
   let made = stored.shipMade[host] ?? [];
   let options; // { warehouses, category } once the tab has answered
   let busy = false;
@@ -892,9 +892,6 @@ async function initShipments() {
     $("#ship-go").disabled = $("#ship-create-go").disabled =
       busy || !options?.warehouses.length;
     $("#ship-update-go").disabled = busy;
-    $("#ship-made").replaceChildren(
-      ...made.map((s) => new Option(s.status, s.trackno)),
-    );
   }
   const fail = (text) => {
     card.open = true; // ＋ new works folded; the status slot is in the body
@@ -957,9 +954,8 @@ async function initShipments() {
   fillStatuses($("#ship-status"), prefs.status);
   fillStatuses($("#ship-to"), "bns_warehouse");
   $("#ship-weight").value = prefs.weight;
-  // the number field opens empty: Chrome filters the suggestions by what
-  // it holds, so filling in the newest would hide the other nine
-  $("#ship-to-weight").value = prefs.weight;
+  if (made[0]) aim(made[0]);
+  else $("#ship-to-weight").value = prefs.weight;
 
   const keep = (patch) => {
     Object.assign(prefs, patch);
@@ -973,7 +969,7 @@ async function initShipments() {
   $("#ship-warehouse").onchange = (e) => keep({ warehouse: e.target.value });
   $("#ship-status").onchange = (e) => keep({ status: e.target.value });
   $("#ship-weight").oninput = (e) => keep({ weight: e.target.value });
-  // a suggestion picked, or a known number typed: aim at that shipment
+  // a remembered number typed or pasted: aim at that shipment
   $("#ship-trackno").onchange = (e) => {
     const known = made.find((s) => s.trackno === e.target.value.trim());
     if (known) aim(known);

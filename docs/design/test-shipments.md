@@ -111,12 +111,13 @@ lists its warehouses in.
 ## Remembered shipments
 
 `shipMade`: per host, the last ten the card created or updated, newest
-first, with the status and weight it last gave each. They are the Update
-field's suggestions and where its defaults come from — the site may have
-moved a shipment since, so the card never shows one's status as fact.
-The field opens empty rather than at the newest: Chrome filters a
-datalist by what the field holds, so a filled-in number hid the other
-nine. After a run it does hold the shipment just made, ready to copy. A
+first, with the status and weight it last gave each. The Update field
+opens at the newest, and a remembered number typed or pasted there
+brings its status and weight — the site may have moved a shipment since,
+so the card never shows one's status as fact. No suggestions list: most
+Update runs are on the shipment just made, and a datalist filters itself
+to what the field holds, so beside a filled-in number it offered only
+that one and read as a broken dropdown. Any other number is pasted. A
 list fetched from the account was left out: it costs a request per
 status on every open, and with ＋ new most runs never pick a shipment.
 

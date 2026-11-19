@@ -251,12 +251,12 @@ runIncognitoTest(
       if (!unlocked) await sleep(250);
     }
     console.log("unlocked over a saved tick:", hiddenLocked, unlocked);
-    // a shipment is remembered, yet the number field opens empty so the
-    // suggestions aren't filtered down to it
-    const openedEmpty = await again.evaluate(
-      `document.querySelector('#ship-trackno').value === ''`,
-    );
-    console.log("number field opened empty:", openedEmpty);
+    // the number field opens at the remembered shipment, with no list
+    const openedAt = await again.evaluate(`({
+      trackno: document.querySelector('#ship-trackno').value,
+      list: document.querySelector('#ship-trackno').list,
+    })`);
+    console.log("number field opened at:", JSON.stringify(openedAt));
 
     const api = seen.filter((r) => r.call !== "GET /api/settings");
     return (
@@ -297,7 +297,8 @@ runIncognitoTest(
       }) &&
       hiddenLocked &&
       unlocked &&
-      openedEmpty
+      openedAt.trackno === trackno &&
+      openedAt.list === null
     );
   },
   { serve },
