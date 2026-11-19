@@ -259,7 +259,7 @@ runIncognitoTest(
       !onOpen.hidden &&
       !onOpen.locked &&
       onOpen.folded && // ＋ new was clicked on a folded card
-      onOpen.summary === "→ bns_warehouse · 1kg" &&
+      onOpen.summary === "→ bns_warehouse · 1lb" &&
       onOpen.warehouses.join() === "warehouse-qs-osaka,warehouse-4px-uspdx" &&
       /^AAA_\d{9}$/.test(trackno) &&
       declare.body.warehouse_id === "warehouse-qs-osaka" &&

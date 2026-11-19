@@ -888,7 +888,7 @@ async function initShipments() {
     // what ＋ new makes: the card can be folded when it is clicked
     $("#ship-summary").textContent = declared
       ? "→ publish"
-      : `→ ${prefs.status} · ${prefs.weight}kg`;
+      : `→ ${prefs.status} · ${prefs.weight}lb`;
     $("#ship-go").disabled = $("#ship-create-go").disabled =
       busy || !options?.warehouses.length;
     $("#ship-update-go").disabled = busy;
@@ -926,7 +926,7 @@ async function initShipments() {
     if (!options.category)
       return fail("This market's settings list no item category.");
     if (prefs.status !== "publish" && !weighed(prefs.weight))
-      return fail("Enter a weight in kg.");
+      return fail("Enter a weight in lb.");
     const trackno = shipmentTrackno();
     run(
       {
@@ -946,7 +946,7 @@ async function initShipments() {
     // the declaration form's own rule for a tracking number
     if (!/^\w+$/.test(trackno))
       return fail("Enter the shipment's tracking number.");
-    if (!weighed(weight)) return fail("Enter a weight in kg.");
+    if (!weighed(weight)) return fail("Enter a weight in lb.");
     run(
       { trackno, status, weight },
       `Updating ${trackno}…`,

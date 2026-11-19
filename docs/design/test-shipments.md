@@ -34,7 +34,7 @@ buttons create (＋ new and the Create tab's): without its own, the Create
 tab is a form with no button.
 
 The status line always says what ＋ new will make (`→ bns_warehouse ·
-1kg`), since the card may be folded when it is clicked. The tracking
+1lb`), since the card may be folded when it is clicked. The tracking
 number therefore isn't there: it is copied from ⧉ beside the Update
 field. After a create the switch does not flip by itself; the new
 shipment is already in the Update field.
@@ -59,7 +59,8 @@ does).
   `publish`, the request below. A shipment at `publish` has not been
   weighed, so its weight field is off.
 - Update: `POST /api/tests/shipments/<tracking number>` with
-  `{"weight","status"}`.
+  `{"weight","status"}`. The weight is in lb, the unit the member centre
+  shows it in (`ShipmentItemCard.vue`); the card said kg until 2026-11-19.
 
 Checked against `test-tw` 2026-11-18: the test endpoint lives only in the
 backend (no frontend repo mentions it), is keyed by tracking number
