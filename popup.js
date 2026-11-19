@@ -969,8 +969,9 @@ async function initShipments() {
   $("#ship-warehouse").onchange = (e) => keep({ warehouse: e.target.value });
   $("#ship-status").onchange = (e) => keep({ status: e.target.value });
   $("#ship-weight").oninput = (e) => keep({ weight: e.target.value });
-  // a remembered number typed or pasted: aim at that shipment
-  $("#ship-trackno").onchange = (e) => {
+  // a remembered number typed or pasted: aim at that shipment. On input,
+  // not change: change waits for blur, which can be the Update click itself
+  $("#ship-trackno").oninput = (e) => {
     const known = made.find((s) => s.trackno === e.target.value.trim());
     if (known) aim(known);
   };

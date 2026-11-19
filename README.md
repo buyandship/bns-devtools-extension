@@ -191,8 +191,8 @@ a ⚙️ menu for the simple on/off settings:
   (warehouse, status, weight — remembered per site), as the warehouse
   would; it works with the card folded. The Update tab sets the status
   and weight of a shipment that already exists, named by its tracking
-  number: it starts on the last one the card touched, one status on, and
-  suggests its last ten. The tab reloads after either. Locked off
+  number: it starts on the last one the card touched, one status on;
+  paste in any other. The tab reloads after either. Locked off
   staging and localhost — the test endpoint it calls isn't on production.
   No toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the

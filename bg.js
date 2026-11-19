@@ -689,8 +689,9 @@ async function shipmentOptionsJob({ tabId, origin }) {
 // Create or Update, run here rather than in the popup: the popup dies on
 // blur, and a click on the page mid-run would skip the reload and forget
 // the tracking number of a shipment that was just declared. Whatever
-// reached the server is remembered — the last ten per site, newest first,
-// as the card's suggestions — and the tab reloaded to show it, a create
+// reached the server is remembered — the last ten per site, newest first:
+// the newest opens the Update field, and a remembered number entered there
+// brings its status and weight — and the tab reloaded to show it, a create
 // whose status change failed included: that shipment exists, at publish.
 async function shipmentJob({ tabId, origin, create, trackno, status, weight }) {
   const results = await inTab(
