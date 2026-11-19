@@ -251,6 +251,12 @@ runIncognitoTest(
       if (!unlocked) await sleep(250);
     }
     console.log("unlocked over a saved tick:", hiddenLocked, unlocked);
+    // a shipment is remembered, yet the number field opens empty so the
+    // suggestions aren't filtered down to it
+    const openedEmpty = await again.evaluate(
+      `document.querySelector('#ship-trackno').value === ''`,
+    );
+    console.log("number field opened empty:", openedEmpty);
 
     const api = seen.filter((r) => r.call !== "GET /api/settings");
     return (
@@ -290,7 +296,8 @@ runIncognitoTest(
         [host]: [{ trackno, status: "bns_complete", weight: "1" }],
       }) &&
       hiddenLocked &&
-      unlocked
+      unlocked &&
+      openedEmpty
     );
   },
   { serve },

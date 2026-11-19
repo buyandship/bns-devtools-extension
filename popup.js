@@ -957,8 +957,9 @@ async function initShipments() {
   fillStatuses($("#ship-status"), prefs.status);
   fillStatuses($("#ship-to"), "bns_warehouse");
   $("#ship-weight").value = prefs.weight;
-  if (made[0]) aim(made[0]);
-  else $("#ship-to-weight").value = prefs.weight;
+  // the number field opens empty: Chrome filters the suggestions by what
+  // it holds, so filling in the newest would hide the other nine
+  $("#ship-to-weight").value = prefs.weight;
 
   const keep = (patch) => {
     Object.assign(prefs, patch);
