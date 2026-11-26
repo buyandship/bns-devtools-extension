@@ -25,7 +25,15 @@ const MCR = "account/v2020/account";
 // goes through <i18n-t>, one into an attribute; two share a text node. The
 // dialog's and the other route's keys aren't rendered at first, and
 // unused_key never is — its text is on the page hardcoded, as a toast's
-// would be (a separate Vue app handed a finished string).
+// would be (a separate Vue app handed a finished string). #echo is
+// hardcoded too, and reads like page_title, which is rendered: MCR's
+// sidebar is the API's words, and one of them reads like a key on the page.
+// #mixed's words are hardcoded and its title a key's; #longer only starts
+// like a message, and #literal only with its angle brackets taken for
+// markup; #eta-plain reads like one that has markup.
+// Shipments re-renders nothing by itself, so the finder's own re-renders
+// can be counted there (__writes); its #keyed row is keyed on its
+// translated text, as MCR's Buyforyou guides are.
 // The page listens the way MCR does (found in review: the finder passed
 // against a fixture with no listeners of its own and failed on MCR): the
 // dialog closes on Esc coming UP, on document (OverlayHandler.ts); the menu
@@ -77,6 +85,8 @@ const ON_ACCOUNT = [
   "share_link",
 ];
 
+// The Account page has no room left for another line: with one more
+// block element, the pick on #greeting stopped landing. Add to a line.
 const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
 <style>body { font: 14px system-ui; margin: 24px } button, input { font: inherit; padding: 6px 12px }</style>
 <div id="app"></div>
@@ -127,6 +137,11 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
       <p id="plain">Never rendered</p>
       <p id="none">Not a message at all</p>
       <p id="stray">terms of use</p>
+      <p id="echo">Editor's picks</p>
+      <button id="mixed" :title="$t('drawer_title')">Cancel</button>
+      <span id="literal">Cancel &lt;order&gt;</span>
+      <p id="longer">Cancel <b>this order</b></p>
+      <p id="eta-plain">Ships in 7 - 14 days</p>
       <p id="composed" v-html="$t('share_terms') + ' ' + $t('share_link')"></p>
       <p id="ticks">{{ ticks }}</p>
       <div v-show="shown" id="vshow">{{ $t("hidden_title") }}</div>
@@ -137,7 +152,12 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
     </main>\`,
   };
   const Shipments = {
-    template: \`<main><h1 id="shipments">{{ $t("shipments_title") }}</h1></main>\`,
+    data: () => ({ keyed: false }),
+    computed: { again() { return [this.$t("shipments_title")]; } },
+    template: \`<main><h1 id="shipments">{{ $t("shipments_title") }}</h1>
+      <button id="keyed-btn" @click="keyed = !keyed">keyed</button>
+      <template v-if="keyed"><p v-for="x in again" :key="x" id="keyed">{{ x }}</p></template>
+    </main>\`,
   };
   const router = VueRouter.createRouter({
     history: VueRouter.createWebHistory("/account/v2020"),
@@ -152,6 +172,10 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>MCR fixture</title>
     locale: "en_US",
   });
   i18n.global.setLocaleMessage("en_US", ${JSON.stringify(MESSAGES)});
+  // every re-render the finder asks for is one of these
+  window.__writes = 0;
+  const write = i18n.global.setLocaleMessage;
+  i18n.global.setLocaleMessage = (...a) => (window.__writes++, write(...a));
   const app = Vue.createApp({
     template: \`<nav><router-link id="nav-account" to="/account">{{ $t("nav_account") }}</router-link> ·
       <router-link id="nav-shipments" to="/shipments">{{ $t("nav_shipments") }}</router-link></nav>
@@ -208,6 +232,34 @@ runIncognitoTest(
           box.x + box.width >= at.x + at.width
         );
       }).catch(() => false);
+    // the kind of box around this element, and what its chip says
+    const boxOn = (sel) =>
+      sitePage.evaluate((sel) => {
+        const at = document.querySelector(sel).getBoundingClientRect();
+        const box = [
+          ...document
+            .getElementById("__bns_langkey")
+            .shadowRoot.querySelectorAll(".lk-box"),
+        ].find((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            r.left <= at.left &&
+            r.top <= at.top &&
+            r.right >= at.right &&
+            r.bottom >= at.bottom
+          );
+        });
+        return box
+          ? `${box.classList.contains("alike") ? "dashed" : "solid"} ${box.textContent}`.trim()
+          : "none";
+      }, sel);
+    // …once the hover's boxes are up: they wait for a pass of the app
+    const boxesOn = async (...sels) => {
+      await until("a box on the page", () => panel(".lk-box").count()).catch(
+        () => {},
+      );
+      return (await Promise.all(sels.map(boxOn))).join(" | ");
+    };
     const sorted = (a) => [...a].sort().join(" ");
 
     sitePage.on("pageerror", (e) => console.log("PAGE ERROR:", e.message));
@@ -345,13 +397,51 @@ runIncognitoTest(
     check(
       "text that never passed vue-i18n falls back to messages that read the same",
       (await keys()).join() === "unused_key" &&
-        (await panel(".lk-note").textContent()).includes("matched by text"),
+        (await panel(".lk-note").textContent()).includes(
+          "No key was seen making",
+        ),
       `${await keys()} · ${await panel(".lk-note").textContent()}`,
+    );
+    const guessed = async () =>
+      `${await panel(".lk-row.guess").count()} · ${await panel(".lk-tag").allTextContents()}`;
+    check(
+      "…as a guess, which says the key isn't on the page",
+      (await guessed()) === "1 · not seen on this page",
+      await guessed(),
     );
     await panel(".lk-row").hover();
     check(
-      "a key matched by text boxes the text that was picked",
-      await boxedAround("#plain"),
+      "a guess boxes the text that was picked, dashed",
+      (await boxesOn("#plain")) === "dashed picked · no key seen",
+      await boxesOn("#plain"),
+    );
+    await sitePage.mouse.move(5, 5);
+    // MCR's sidebar: the API's words, reading like a key that is on the
+    // page for another text
+    await startPick();
+    await sitePage.mouse.move(...(await centre("#echo")));
+    const unseen = async () =>
+      `${await panel(".lk-box.alike").count()} · ${await panel(".lk-tip:not(.lk-done)").textContent()}`;
+    check(
+      "text no key made is boxed dashed under the cursor, its guess unnamed",
+      (await unseen()) ===
+        "1 · no key seen making this text1 key reads the same · click to list",
+      await unseen(),
+    );
+    await sitePage.mouse.click(...(await centre("#echo")));
+    await until("the pick to end", async () => !(await tagged()));
+    check(
+      "a guess that is on the page for another text says so",
+      (await keys()).join() === "page_title" &&
+        (await guessed()) === "1 · rendered elsewhere on this page",
+      `${await keys()} · ${await guessed()}`,
+    );
+    await panel(".lk-row").hover();
+    check(
+      "…and boxes both: the picked text dashed, the key's own solid",
+      (await boxesOn("#echo", "#title")) ===
+        "dashed picked · no key seen | solid this key",
+      await boxesOn("#echo", "#title"),
     );
     await sitePage.mouse.move(5, 5);
     check(
@@ -498,17 +588,78 @@ runIncognitoTest(
       "hovering a key boxes its text on the page",
       await boxedAround("#title"),
     );
+    check(
+      "…solid where the key made it, dashed where text only reads the same",
+      (await boxesOn("#title", "#echo")) ===
+        "solid this key | dashed same wording · no key seen",
+      await boxesOn("#title", "#echo"),
+    );
+    await panel(".lk-row").filter({ hasText: "order_cancel" }).hover();
+    await until("the next row's boxes", async () =>
+      (await boxOn("#cancel0")).startsWith("solid"),
+    ).catch(() => {});
+    check(
+      "a lookalike another key made is named after that key",
+      (await boxesOn("#cancel0", "#cancel1", "#cancel2")) ===
+        "solid this key | dashed same wording · address_cancel | dashed same wording · account_cancel",
+      await boxesOn("#cancel0", "#cancel1", "#cancel2"),
+    );
+    check(
+      "…a button's own words aren't its title's key, and a longer text is no lookalike",
+      (await boxesOn("#mixed", "#longer", "#literal")) ===
+        "dashed same wording · no key seen | none | none",
+      await boxesOn("#mixed", "#longer", "#literal"),
+    );
+    await panel(".lk-row").filter({ hasText: "share_link" }).hover();
+    await until("the next row's boxes", async () =>
+      (await boxOn("#composed")).startsWith("solid"),
+    ).catch(() => {});
+    const linkBoxes = async () =>
+      `${await boxesOn("#composed")} · ${await panel(".lk-box.alike").count()} dashed`;
+    check(
+      "a message that is all one link isn't its own link's lookalike",
+      (await linkBoxes()) === "solid · 0 dashed",
+      await linkBoxes(),
+    );
+    await panel(".lk-row").filter({ hasText: "eta_html" }).hover();
+    await until("the next row's boxes", async () =>
+      (await boxOn("#eta")).startsWith("solid"),
+    ).catch(() => {});
+    check(
+      "a message with markup is boxed, and so is plain text that reads like it",
+      (await boxesOn("#eta", "#eta-plain")) ===
+        "solid this key | dashed same wording · no key seen",
+      await boxesOn("#eta", "#eta-plain"),
+    );
+    await panel(".lk-row").filter({ hasText: "terms_html" }).hover();
+    await until("the next row's boxes", async () =>
+      (await boxOn("#notice")).startsWith("solid"),
+    ).catch(() => {});
+    check(
+      "a box alone has no chip",
+      (await boxesOn("#notice")) === "solid",
+      await boxesOn("#notice"),
+    );
     await sitePage.mouse.move(5, 5);
     check(
       "the box goes when the row is left",
       (await panel(".lk-box").count()) === 0,
     );
+    await until("the hover's tags to go", async () => !(await tagged())).catch(
+      () => {},
+    );
+    check("a hover leaves no invisible tags on the page", !(await tagged()));
     const rowTops = async () =>
       String(
         await panel(".lk-row").evaluateAll((rows) =>
           rows.map((r) => r.getBoundingClientRect().top),
         ),
       );
+    // the hovers above scrolled the list: back first, or the click's own
+    // scroll would be what moved the rows
+    await panel(".lk-row")
+      .filter({ hasText: "page_title" })
+      .scrollIntoViewIfNeeded();
     const tops = await rowTops();
     await panel(".lk-row").filter({ hasText: "page_title" }).click();
     const said = await until("the copy's tip", () =>
@@ -581,6 +732,47 @@ runIncognitoTest(
       "the panel survives the navigation",
       (await panel(".lk-meta").count()) === 1,
     );
+
+    // --- what a hover costs ------------------------------------------------
+    // a pass is two writes of the locale's messages: tags on, tags off
+    await sleep(1200); // the navigation's own refresh is over
+    const writes = () => sitePage.evaluate(() => window.__writes);
+    const hoverCost = async (key, ...sels) => {
+      const before = await writes();
+      await panel(".lk-row").filter({ hasText: key }).hover();
+      await sleep(400);
+      const cost = `${(await writes()) - before} · ${(await Promise.all(sels.map(boxOn))).join(" | ")}`;
+      await sitePage.mouse.move(5, 5);
+      await sleep(100);
+      return cost;
+    };
+    let cost = await hoverCost("shipments_title", "#shipments");
+    check(
+      "a hover runs one pass to find the key's text",
+      cost === "2 · solid",
+      cost,
+    );
+    cost = await hoverCost("shipments_title", "#shipments");
+    check("…and the next hover reuses it", cost === "0 · solid", cost);
+    await panel('[data-tab="all"]').click();
+    await sitePage.click("#keyed-btn"); // translates again: the pass is stale
+    await sitePage.waitForSelector("#keyed");
+    cost = await hoverCost("unused_key");
+    check("a key that isn't rendered costs no pass", cost === "0 · ", cost);
+    await panel('[data-tab="page"]').click();
+    cost = await hoverCost("shipments_title", "#shipments", "#keyed");
+    check(
+      "a row keyed on its translation is made anew by a pass, and still found",
+      cost === "2 · solid | solid",
+      cost,
+    );
+    cost = await hoverCost("shipments_title", "#shipments", "#keyed");
+    check(
+      "…on the next hover too, at a pass each: the old row is no evidence",
+      cost === "2 · solid | solid",
+      cost,
+    );
+    await sitePage.click("#keyed-btn");
 
     // --- the panel itself --------------------------------------------------
     const head = await panel(".lk-head").boundingBox();

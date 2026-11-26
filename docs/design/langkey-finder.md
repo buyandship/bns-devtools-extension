@@ -104,17 +104,65 @@ in goes through.
   `v-html` made of two messages (MCR's Facebook-sharing terms). An element with its own shadow tree (the How-it-works
   views, WordPress HTML) has no key; the climb for icons stops at it.
   Test fixtures need all of these, listening the way MCR does.
-- **A "matched by text" answer is a list of guesses, and every row of it
-  boxes the text that was picked** (user call 2026-11-17). Text
+- **A text no key was seen making gets a list of guesses, and every row
+  of it boxes the text that was picked** (user call 2026-11-17). Text
   translated in `setup()` before the finder opened (MCR's shipment tab
   labels) has no tag, and nothing left on the page says which of the
-  same-reading keys made it. By their own output, only a key translated
+  same-reading keys made it; the API's text (MCR's sidebar) never had a
+  key at all. By their own output, only a key translated
   meanwhile had a box, and for another key's text: MCR translates every
   status label per order card and shows one. The exact key was within
   reach — re-mounting the app's tree during the pick re-runs `setup()`
   under the tags (`#app._vnode.component`, a new `subTree.key`,
   `update()`; it worked on production Vue 3.5) — and left out: it resets
   the page twice per pick and rests on three Vue internals.
+- **A box says whether the key made the text: solid where it did, dashed
+  where the text only reads the same** (user call 2026-11-26, from three
+  prototyped variants beside the old one, branch
+  `prototype/langkey-located`). A hovered row used to box every text
+  _containing_ the key's words, all alike: on `/account/credits` the
+  sidebar's 推薦朋友 — the API's — was boxed as a second use of
+  `list_button_refer`, while picking that same text listed three guesses
+  and boxed one place. It read as a bug. Now the solid boxes are the
+  elements the key's tag was on; a text that reads the same from end to
+  end gets a dashed box whose chip names the key that made it, or "no key
+  seen"; "this key" is on the solid ones only while a dashed one is up.
+  "From end to end" is the whole element as it reads: the message loses
+  its markup, the page's text is taken as it is. `Cancel <b>this
+order</b>` is no "Cancel", nor is a label that says `Cancel <order>`;
+  plain text can be the lookalike of a message with markup; and nothing
+  inside what the key made is one (a message that is all one link reads
+  like its own `<a>`). The chip's key is the one behind that text, not
+  any key of the element — a button's words can be nobody's while its
+  `title` is a key's. (All from review, 2026-11-26, as are the limits on
+  the pass below.)
+  The same vocabulary everywhere: a pick's cursor box is dashed on text
+  with no tag and its tip names no key ("matched by text" named the
+  guesses as if they were the answer); a guess's row starts with `?`,
+  says whether its key is rendered elsewhere on the page, and boxes that
+  place solid beside the picked text, dashed. Dropped: saying it in
+  words only (a tip, "2 texts read … — boxed by wording": honest, and
+  still can't say which), and exact boxes with no lookalikes (the
+  question "why isn't that one boxed?" comes back).
+  The tags have to be on the page to know, so outside a pick a hover
+  runs one pass that puts them on and takes them off: two re-renders of
+  the app, and tags on the page for a tick — the pick's accepted risk,
+  briefly. It runs when a row is hovered and something was translated
+  since the last pass, never on `refresh` (a countdown page would pay it
+  every second), and never for a key that isn't rendered: it has no
+  place to find. Kept until the next translation, not the next DOM
+  change: one element can hold another key's text without changing
+  (`open ? $t("hide") : $t("show")`). And only while every element it
+  read is still on the page: rows keyed on their translated text (MCR's
+  Buyforyou guides, `:key="guide.title"`) are made anew when the tags go
+  on and again when they come off, so the pass's own elements are gone
+  and the key's text was boxed as "no key seen" on the second hover.
+  There, every hover is a pass — and every pass, like every pick,
+  re-creates those rows. The "hidden" marks are still found
+  by text. Test fixtures need hardcoded text that reads like a rendered
+  key, a button with its own words and a translated `title`, a row keyed
+  on its translation, and a route that re-renders nothing by itself to
+  count the passes on.
 - **A copy is confirmed where the click was, and nothing in the panel
   moves** (user call 2026-11-18, from five prototyped variants beside
   the old one, branch `prototype/langkey-copied`). After a pick, the

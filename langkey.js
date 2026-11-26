@@ -194,6 +194,17 @@
     .lk-row.hid .lk-key, .lk-row.hid .lk-text { color: var(--hid);
       font-style: italic; }
     .lk-row.hid .lk-key::after { content: " · hidden"; }
+    /* text that only reads like the hovered key, or that no key was seen
+       making: a dashed box, and a chip to say which. Greys for the page
+       under it, not the panel's theme */
+    .lk-box.alike { outline: 2px dashed #6b7280; background: transparent; }
+    .lk-chip { position: absolute; left: 6px; top: -12px; padding: 0 6px;
+      border-radius: 5px; white-space: nowrap; background: var(--orange);
+      color: #fff; font: 700 10px/16px ui-monospace, Menlo, monospace; }
+    .lk-box.alike .lk-chip { background: #374151; }
+    /* a row that is a guess at the picked text, not its key */
+    .lk-row.guess .lk-key::before { content: "? "; color: var(--orange);
+      font-weight: 700; }
   `;
 
   const HOST_ID = "__bns_langkey";
@@ -251,8 +262,17 @@
     // texts could no longer be told apart. The price of the whole pick: a
     // string the app translates in code meanwhile (a toast) keeps its tag.
     let tagging = false;
+    // Which elements each key made, read off the tags (snapshot): key →
+    // elements, and element → the key behind its text and behind each
+    // attribute. null once anything is translated again — the same element
+    // may hold another key's text by then — unless the translating is the
+    // finder's own: `own` counts those under way.
+    let exact = null;
+    let madeBy = new Map();
+    let own = 0;
     const before = i18n.getPostTranslationHandler();
     i18n.setPostTranslationHandler((out, key) => {
+      if (!own) exact = null;
       if (!rendered.has(key)) changed();
       rendered.set(
         key,
@@ -282,6 +302,72 @@
       rendered.clear();
       rerender();
     }
+    // Wording can't say which key made a text, or whether one did: MCR's
+    // sidebar is the API's words, and reads like three keys. The tags can,
+    // while they are on the page.
+    function snapshot() {
+      exact = new Map();
+      madeBy = new Map();
+      for (const [e, t, attr] of pageTexts())
+        for (const i of tagsIn(t)) {
+          const k = flat[i]?.[0];
+          if (!k) continue;
+          exact.set(k, (exact.get(k) ?? new Set()).add(e));
+          // by attribute (none = its text): a button's own words may be
+          // nobody's while its title is a key's
+          const by = madeBy.get(e) ?? new Map();
+          madeBy.set(e, by);
+          if (!by.has(attr)) by.set(attr, k);
+        }
+    }
+    // The tags come off: one more render, the finder's own, and a scrub of
+    // what no render reaches. Counted, so a pick's end and a hover's pass
+    // overlapping can't end each other's.
+    function tagsOff() {
+      tagging = false;
+      own++;
+      rerender();
+      // after Vue has put the untagged texts back; not into a new pick
+      setTimeout(() => {
+        tagging || scrub();
+        own--;
+      });
+    }
+    // Runs `then` with the snapshot good. A pick has the tags on already.
+    // Otherwise one pass puts them on and takes them off: two re-renders of
+    // the whole app, so it is paid when a row is hovered and something was
+    // translated since the last one, never on a timer. The tags are on the
+    // page for one tick outside a pick; what they can do there is the
+    // pick's own risk, for a far shorter time.
+    // A snapshot whose elements have left the page is no good either: rows
+    // keyed on their translated text (MCR's Buyforyou guides) are made anew
+    // by the tags going on and again by their coming off, and the new ones
+    // were never read. There, every hover is a pass.
+    let waiting = null; // the hovers of a pass under way
+    function withExact(then) {
+      if (exact && [...madeBy.keys()].every((e) => e.isConnected))
+        return then();
+      if (endPick) return (snapshot(), then());
+      if (waiting) return waiting.push(then);
+      waiting = [then];
+      tagging = true;
+      own++;
+      rerender();
+      setTimeout(() => {
+        own--;
+        snapshot();
+        // a pick that began meanwhile keeps the tags
+        if (!endPick) tagsOff();
+        const run = waiting;
+        waiting = null;
+        for (const f of run) f();
+      });
+    }
+    // where a key is on the page, for certain: the displayed elements
+    const made = (k) =>
+      [...(exact?.get(k) ?? [])].filter(
+        (e) => e.isConnected && e.getBoundingClientRect().width,
+      );
     // What rendered earlier goes stale when it leaves the page — a dialog
     // closing, a route change — so removed elements trigger a refresh.
     // Elements only: Vue swaps the text node on every text update, and a
@@ -296,6 +382,9 @@
     // each is a re-render of the whole app.
     let staleTimer;
     const watcher = new MutationObserver((records) => {
+      // the finder's own pass swaps the elements inside a v-html message:
+      // nothing left the page
+      if (own) return changed();
       const gone = records.some((r) =>
         [...r.removedNodes].some((n) => n.nodeType === 1 && !n.isConnected),
       );
@@ -442,9 +531,13 @@
     let drawn;
     let tagTip; // what a hovered tag has to say: the pages behind "+3 more"
     function fill(rows, empty, hid = new Set()) {
+      // a by-text answer's rows are guesses, and say whether the guessed
+      // key is anywhere on the page
+      const guess = picked?.by === "text";
       const now = JSON.stringify([
         rows.map(([k]) => [k, hid.has(k), pageTags(k)]),
         empty,
+        guess && [...picked.seen],
       ]);
       if (now === drawn) return;
       drawn = now;
@@ -477,6 +570,17 @@
             tag.target = "_blank";
             tag.onclick = (e) => e.stopPropagation(); // not a copy
           }
+          tags.append(tag);
+        }
+        if (guess) {
+          row.classList.add("guess");
+          const seen = picked.seen.has(k);
+          const tag = el(
+            "span",
+            "lk-tag",
+            seen ? "rendered elsewhere on this page" : "not seen on this page",
+          );
+          if (seen) tag.classList.add("here");
           tags.append(tag);
         }
         if (tags.firstChild) row.append(tags);
@@ -575,7 +679,7 @@
         const n = picked.rows.length;
         note.textContent =
           picked.by === "text"
-            ? `${n} ${n > 1 ? "messages read" : "message reads"} “${picked.text}” (matched by text: it wasn't translated while the finder was open). `
+            ? `No key was seen making “${picked.text}” — it may be the server's own text, or made before the finder opened. ${n > 1 ? `${n} keys read the same: guesses` : "1 key reads the same: a guess"}. `
             : n > 1
               ? `“${picked.text}” holds ${n} keys — click one to copy. `
               : `Picked “${picked.text}”. `;
@@ -653,10 +757,8 @@
     // message's" lost a v-html made of two messages (MCR's Facebook-sharing
     // terms). The words are still checked, as a guard on top.
     // ponytail: entities aren't decoded (&amp; ≠ &); no MCR message has one
-    const shown = (s) =>
-      untag(s.replace(/<[^>]+>/g, ""))
-        .replace(/\s+/g, " ")
-        .trim();
+    const reads = (s) => untag(s).replace(/\s+/g, " ").trim();
+    const shown = (s) => reads(s.replace(/<[^>]+>/g, ""));
     function inMarkup(node, text) {
       for (
         let at = node, up = at.parentElement;
@@ -740,13 +842,19 @@
         box.hidden = tip.hidden = !at?.rows.length;
         if (box.hidden) return;
         frame(box, at.node.getBoundingClientRect());
-        tip.textContent = at.rows.map(([k]) => k).join("\n");
+        // text no key was seen making: the dashed box, and its guesses
+        // aren't named as if they were the answer
+        const unseen = at.by === "text";
+        box.classList.toggle("alike", unseen);
+        tip.textContent = unseen
+          ? "no key seen making this text"
+          : at.rows.map(([k]) => k).join("\n");
         tip.append(
           el(
             "small",
             "",
-            at.by === "text"
-              ? "matched by text · click to list"
+            unseen
+              ? `${at.rows.length} ${at.rows.length > 1 ? "keys read" : "key reads"} the same · click to list`
               : at.rows.length > 1
                 ? `${at.rows.length} keys in this text · click to list`
                 : "click to copy",
@@ -773,6 +881,13 @@
           y: e.clientY,
           rect: at.node.getBoundingClientRect(),
         };
+        // while the tags are still on: for the hovers to come, and whether
+        // a guess is on the page at all
+        snapshot();
+        if (at.by === "text")
+          at.seen = new Set(
+            at.rows.map(([k]) => k).filter((k) => made(k).length),
+          );
         stopPick();
         answer(at, where);
       };
@@ -791,10 +906,7 @@
         veil.remove();
         box.remove();
         tip.remove();
-        tagging = false;
-        rerender();
-        // after Vue has put the untagged texts back; not into a new pick
-        setTimeout(() => tagging || scrub());
+        tagsOff(); // the finder's own: the click's snapshot outlives it
         pickBtn.classList.remove("on");
         pickBtn.textContent = "🎯 Pick";
       };
@@ -847,7 +959,7 @@
     $(".lk-x").onclick = () => close();
 
     // Everywhere on the page a translation's text can be, as [element,
-    // text]: text nodes, and the attributes translations go into. Not
+    // text, attribute?]: text nodes, and the attributes translations go into. Not
     // scripts and styles — inline state there holds the same strings.
     function pageTexts() {
       const out = [];
@@ -857,7 +969,7 @@
           out.push([n.parentElement, n.nodeValue]);
       for (const e of document.querySelectorAll(ATTRS.map((a) => `[${a}]`)))
         for (const a of ATTRS)
-          if (e.hasAttribute(a)) out.push([e, e.getAttribute(a)]);
+          if (e.hasAttribute(a)) out.push([e, e.getAttribute(a), a]);
       return out;
     }
     // Keys whose text is on the page only inside something hidden. MCR's
@@ -882,34 +994,79 @@
       );
     }
 
-    // Where a listed key is on the page: boxes around what it rendered.
-    // The rows of a by-text answer are guesses at one text, the one picked,
-    // and none of them was seen rendering it: each boxes that text instead.
-    // ponytail: a v-html message with markup spans several text nodes and
-    // gets no box; match on the element's textContent if that's missed
+    // Where a listed key is on the page. A solid box is where the key made
+    // the text; a dashed one is text that only reads the same from end to
+    // end — another key's, or nobody's — and its chip says whose. Told by
+    // wording alone, both got one box, and the sidebar's API text read as a
+    // second use of the key (chosen on branch prototype/langkey-located).
+    // The rows of a by-text answer are guesses at one text, the one picked:
+    // each boxes it dashed, beside wherever the guessed key itself is.
     let boxes = [];
-    function locate(k) {
-      for (const b of boxes) b.remove();
-      boxes = [];
-      if (!k) return;
-      let found;
-      if (picked?.by === "text") found = [picked.node];
-      else {
-        const needle = rendered.get(k)?.trim();
-        found = needle
-          ? pageTexts()
-              .filter(([, t]) => t.includes(needle))
-              .map(([e]) => e)
-          : [];
-      }
-      for (const e of found.slice(0, 12)) {
+    let turn = 0; // a pass back after the cursor moved on draws nothing
+    function draw(els, cls, chip) {
+      let n = 0;
+      for (const e of els.slice(0, 12)) {
         const r = e.getBoundingClientRect();
         if (!r.width) continue; // not displayed
-        const box = el("div", "lk-box");
+        const box = el("div", cls);
+        if (chip)
+          box.append(
+            el("span", "lk-chip", typeof chip === "string" ? chip : chip(e)),
+          );
         frame(box, r);
         shadow.prepend(box);
         boxes.push(box);
+        n++;
       }
+      return n;
+    }
+    function locate(k) {
+      const mine = ++turn;
+      for (const b of boxes) b.remove();
+      boxes = [];
+      if (!k) return;
+      const guess = picked?.by === "text";
+      const dashed = guess
+        ? draw([picked.node], "lk-box alike", "picked · no key seen")
+        : 0;
+      // a key that isn't rendered has no place to be found: no pass for it
+      if (!rendered.has(k)) return;
+      withExact(() => {
+        if (mine !== turn) return;
+        const sure = made(k);
+        // Lookalikes, each with the key that made it (if one did): an
+        // element whose whole wording is the key's, or an attribute's. The
+        // whole element, as it reads: "Cancel <b>this order</b>" is no
+        // "Cancel", and a message with markup has lookalikes too. Markup
+        // is the message's to lose: the page's text is read as it is, or a
+        // label that says "Cancel <order>" would be a "Cancel". `reads`
+        // also untags: mid-pass, another key's text still has its tag on.
+        // Not inside what the key made: a message that is all one link
+        // reads like its own <a>.
+        const want = shown(rendered.get(k) ?? "");
+        const alike = new Map();
+        if (!guess && want)
+          for (const [e, t, attr] of pageTexts()) {
+            const part = reads(t);
+            if (!part || alike.has(e) || sure.some((s) => s.contains(e)))
+              continue;
+            if (
+              attr
+                ? part === want
+                : want.includes(part) && reads(e.textContent) === want
+            )
+              alike.set(e, madeBy.get(e)?.get(attr));
+          }
+        const n =
+          dashed +
+          draw(
+            [...alike.keys()],
+            "lk-box alike",
+            (e) => `same wording · ${alike.get(e) ?? "no key seen"}`,
+          );
+        // one kind of box needs no chip
+        draw(sure, "lk-box", n ? "this key" : null);
+      });
     }
 
     // dragged by its header, to get it off whatever it covers; where it
