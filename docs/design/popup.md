@@ -18,6 +18,12 @@ tabs get a sub line, "not a BNS site — extension inactive"), then
 tool**, each with its own toggle in the `<summary>` row and a one-line
 monospace status summary.
 
+The header logo is `icon.svg` itself, the toolbar icon's artwork, so the
+panel matches the button that opened it. It replaced an orange "B" letter
+tile (2026-11). It sits at 22px, not the old tile's 26px: the bare mark is
+solid ink, and at 26px it outweighed the 14px title. `icon.svg` is the one
+SVG the release zip carries (`.gitattributes`); the rest are PNG sources.
+
 Cards remember their expand/collapse state via
 `chrome.storage.local` `openCards`; the `open` attribute is only the
 first-run default.

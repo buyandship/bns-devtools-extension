@@ -69,6 +69,7 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
     storage: {
       local: { get, set: async (o) => Object.assign(store, o) },
       session: { get: async () => ({}) },
+      onChanged: { addListener() {}, removeListener() {} },
     },
   };
 };
