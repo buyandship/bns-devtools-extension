@@ -1,8 +1,10 @@
 // E2E check for the login behind Localhost Accounts (bg.js
 // storefrontLogin) and the popup's code screen, in the real popup over a
 // real incognito localhost tab. No staging: bg.js's fetch is stubbed to
-// answer as test-hk's API, and its "login" drops a session cookie in the
-// jar the way the real one does.
+// answer as test-hk's API and Google's userinfo, and its "login" drops a
+// session cookie in the jar the way the real one does; Google's sign-in
+// window opens for real, already sent back to the market with a token in
+// its address (as test_wpe_login.e2e.js has it).
 //   1. an account without a password: the click mails a code and the popup
 //      becomes the code screen. Closed and reopened, it is still the code
 //      screen. A refused code says so and keeps waiting; the right one signs
@@ -17,6 +19,21 @@
 //      fails, no code is mailed and the session is still kept.
 //   7. a kept session the server no longer takes, and the code cancelled
 //      in a popup reopened since: that popup says so, and the row is ✉.
+//   8. the add form: ticking "it signs in with Google" clears and hides the
+//      password, ticking the password one clears it; re-adding a saved
+//      email that way replaces the account, which then carries the flag.
+//   9. a Google account with no kept session shows G; its click opens one
+//      sign-in window (in the regular profile, its landing page kept from
+//      loading), mails no code and signs the incognito localhost in — with
+//      the popup that was clicked closed, as the window closes it. The row
+//      turns ⚡.
+//  10. the same account again: the kept session, no window, no token.
+//  11. the window answers for another address: the switch fails naming both
+//      with a hint, no token is posted, localhost is unchanged.
+//  12. the window is closed unanswered: the switch fails saying so, once,
+//      and nothing is mailed.
+//  13. the storefront reports a new account: the switch goes through and a
+//      popup opened since shows the note, once.
 // The profile's own staging jar ends as it began: empty.
 //
 // Setup once: npm install && npx playwright install chromium
@@ -35,16 +52,57 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
         { email: "code@x" },
         { email: "pw@x", password: "right" },
         { email: "bad@x", password: "wrong" },
+        { email: "g@x", google: true },
       ],
     }),
   );
 
   // right before each step: Chrome restarts an idle worker, stub and all —
-  // so what the "server" remembers lives in storage.session (t_log: every
-  // API call; t_dead: session cookies it no longer takes) and the jar
+  // so what the "server" and "Google" remember lives in storage.session
+  // (t_log: every API call; t_dead: session cookies it no longer takes;
+  // t_new: its Google login makes the account) and the jar
   const stub = async () =>
     (await worker()).evaluate(
       ({ HOST }) => {
+        // Google's sign-in window (bg.js googleToken) opens for real,
+        // already sent back to the market with a token in its address.
+        // t_google: "wrong" (another address signs in) or "closed" (the
+        // window is closed unanswered). t_windows counts them; t_window is
+        // how the last one opened: in which profile, and with its landing
+        // page kept from loading
+        globalThis.realCreate ??= chrome.windows.create.bind(chrome.windows);
+        chrome.windows.create = async (opts) => {
+          if (!String(opts.url).startsWith("https://accounts.google.com/"))
+            return globalThis.realCreate(opts);
+          const { t_google, t_windows = 0 } = await chrome.storage.session.get([
+            "t_google",
+            "t_windows",
+          ]);
+          const back = new URL(opts.url).searchParams.get("redirect_uri");
+          const { matchedRules } =
+            await chrome.declarativeNetRequest.testMatchOutcome({
+              url: back,
+              type: "main_frame",
+            });
+          const win = await globalThis.realCreate({
+            ...opts,
+            url:
+              t_google === "closed"
+                ? "about:blank"
+                : `${back}#access_token=${t_google === "wrong" ? "theirs" : "mine"}&token_type=Bearer`,
+          });
+          await chrome.storage.session.set({
+            t_windows: t_windows + 1,
+            t_window: {
+              incognito: win.incognito,
+              blocked: matchedRules.some((r) => r.rulesetId === "_session"),
+            },
+          });
+          if (t_google === "closed")
+            setTimeout(() => chrome.windows.remove(win.id), 600);
+          return win;
+        };
+
         globalThis.realFetch ??= fetch;
         const json = (status, body) =>
           new Response(JSON.stringify(body), {
@@ -53,6 +111,13 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
           });
         globalThis.fetch = async (url, opts = {}) => {
           url = String(url);
+          if (url.startsWith("https://www.googleapis.com/oauth2/v3/userinfo"))
+            return json(200, {
+              email:
+                opts.headers.Authorization === "Bearer mine"
+                  ? "G@x"
+                  : "other@x",
+            });
           if (!url.startsWith(`https://${HOST}/api/`))
             return globalThis.realFetch(url, opts);
           const path = new URL(url).pathname.replace("/api", "");
@@ -61,7 +126,13 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
             t_log = [],
             t_dead = [],
             t_down,
-          } = await chrome.storage.session.get(["t_log", "t_dead", "t_down"]);
+            t_new,
+          } = await chrome.storage.session.get([
+            "t_log",
+            "t_dead",
+            "t_down",
+            "t_new",
+          ]);
           await chrome.storage.session.set({
             t_log: [...t_log, `${path} ${body.email ?? ""}`.trim()],
           });
@@ -88,13 +159,18 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
           if (path === "/sessions") {
             if (body.provider === "basic" && body.password !== "right")
               return json(401, { message: "Unauthorized" });
+            // Google's token says who: g@x is the one address "mine" is for
+            if (body.provider === "google" && body.token !== "mine")
+              return json(401, { message: "Unauthorized" });
             await chrome.cookies.set({
               ...cookie,
-              value: encodeURIComponent(`${body.email}|${Date.now()}`),
+              value: encodeURIComponent(
+                `${body.provider === "google" ? "g@x" : body.email}|${Date.now()}`,
+              ),
               secure: true,
               httpOnly: true,
             });
-            return json(200, { data: {} });
+            return json(200, { data: t_new ? { new_account: "yes" } : {} });
           }
           if (path === "/users/me") {
             if (t_down) return json(503, {});
@@ -126,7 +202,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       email: document.querySelector('#code-email').textContent,
       wrong: document.querySelector('#code-in').classList.contains('wrong'),
       says: document.querySelector('#code-msg').textContent,
-      menu: document.querySelector('#menu').textContent,
+      gmailRow: document.querySelector('#menu').textContent.includes('Gmail'),
       summary: document.querySelector('#acct-summary').textContent,
       msg: document.querySelector('#acct-msg').textContent,
       err: document.querySelector('#acct-msg').classList.contains('err'),
@@ -158,6 +234,26 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       input.dispatchEvent(new Event('input'));
     })()`);
   const as = (email) => (s) => !s.coding && s.summary.startsWith(email);
+  // a click on a row whose login opens Google's sign-in window: the window
+  // takes the focus, so the popup that was clicked closes and the switch
+  // ends without it. Resolves to a popup opened since
+  const away = async (popup, email) => {
+    await click(popup, email);
+    await sleep(100);
+    await popup.evaluate("window.close()").catch(() => {});
+    await sleep(1500);
+    return open();
+  };
+  const google = () =>
+    ext.evaluate(async () => {
+      const { t_windows = 0, t_window } = await chrome.storage.session.get([
+        "t_windows",
+        "t_window",
+      ]);
+      return { windows: t_windows, ...t_window };
+    });
+  // Google tokens posted to the market: the one login with no email in it
+  const posted = () => logged("/sessions");
 
   // 1.
   await stub();
@@ -188,14 +284,17 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   const pwMail = await mailed("pw@x");
 
   // 4. the server forgets code@x's kept session
-  const forgotten = () =>
-    ext.evaluate(async (HOST) => {
-      const { sessions } = await chrome.storage.local.get("sessions");
-      await chrome.storage.session.set({
-        t_dead: sessions["code@x"][HOST].map((c) => c.value),
-      });
-    }, HOST);
-  await forgotten();
+  const forgotten = (email) =>
+    ext.evaluate(
+      async ({ HOST, email }) => {
+        const { sessions } = await chrome.storage.local.get("sessions");
+        await chrome.storage.session.set({
+          t_dead: sessions[email][HOST].map((c) => c.value),
+        });
+      },
+      { HOST, email },
+    );
+  await forgotten("code@x");
   await stub();
   await click(popup, "code@x");
   const askedAgain = await until(popup, (s) => s.coding);
@@ -225,7 +324,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   console.log("server down:", JSON.stringify(down), downMail, stillKept);
 
   // 7. cancelled as the code screen cancels, in a popup that didn't ask
-  await forgotten();
+  await forgotten("code@x");
   await stub();
   await click(popup, "code@x");
   await until(popup, (s) => s.coding);
@@ -235,6 +334,109 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   await popup.evaluate("chrome.runtime.sendMessage({ loginCode: null })");
   const cancelled = await until(popup, (s) => s.err);
   console.log("cancelled:", JSON.stringify(cancelled));
+
+  // 8. the add form, on an email already saved with a password
+  const form = await popup.evaluate(`(() => {
+    const $ = (s) => document.querySelector(s);
+    const seen = () => ({
+      haspw: $('#acct-haspw').checked,
+      google: $('#acct-google').checked,
+      hidden: $('#acct-pwrow').hidden,
+      required: $('#acct-pass').required,
+      pass: $('#acct-pass').value,
+    });
+    $('#acct-email').value = 'bad@x';
+    $('#acct-haspw').click();
+    $('#acct-pass').value = 'secret';
+    $('#acct-google').click();
+    const ticked = seen();
+    $('#acct-haspw').click();
+    const back = seen();
+    $('#acct-google').click();
+    $('#acct-add').requestSubmit();
+    return { ticked, back };
+  })()`);
+  const added = await until(popup, (s) => s.rows.includes("Gbad@x"));
+  const saved = await ext.evaluate(async () =>
+    (await chrome.storage.local.get("accounts")).accounts.filter(
+      (a) => a.email === "bad@x",
+    ),
+  );
+  console.log("add form:", JSON.stringify({ form, saved }), added.rows);
+
+  // 9.
+  await stub();
+  popup = await away(popup, "g@x");
+  const byGoogle = await until(
+    popup,
+    (s) => as("g@x")(s) && s.rows.includes("⚡g@x"),
+  );
+  const first = { ...(await google()), posted: await posted() };
+  console.log("Google:", JSON.stringify(byGoogle), JSON.stringify(first));
+
+  // 10. another account in between, so the popup shows this switch end
+  await stub();
+  await click(popup, "pw@x");
+  await until(popup, as("pw@x"));
+  await click(popup, "g@x");
+  const googleAgain = await until(popup, as("g@x"));
+  const second = { ...(await google()), posted: await posted() };
+  const gMail = await mailed("g@x");
+  const tokenKept = await ext.evaluate(async () =>
+    JSON.stringify([
+      await chrome.storage.local.get(),
+      await chrome.storage.session.get(),
+    ]).includes("mine"),
+  );
+
+  // 11.
+  const reopen = async (popup) => {
+    await popup.evaluate("window.close()").catch(() => {});
+    await sleep(500);
+    return open();
+  };
+  await ext.evaluate(() => chrome.storage.session.set({ t_google: "wrong" }));
+  await stub();
+  popup = await away(popup, "bad@x");
+  const wrong = await until(popup, (s) => s.err);
+  const afterWrong = { ...(await google()), posted: await posted() };
+  console.log("another address:", JSON.stringify(wrong.msg), afterWrong);
+
+  // 12.
+  await ext.evaluate(() => chrome.storage.session.set({ t_google: "closed" }));
+  await stub();
+  popup = await away(popup, "bad@x");
+  const closed = await until(popup, (s) => s.err);
+  const afterClosed = await google();
+  popup = await reopen(popup);
+  const closedOnce = await look(popup);
+  const googleMail = await mailed("bad@x");
+  console.log("window closed:", JSON.stringify(closed.msg), afterClosed);
+
+  // 13. g@x's kept session is gone, and the region has no such account
+  await forgotten("g@x");
+  await ext.evaluate(async () => {
+    await chrome.storage.session.remove("t_google");
+    await chrome.storage.session.set({ t_new: true });
+  });
+  await stub();
+  popup = await away(popup, "g@x");
+  const created = await until(popup, (s) => s.msg.includes("new account"));
+  popup = await reopen(popup);
+  const createdOnce = await look(popup);
+  console.log("new account:", JSON.stringify(created));
+
+  // the landing page is the storefront's own again
+  const stillBlocked = await ext.evaluate(
+    async (url) =>
+      (
+        await chrome.declarativeNetRequest.testMatchOutcome({
+          url,
+          type: "main_frame",
+        })
+      ).matchedRules.some((r) => r.rulesetId === "_session"),
+    `https://${HOST}/?panel=login&status=google-login-success`,
+  );
 
   const jar = await ext.evaluate(
     async (HOST) => (await chrome.cookies.getAll({ domain: HOST })).length,
@@ -248,7 +450,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
     "the click turns the popup into the code screen":
       asked.coding && asked.email === "code@x",
     "the code screen offers the mail, and nothing reads it":
-      asked.says === "open Gmail ↗" && !before.menu.includes("Gmail"),
+      asked.says === "open Gmail ↗" && !before.gmailRow,
     "a reopened popup is still the code screen":
       reopened.coding && reopened.email === "code@x",
     "a refused code says so and keeps waiting": refused.wrong && refused.coding,
@@ -273,6 +475,53 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       cancelled.summary.startsWith("code@x"),
     "a server error fails the switch: the kept session stays, no code mailed":
       down.err && down.msg.includes("503") && downMail === 2 && stillKept,
+    "ticking Google clears and hides the password, and the other way round":
+      form.ticked.google &&
+      !form.ticked.haspw &&
+      form.ticked.hidden &&
+      !form.ticked.required &&
+      form.ticked.pass === "" &&
+      form.back.haspw &&
+      !form.back.google &&
+      !form.back.hidden,
+    "re-adding an email with Google ticked replaces it: the flag, no password":
+      JSON.stringify(saved) ===
+        JSON.stringify([{ email: "bad@x", google: true }]) &&
+      added.rows.includes("Gbad@x"),
+    "a Google account without a kept login is marked G":
+      before.rows.includes("Gg@x"),
+    "its click opens one sign-in window and signs localhost in: no code, ⚡":
+      as("g@x")(byGoogle) &&
+      byGoogle.rows.includes("⚡g@x") &&
+      first.windows === 1 &&
+      first.posted === 1 &&
+      gMail === 0,
+    "the sign-in window opens in the regular profile, its landing page blocked":
+      first.incognito === false && first.blocked === true,
+    "the same account again uses the kept session: no window, no token":
+      as("g@x")(googleAgain) && second.windows === 1 && second.posted === 1,
+    "the Google token is stored nowhere": !tokenKept,
+    "a sign-in for another address fails naming both, with what to do":
+      wrong.err &&
+      wrong.msg.includes("signed in to Google as other@x, not bad@x") &&
+      wrong.msg.includes("add it again without Google") &&
+      wrong.summary.startsWith("g@x"),
+    "its token is posted to no market":
+      afterWrong.windows === 2 && afterWrong.posted === 1,
+    "a sign-in window closed unanswered fails saying so, in a popup opened since":
+      closed.err &&
+      closed.msg.includes("the Google sign-in window was closed") &&
+      closed.summary.startsWith("g@x") &&
+      afterClosed.windows === 3,
+    "a failed Google sign-in mails no code, and is said once":
+      googleMail === 0 && !closedOnce.err,
+    "a new account: the switch goes through, and a popup opened since says so":
+      !created.err &&
+      created.msg === `Google sign-in created a new account on ${HOST}` &&
+      as("g@x")(created),
+    "the note is shown once": !createdOnce.msg.includes("new account"),
+    "the storefront's own Google landing page is blocked no longer":
+      !stillBlocked,
     "the profile's staging jar is left as it was": jar === 0,
   };
   for (const [name, ok] of Object.entries(checks))

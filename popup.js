@@ -390,10 +390,11 @@ async function initMarkets() {
 // A click logs the account in on test-<region>.buynship.com (bg.js
 // storefrontLogin): with the session saved from its last login there if the
 // server still takes it, else its password (a bns_customer account, saved
-// with one) or a code mailed to it (any other — the code screen, initCode,
-// asks for it). Each row says which a click will be: ⚡ at once, ✉ a code
-// first. fetch can't read Set-Cookie, so the session is picked up from
-// this profile's staging jar and copied onto localhost — the
+// with one), Google's sign-in window (a real Google address, saved as one)
+// or a code mailed to it (any other — the code screen, initCode, asks for
+// it). Each row says which a click will be: ⚡ at once, G Google's window
+// first, ✉ a code first. fetch can't read Set-Cookie, so the session is
+// picked up from this profile's staging jar and copied onto localhost — the
 // scripts/derive-local-auth.mjs trick from bns-web-member, live. The
 // profile's own staging login is snapshotted first and put back after, so
 // only localhost changes (2026-10; signing staging tabs in too was tried
@@ -475,7 +476,7 @@ async function initAccounts() {
     }
     state = await current();
     render();
-    msg(HINT);
+    msg(reply.result.note ?? HINT);
   }
   // clicks queue so the status line follows them in order (bg.js
   // serializes the switches themselves, across popups). pick reads state
@@ -497,12 +498,18 @@ async function initAccounts() {
         const kept = sessions[a.email]?.[`test-${state.region}.buynship.com`];
         const glyph = document.createElement("span");
         glyph.className = "glyph";
-        glyph.textContent = a.password || kept ? "⚡" : "✉";
-        use.title = a.password
-          ? "Signs in at once: password"
+        const [mark, cost] = a.password
+          ? ["⚡", "Signs in at once: password"]
           : kept
-            ? "Signs in at once: logged in within the last 30 days"
-            : "Mails a code to the account first";
+            ? ["⚡", "Signs in at once: logged in within the last 30 days"]
+            : a.google
+              ? [
+                  "G",
+                  "Opens Google's sign-in window first — it takes the focus, so this popup closes",
+                ]
+              : ["✉", "Mails a code to the account first"];
+        glyph.textContent = mark;
+        use.title = cost;
         use.append(glyph, a.email);
         use.classList.toggle("on", a.email === state.email);
         use.onclick = () => apply(() => [a, state.region]);
@@ -538,22 +545,34 @@ async function initAccounts() {
     apply(() => [accounts.find((a) => a.email === state.email) ?? null, code]);
   };
   $("#acct-out").onclick = () => apply(() => [null, state.region]);
-  // an account's kind is whether it has a password: bns_customer accounts
-  // log in with theirs, every other type by emailed code
+  // an account's kind is which box is ticked: bns_customer accounts log in
+  // with their password, a real Google address with Google, every other
+  // (neither ticked) by emailed code. Never both: ticking one clears the
+  // other, and the password with its box
   const showPass = () => {
     $("#acct-pwrow").hidden = !$("#acct-haspw").checked;
     $("#acct-pass").required = $("#acct-haspw").checked;
+    if (!$("#acct-haspw").checked) $("#acct-pass").value = "";
   };
-  $("#acct-haspw").onchange = showPass;
+  $("#acct-haspw").onchange = () => {
+    if ($("#acct-haspw").checked) $("#acct-google").checked = false;
+    showPass();
+  };
+  $("#acct-google").onchange = () => {
+    if ($("#acct-google").checked) $("#acct-haspw").checked = false;
+    showPass();
+  };
   $("#acct-add").onsubmit = async (e) => {
     e.preventDefault();
     const email = $("#acct-email").value.trim();
-    // re-adding an email replaces it: how a password is added or dropped
+    // re-adding an email replaces it: how an account's kind is changed
     accounts = [
       ...accounts.filter((a) => a.email !== email),
       $("#acct-haspw").checked
         ? { email, password: $("#acct-pass").value }
-        : { email },
+        : $("#acct-google").checked
+          ? { email, google: true }
+          : { email },
     ];
     await chrome.storage.local.set({ accounts });
     e.target.reset();
@@ -574,15 +593,20 @@ async function initAccounts() {
     state = await current();
     render();
   });
-  // A switch that failed on this cookie store, kept by bg.js for whichever
-  // popup is open when it ends. Shown once
+  // How a switch on this cookie store ended, kept by bg.js for whichever
+  // popup is open then — Google's sign-in window closes the one that asked:
+  // why it failed, or a note about one that worked. Shown once
   const FAIL = `acctFail:${storeId}`;
-  async function failure() {
-    const { [FAIL]: error } = await chrome.storage.session.get(FAIL);
-    if (!SITE.isLocal || !error) return;
-    await chrome.storage.session.remove(FAIL);
+  const NOTE = `acctNote:${storeId}`;
+  async function ended() {
+    const { [FAIL]: error, [NOTE]: note } = await chrome.storage.session.get([
+      FAIL,
+      NOTE,
+    ]);
+    if (!SITE.isLocal || !(error || note)) return;
+    await chrome.storage.session.remove([FAIL, NOTE]);
     render();
-    msg(`⚠ ${error}`, true);
+    msg(error ? `⚠ ${error}` : note, !!error);
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     // the kept logins change under an open popup — bg.js keeps one after a
@@ -591,13 +615,17 @@ async function initAccounts() {
       sessions = changes.sessions.newValue ?? {};
       if (SITE.isLocal) render(); // a locked card's rows stay disabled
     }
-    if (area === "session" && changes[FAIL]?.newValue) failure();
+    if (
+      area === "session" &&
+      (changes[FAIL]?.newValue || changes[NOTE]?.newValue)
+    )
+      ended();
   });
 
   // rows first: lockCard only disables the controls that exist
   render();
   if (!SITE.isLocal) lockCard($("#acct"));
-  await failure();
+  await ended();
 }
 
 // --- WP Editor: open this page's WordPress editor on every market ---

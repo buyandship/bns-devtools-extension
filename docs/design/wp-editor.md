@@ -85,6 +85,18 @@ setting.
   is reported: "no editor account here: Google sign-in created a
   customer account" (accepted 2026-12-02: an editor normally has an
   account on every market they tick).
+- The window's landing page never loads (2026-12-02). The storefront's
+  page at the redirect address posts the token itself as soon as it runs
+  (`onGoogleSignIn` in `HeaderAuth.vue`) — before `userinfo` has said
+  whose it is, so a wrong address would be logged in or signed up after
+  all, and the profile left logged in to that market, which Localhost
+  Accounts must not do. Closing the window on arrival only raced it: the
+  page had up to a poll's 250ms. For as long as the window is open a
+  `declarativeNetRequest` session rule blocks that one address
+  (`LANDING_RULE` in `bg.js`); the tab still reports the blocked address
+  with the token in it (probed in headless Chrome with a real 302; not
+  yet watched against Google itself). The rule goes with the window, and
+  a worker that starts removes one a stopped worker left.
 - The token is used for the batch and dropped, not kept for the hour it
   lasts: kept logins already make the window rare, and it would be one
   more credential in storage.
@@ -96,6 +108,10 @@ setting.
 - ponytail: one token for every market rests on the shared client; if a
   market ever refuses another market's token, give that market a
   redirect of its own (still no code).
+
+Localhost Accounts opens the same window for an account saved as a
+Google one (since 2026-12-02, `localhost-accounts.md`): one login, the
+selected region's host, and its own wording when the address is wrong.
 
 A report that lands while a popup is open is shown at once
 (`storage.onChanged` in `initWpEditor`): the sign-in window closes the

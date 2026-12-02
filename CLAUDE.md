@@ -40,14 +40,14 @@ for its area.
   `syncOnboarding`) → `docs/design/settings-menu.md`.
 - Localhost Accounts (`switchAccount` / `regionSettings` in `bg.js`,
   `SESSION_COOKIE`, the `bns_dev_settings` cookie), and the login both
-  login cards share — kept session, password or emailed code
+  login cards share — kept session, password, Google or emailed code
   (`storefrontLogin` / `emailedCode` in `bg.js`,
   `test_login_code.e2e.js`) → `docs/design/localhost-accounts.md`. Its
   code screen (`initCode` in `popup.js`) → `docs/design/popup.md`.
 - WP Editor (`editOnMarkets` and `wpe*` in `bg.js`, `popup.js`,
-  `site-scope.js`), and its Google sign-in (`googleToken` /
-  `GOOGLE_CLIENT` in `bg.js`, `test_wpe_login.e2e.js`) →
-  `docs/design/wp-editor.md`.
+  `site-scope.js`), and the Google sign-in window it shares with
+  Localhost Accounts (`googleToken` / `GOOGLE_CLIENT` / `LANDING_RULE` in
+  `bg.js`, `test_wpe_login.e2e.js`) → `docs/design/wp-editor.md`.
 - Langkey Finder (`langkey*.js`, `toggleLangkey` / `langkeyCommand` in
   `bg.js`, `isMcrPath`, the `test_langkey*` files) →
   `docs/design/langkey-finder.md`.

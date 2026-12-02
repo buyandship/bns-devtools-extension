@@ -202,16 +202,16 @@ async function emailedCode(wait) {
   // outlasts the wait
   const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
   try {
-    const typed = new Promise((resolve, reject) => {
+    // the screen comes up — or, after a refused code, hears of it and takes
+    // the next one
+    await chrome.storage.session.set({ loginWait: wait });
+    const code = await new Promise((resolve, reject) => {
       answer = resolve;
       late = setTimeout(
         () => reject(new Error("no code within 3 minutes")),
         wait.until - Date.now(),
       );
     });
-    // the screen comes up — or, after a refused code, hears of it
-    await chrome.storage.session.set({ loginWait: wait });
-    const code = await typed;
     if (!code) throw new Error("login cancelled");
     return code;
   } finally {
@@ -221,11 +221,12 @@ async function emailedCode(wait) {
   }
 }
 
-// --- WP Editor's login: the storefront's own "Sign in with Google" ---------
+// --- The storefront's own "Sign in with Google" -----------------------------
+// WP Editor's login, and Localhost Accounts' for an account saved as a
+// Google one (docs/design/wp-editor.md).
 // The storefront's Google OAuth client, one per environment for every
 // market (settings.member_auth.social_login.google.id.web on any market's
-// page), so one sign-in's token logs the editor in on all of them
-// (docs/design/wp-editor.md).
+// page), so one sign-in's token logs the editor in on all of them.
 const GOOGLE_CLIENT = {
   staging:
     "341714417441-icbjatil9e9i5c92sjmehmbkdk8bl44k.apps.googleusercontent.com",
@@ -243,8 +244,60 @@ const GOOGLE_CLIENT = {
 // Throws when it is closed first, isn't answered in 3 minutes (the wait
 // holds the job queue), or the token is for another address: posted to a
 // market, that one would log in — or sign up — as someone else there.
-async function googleToken(env, host, email) {
+// `hint` ends that last message with what the caller's user can do about it.
+// The storefront's page at that address posts the token itself as soon as
+// it runs (HeaderAuth.vue), before anyone has asked whose it is, and would
+// leave the profile logged in to the market. So it never loads: for as long
+// as the window is open a session rule blocks that one address, and the
+// tab still reports where it was sent.
+// ponytail: blocked by address, not by tab — the user's own Google login on
+// that market, in another tab, is blocked too while the window is open
+// (mostly a second). A tabIds condition if that ever bites: the tab is only
+// known once the window exists, so it would be opened blank first.
+const LANDING_RULE = 9000; // a session rule's id; the extension has no other
+async function googleToken(env, host, email, hint = "") {
   const back = `https://${host}/?panel=login&status=google-login-success`;
+  await dnr.updateSessionRules({
+    removeRuleIds: [LANDING_RULE],
+    addRules: [
+      {
+        id: LANDING_RULE,
+        // over any allow rule rules.json has or gains
+        priority: 100,
+        action: { type: "block" },
+        condition: { urlFilter: `|${back}`, resourceTypes: ["main_frame"] },
+      },
+    ],
+  });
+  let landed;
+  try {
+    landed = await googleAnswer(env, back, email);
+  } finally {
+    await dnr.updateSessionRules({ removeRuleIds: [LANDING_RULE] });
+  }
+  const got = new URLSearchParams(new URL(landed).hash.slice(1));
+  const token = got.get("access_token");
+  if (!token)
+    throw new Error(
+      `Google sign-in failed: ${got.get("error") ?? "no token came back"}`,
+    );
+  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: deadline(),
+  });
+  const who = (await res.json().catch(() => null))?.email;
+  if (!res.ok || !who)
+    throw new Error(
+      `Google didn't say whose sign-in it was: HTTP ${res.status}`,
+    );
+  if (who.toLowerCase() !== email.toLowerCase())
+    throw new Error(`signed in to Google as ${who}, not ${email}${hint}`);
+  return token;
+}
+
+// The sign-in window itself: resolves to the address Google sent it back
+// to, `back` with the answer in its fragment, once the window has closed
+async function googleAnswer(env, back, email) {
   const win = await chrome.windows.create({
     url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
       client_id: GOOGLE_CLIENT[env],
@@ -258,10 +311,8 @@ async function googleToken(env, host, email) {
     height: 650,
   });
   const tabId = win.tabs[0].id;
-  // the address Google sent the window back to. Heard as it changes — the
-  // storefront's page takes the token out of it once it runs — and looked
-  // for below too: behind staging's gate the address may only ever be
-  // pending
+  // the address Google sent the window back to. Heard as it changes and
+  // looked for below too, pending included
   let landed;
   const onUpdated = (id, change) => {
     if (id === tabId && change.url?.startsWith(back)) landed = change.url;
@@ -280,26 +331,10 @@ async function googleToken(env, host, email) {
     }
   } finally {
     chrome.tabs.onUpdated.removeListener(onUpdated);
-    chrome.windows.remove(win.id).catch(() => {});
+    // gone before the block on its landing address is lifted
+    await chrome.windows.remove(win.id).catch(() => {});
   }
-  const answer = new URLSearchParams(new URL(landed).hash.slice(1));
-  const token = answer.get("access_token");
-  if (!token)
-    throw new Error(
-      `Google sign-in failed: ${answer.get("error") ?? "no token came back"}`,
-    );
-  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-    headers: { Authorization: `Bearer ${token}` },
-    signal: deadline(),
-  });
-  const who = (await res.json().catch(() => null))?.email;
-  if (!res.ok || !who)
-    throw new Error(
-      `Google didn't say whose sign-in it was: HTTP ${res.status}`,
-    );
-  if (who.toLowerCase() !== email.toLowerCase())
-    throw new Error(`signed in to Google as ${who}, not ${email}`);
-  return token;
+  return landed;
 }
 
 // Put `cookies` in the regular profile's jar as the host's storefront
@@ -345,9 +380,11 @@ const saveSession = (email, host, cookies) =>
 // last login there, if the server still takes it; else its password, for
 // an account saved with one (only bns_customer accounts may log in by
 // password); else a Google token, when the caller has a way to one (WP
-// Editor: google() resolves it); else the emailed code — ask for one, get
-// it from the popup (emailedCode), trade it for a token, log in with that. An account's kind is whether it was saved with a password: one
-// the server refuses fails, it doesn't fall through to a code. basic is the
+// Editor, and an account Localhost Accounts saved as a Google one: google()
+// resolves it); else the emailed code — ask for one, get it from the popup
+// (emailedCode), trade it for a token, log in with that. An account's kind
+// is how it was saved: a password the server refuses or a Google sign-in
+// that isn't answered fails, it doesn't fall through to a code. basic is the
 // staging Basic Auth header, left out on production. Returns the host's
 // session cookies, the account's /api/users/me, and created: the market
 // had no such account and Google's login made one. Whether the cookies stay
@@ -473,14 +510,28 @@ async function storefrontLogin({ host, email, password, basic, google }) {
 // snapshotted first and put back in the finally (failed logins too); only
 // the jar entries change — the account's session stays valid server-side,
 // so the copy on localhost keeps working.
-async function accountLogin({ host, email, password, basic }) {
+// google: the account was saved as a Google one — a token from the
+// storefront's own sign-in window (googleToken), used for this one login.
+// A window closed unanswered or answered for another address fails the
+// switch; it doesn't fall through to a code. created: the region had no
+// such account and Google's login made one.
+async function accountLogin({ host, email, password, google, basic }) {
   const before = await sessionCookies(host);
   try {
-    const { cookies, user } = await storefrontLogin({
+    const { cookies, user, created } = await storefrontLogin({
       host,
       email,
       password,
       basic,
+      google:
+        google &&
+        (() =>
+          googleToken(
+            "staging",
+            host,
+            email,
+            " — a +alias or a non-Google address can't sign in with Google: add it again without Google",
+          )),
     });
     // the account's real id and names: MCR keys its per-user cookies and
     // localStorage by user_id and shows the names, and locally only learns
@@ -488,7 +539,11 @@ async function accountLogin({ host, email, password, basic }) {
     if (!user?.user_id)
       throw new Error(`${host}: no user_id from /api/users/me`);
     const { user_id, first_name, last_name, full_name } = user;
-    return { cookies, user: { user_id, first_name, last_name, full_name } };
+    return {
+      cookies,
+      user: { user_id, first_name, last_name, full_name },
+      created,
+    };
   } finally {
     await setSession(host, before);
   }
@@ -533,8 +588,11 @@ async function regionSettings(host, basic) {
 const TOKEN = /^token(Buyforyou|GameEngine|ProductSharing)_/;
 const LOCAL = "http://localhost";
 
-// account null = signed out on that region. Both staging calls finish
+// account null = signed out on that region; else { email, password? |
+// google? } as the card saved it. Both staging calls finish
 // before localhost is touched, so a failed switch leaves it as it was.
+// Resolves { note? }: something the card should say once about a switch
+// that worked.
 // Sequential on purpose: under Promise.all a failed settings fetch would end
 // the switch while accountLogin() is still restoring the staging jar,
 // letting the queue start the next login mid-restore
@@ -548,7 +606,11 @@ async function switchAccount({
 }) {
   const host = `test-${region}.buynship.com`;
   const settings = await regionSettings(host, basic);
-  const { cookies: session, user } = account
+  const {
+    cookies: session,
+    user,
+    created,
+  } = account
     ? await accountLogin({ host, ...account, basic })
     : { cookies: [] };
   const jar = await chrome.cookies.getAll({ domain: "localhost", storeId });
@@ -616,6 +678,13 @@ async function switchAccount({
       )
       .map((t) => chrome.tabs.reload(t.id)),
   );
+  // the storefront's Google login signs an unknown address up, and nothing
+  // can ask first: a customer account now exists on that region
+  return {
+    note: created
+      ? `Google sign-in created a new account on ${host}`
+      : undefined,
+  };
 }
 
 // The WP Editor's login on one market host: skipped when the jar already
@@ -884,14 +953,19 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     chrome.storage.session.remove(wpeReportKey(msg[name].tabId));
   }
   if (name === "switchAccount") {
-    // How it ended, for whichever popup is open then — after a code, mostly
-    // not the one that asked (initAccounts shows a failure once). A slot
-    // per cookie store: the regular and the incognito localhost each have
-    // their own card
-    const slot = `acctFail:${msg[name].storeId}`;
+    // How it ended, for whichever popup is open then — after a code or
+    // Google's sign-in window, mostly not the one that asked (initAccounts
+    // shows either once): a failure, or a note about a switch that worked.
+    // A slot of each per cookie store: the regular and the incognito
+    // localhost each have their own card
+    const { storeId } = msg[name];
     run.then(
-      () => chrome.storage.session.remove(slot),
-      (e) => chrome.storage.session.set({ [slot]: e.message }),
+      ({ note }) => {
+        chrome.storage.session.remove(`acctFail:${storeId}`);
+        if (note) chrome.storage.session.set({ [`acctNote:${storeId}`]: note });
+        else chrome.storage.session.remove(`acctNote:${storeId}`);
+      },
+      (e) => chrome.storage.session.set({ [`acctFail:${storeId}`]: e.message }),
     );
   }
   run.then(
@@ -901,11 +975,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true; // sendResponse is called after the handler returns
 });
 
-// A login waiting for its code lives in this worker (answer, above): one
-// that starts has none, so a loginWait or a badge still there is a
-// stopped worker's
+// A login waiting for its code or for Google lives in this worker (answer
+// and googleToken, above): one that starts has none, so a loginWait, a
+// badge or a blocked landing page still there is a stopped worker's
 chrome.storage.session.remove("loginWait");
 chrome.action.setBadgeText({ text: "" });
+dnr.updateSessionRules({ removeRuleIds: [LANDING_RULE] });
 
 // --- Test Shipments (popup.js initShipments) -------------------------------
 // The card's requests are sent from inside the tab: same origin as the

@@ -602,10 +602,11 @@
       .strip[hidden] {
         display: none;
       }
-      /* the add form: email + add, and a tick that reveals the password —
-         an account's kind is whether it has one (chosen from three
-         prototyped forms, branch prototype/login-code). A sentence, so not
-         the market checkboxes' monospace */
+      /* the add form: email + add, a tick that reveals the password and one
+         for a Google account — an account's kind is which is ticked, if
+         either (chosen from three prototyped forms, branch
+         prototype/login-code). A sentence, so not the market checkboxes'
+         monospace */
       .acct-ck {
         margin-top: 4px;
         font-family: inherit;
@@ -613,8 +614,8 @@
       #acct-pwrow {
         margin-top: 4px;
       }
-      /* what a click on the account costs: ⚡ signs in at once, ✉ mails a
-         code first */
+      /* what a click on the account costs: ⚡ signs in at once, G opens
+         Google's sign-in window first, ✉ mails a code first */
       .acct-row .glyph {
         margin-right: 7px;
       }
@@ -909,7 +910,7 @@
         text-decoration: underline;
         cursor: pointer;
       }
-      /* WP Editor: which of the batch's markets is asking */
+      /* which login is asking, and how long it will wait */
       .sheet-who {
         font:
           11px ui-monospace,
@@ -1390,7 +1391,7 @@
             Localhost Accounts
             <span
               class="info"
-              title="Signs localhost (MCR dev server) in as a staging test account: logs in on test-<region>.buynship.com, copies the session to localhost and reloads. A bns_customer account logs in with its password; any other gets a code by email, asked for here. A login is kept for 30 days, so the next click needs neither. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
+              title="Signs localhost (MCR dev server) in as a staging test account: logs in on test-<region>.buynship.com, copies the session to localhost and reloads. A bns_customer account logs in with its password; one saved as a Google account (a real company address) in Google's own sign-in window, which closes itself once Google knows the account; any other gets a code by email, asked for here. A login is kept for 30 days, so the next click needs none of these. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
               >ⓘ</span
             >
           </div>
@@ -1427,13 +1428,18 @@
               autocomplete="new-password"
             />
           </div>
+          <label class="ck acct-ck"
+            ><input type="checkbox" id="acct-google" />it signs in with Google
+            (a real company address)</label
+          >
         </form>
         <div class="seg">
           <button id="acct-out">sign out of localhost</button>
         </div>
         <div class="hint" id="acct-msg">
-          ⚡ signs in at once (a password, or a login from the last 30 days). ✉
-          mails a code to the account first.
+          ⚡ signs in at once (a password, or a login from the last 30 days). G
+          opens Google's sign-in window first. ✉ mails a code to the account
+          first.
         </div>
       </div>
     </details>

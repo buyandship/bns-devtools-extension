@@ -128,10 +128,12 @@ a ⚙️ menu for the simple on/off settings:
 - **Localhost Accounts** — optional: hidden until you tick it under
   Optional cards in ⚙️. Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts in the card — an email, plus a
-  password if it is a `bns_customer` account (tick "it has a password") — pick
+  password if it is a `bns_customer` account (tick "it has a password"), or
+  tick "it signs in with Google" for a real company Google address — pick
   a region from the dropdown, click an account: the extension logs it in
   on `test-<region>.buynship.com` (see [Login codes](#login-codes): ⚡ rows
-  sign in at once, ✉ rows mail a code first), copies the session
+  sign in at once, `G` rows open Google's sign-in window first, ✉ rows
+  mail a code first), copies the session
   cookies onto `localhost` (dropping the previous account's
   `tokenBuyforyou_*` / `tokenGameEngine_*`) and reloads. Changing the region keeps the account;
   "sign out of localhost" drops it. It also sets a `bns_dev_settings`
@@ -290,9 +292,12 @@ secret `SLACK_BOT_TOKEN`, the channel ID as the repo variable
 ## Login codes
 
 Staging and production take a password only from `bns_customer`
-accounts. Every other account logs in with a 6-digit code mailed to it,
-so that is what Localhost Accounts does for accounts saved without a
-password (WP Editor signs in with Google instead):
+accounts. Every other account logs in with Google or a 6-digit code
+mailed to it. WP Editor signs in with Google, and so does a Localhost
+Accounts account saved with "it signs in with Google": one small window,
+which closes itself once Google knows the account, and no code. Google
+only knows real addresses, so a `+alias` test account is saved with
+neither box ticked and gets the code:
 
 - A login that needs a code turns the popup into a **code screen** and
   puts a "code" badge on the toolbar icon. Fetch the code from your
@@ -435,7 +440,9 @@ forwards it to a production host, or (b) the request carries its own
   localhost tab, with staging's API stubbed: an account
   without a password turns the popup into the code screen, which is
   still there after closing and reopening; a refused code keeps waiting
-  and the right one signs localhost in; a kept login is reused without a code, and
+  and the right one signs localhost in; an account saved as a Google one
+  signs in through one sign-in window with no code, and a window closed
+  or answered for another address fails saying so; a kept login is reused without a code, and
   one the server no longer takes mails a new one; a password logs in
   without a code, and a refused password says why.
 - `npm run test:accounts` with `BNS_TEST_EMAIL` and `BNS_TEST_PASSWORD`

@@ -119,6 +119,10 @@ over.
   it once a code was refused. Nothing here reads the mail: "read it from
   Gmail for me" and the lines that went with it left with the Gmail
   switch (`localhost-accounts.md`, Dropped).
+- Only a ✉ row leads here: a ⚡ row signs in at once and a G row opens
+  Google's sign-in window instead, which closes the popup — how that
+  switch ended is in the card of the next one opened
+  (`localhost-accounts.md`).
 - Localhost Accounts' alone: a WP Editor batch showed its place here as
   dots and "market 2 of 3" until its logins moved to Google
   (`wp-editor.md`, 2026-12-02).
