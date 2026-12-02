@@ -126,7 +126,7 @@ a ⚙️ menu for the simple on/off settings:
   effect from the next page load; switching off leaves a flag already
   set, which the next onboarding visit consumes.
 - **Login codes from Gmail** (switch in the ⚙️ menu) — OFF by default.
-  On, Localhost Accounts and WP Editor read a login's emailed code from
+  On, Localhost Accounts reads a login's emailed code from
   your Gmail (read-only, through the Gmail API) instead of asking you to
   type it. See [Login codes](#login-codes).
 - **Localhost Accounts** — optional: hidden until you tick it under
@@ -166,10 +166,10 @@ a ⚙️ menu for the simple on/off settings:
   ✕ forgets it).
   `bg.js` (`editOnMarkets`) first logs in as that account on each market
   whose `wordpress_logged_in_*` cookie isn't the editor's (the storefront's
-  emailed-code login, see [Login codes](#login-codes), one market at a
-  time — each asks for its own code, and the first one you cancel or
-  leave unanswered cancels the markets still waiting — with the staging
-  Basic Auth header even when the Basic Auth card
+  own "Sign in with Google": one small window for all of them, which
+  closes itself once Google knows the account — the first time, pick
+  your editor account in it; closing it cancels those logins — with the
+  staging Basic Auth header even when the Basic Auth card
   is off). That replaces whoever the market was logged in as, with no
   restore: the editor stays logged in while you edit. Each market's
   WordPress gives the account its own username, so each market's
@@ -295,8 +295,8 @@ secret `SLACK_BOT_TOKEN`, the channel ID as the repo variable
 
 Staging and production take a password only from `bns_customer`
 accounts. Every other account logs in with a 6-digit code mailed to it,
-so that is what Localhost Accounts (accounts saved without a password)
-and WP Editor do:
+so that is what Localhost Accounts does for accounts saved without a
+password (WP Editor signs in with Google instead):
 
 - A login that needs a code turns the popup into a **code screen** and
   puts a "code" badge on the toolbar icon. Fetch the code from your
@@ -477,7 +477,7 @@ forwards it to a production host, or (b) the request carries its own
   is exactly what the page rendered and follows a dialog and a route
   change, a pick tells three identical buttons apart, and closing leaves nothing behind.
 - `node test_login_code.e2e.js` (also run by `npm run test:e2e`) — the
-  login behind Localhost Accounts and WP Editor, over an incognito
+  login behind Localhost Accounts, over an incognito
   localhost tab, with staging's API and the Gmail API stubbed: an account
   without a password turns the popup into the code screen, which is
   still there after closing and reopening; a refused code keeps waiting
@@ -489,12 +489,18 @@ forwards it to a production host, or (b) the request carries its own
   set to a `bns_customer` staging account (`node test_accounts.e2e.js`;
   kept out of `test:e2e` because it hits real staging) — Localhost
   Accounts over an incognito localhost tab.
+- `node test_wpe_login.e2e.js` (also run by `npm run test:e2e`) — the
+  WP Editor batch's logins, with the markets' API and Google stubbed: a
+  login the server dropped is made again, two markets share one Google
+  sign-in, and a sign-in for another address, a closed window, a market
+  that refuses the token and a newly created account are each reported.
 - `npm run test:wp-editor` with `BNS_TEST_EDITOR_EMAIL` set
   (`node test_wp_editor.e2e.js`; kept out of `test:e2e`
-  because it hits real staging as your editor account, and asks in the
-  terminal for the login code mailed to it) — the WP
+  because it hits real staging as your editor account: it prints a
+  Google sign-in link to open in your own browser and asks for the
+  address it lands on, or takes `BNS_TEST_GOOGLE_TOKEN`) — the WP
   Editor card is locked over an incognito staging tab; a batch logs in as
-  the editor on the selected market (hk — one code) and opens one grouped
+  the editor on the selected markets (hk and tw, with the one token) and opens one grouped
   editor tab per page (hk twice, none for a deselected market); a second run doesn't log
   in again (login cookies unchanged); a path that exists nowhere reports
   "no page"; with the source tab closed mid-batch the editors still open.

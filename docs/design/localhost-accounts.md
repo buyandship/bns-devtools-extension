@@ -54,6 +54,9 @@ use_token: "yes"}`, then `POST /api/users/email-otp {email, otp}` for a
    token, then `POST /api/sessions {provider: "email-otp", email, token}`
    — the same `SESSION_COOKIE` cookies as the password login.
 
+WP Editor hands it a Google token in place of step 3 (`google`,
+`wp-editor.md`): its account is one real address on many markets.
+
 **An account's kind is whether it was saved with a password** (user call
 2026-12-02). Trying the password and falling through to a code was the
 alternative: it would turn a mistyped password into a mailed code and a
@@ -100,7 +103,7 @@ first, for up to 3 minutes:
 Typing is the default and Gmail the opt-in (user call 2026-12-02): some
 teammates won't give an extension their mail. The wait lives in
 `chrome.storage.session` `loginWait` (`{ email, host, until, wrong?,
-tries?, step?, of?, gmail? | gmailError? }`) so a popup opened over any
+tries?, gmail? | gmailError? }`) so a popup opened over any
 tab can show it, and the toolbar icon carries a "code" badge while the
 popup is closed. A refused code keeps the wait going — the screen says
 so for a typed one (`tries` makes a second refusal a change the popup
@@ -152,7 +155,10 @@ down.
   and guard a key, and redeploy on every change to it. The Gmail API's
   setup is done once, by whoever owns the Cloud project.
 - **Google sign-in for the saved accounts**: `+alias` and non-Google
-  addresses have none.
+  addresses have none. WP Editor's one real address has, and logs in
+  that way (`wp-editor.md`); asked again for this card then (2026-12-02),
+  it would reach an account or two per person and add a third kind to
+  the add form.
 - **The inbox password** (Google refuses password sign-in, and an
   extension can't speak IMAP) and **a staging OTP bypass** (backend
   declined).

@@ -48,28 +48,79 @@ jar. The pure parts (`editLink`, `editPath`, `editTargets`,
 
 `wpeAccount` is each person's own everyday editor account, the same
 email on every market (corrected 2026-12-01: it was written up as one
-shared account), and an email only (decided 2026-12-02): its role is
-editor, not `bns_customer`, so since 2026-12 it logs in by emailed
-code, never a password (`storefrontLogin`, `localhost-accounts.md`; the
-card held a password until then, and a saved one is scrubbed on open).
-A market's login is kept like any other, so a market asks for a code
-about once a month. Saving another email over the account forgets the
-replaced one's kept logins, as ✕ does.
+shared account), and an email only: its role is editor, not
+`bns_customer`, so since 2026-12 no market takes a password from it (the
+card held one until then, and a saved one is scrubbed on open). Saving
+another email over the account forgets the replaced one's kept logins,
+as ✕ does.
 
-Every market mails its code to that one address and only arrival tells
-the emails apart, so the logins run one after another, each market's
-code asked for in turn on the code screen ("market 2 of 3", `popup.md`)
-— 14 markets logged in nowhere is 14 codes, once. The first code that
-doesn't come (cancelled, or 3 minutes with no answer) cancels the logins
-still queued ("an earlier market's code never came") instead of asking
-for the rest: the user has walked away or said no (decided 2026-12-02).
-`editOnMarkets` knows it by `noCode` on the error's cause, set where
-`emailedCode` gives up, not by the message's wording.
-Markets already logged in still open their editors. A report that lands
-while the popup is open on the code screen is shown at once
-(`storage.onChanged` in `initWpEditor`), since the popup that sent the
-batch has usually closed by then.
+It logs in with **the storefront's own "Sign in with Google"** (decided
+2026-12-02, after a day of emailed codes — below). The storefront's
+Google OAuth client is one per environment for every market
+(`GOOGLE_CLIENT` in `bg.js`, read off `settings.member_auth` on all 15
+markets' pages), and what its page posts is `{provider: "google",
+token}` to the market's own `/api/sessions` (`loginHelper.ts` and
+`HeaderAuth.vue` in bns-web-revamp2024) — so one sign-in's token logs
+the editor in on every market that needs it, and the logins run at once.
+`googleToken` opens Google's redirect in a small window of its own, back
+to the first market that needs a login, reads the token from the address
+the window lands on and closes it; with the account signed in to Chrome
+and its consent given before, that takes a second or so. The card stays
+the one email field: every editor account is a company Google address
+(user call 2026-12-02), so there is no per-account choice and no
+setting.
 
-`npm run test:wp-editor` runs against real staging with
-`BNS_TEST_EDITOR_EMAIL`, on one market so it needs one code, which it
-asks for in the terminal.
+- The window opens only when a market really needs a login — after the
+  jar's cookie and the kept session (`localhost-accounts.md`) — so about
+  once a month, as kept logins lapse.
+- Before the token is posted anywhere, Google is asked whose it is
+  (`userinfo`): one for another address fails every login with "signed
+  in to Google as X, not Y". Posted, it would log in as that person on
+  every market, or sign them up.
+- A window closed unanswered, or left for 3 minutes (the batch holds the
+  job queue), fails the logins waiting on it and isn't opened again in
+  that batch. Markets already logged in still open their editors.
+- The storefront's Google login signs an unknown address up
+  (`new_account` in its reply), and nothing can ask first. Such a market
+  is reported: "no editor account here: Google sign-in created a
+  customer account" (accepted 2026-12-02: an editor normally has an
+  account on every market they tick).
+- The token is used for the batch and dropped, not kept for the hour it
+  lasts: kept logins already make the window rare, and it would be one
+  more credential in storage.
+- Not `chrome.identity.launchWebAuthFlow`, which the Gmail switch uses:
+  it only returns to the extension's own redirect URL, and the
+  storefront's client doesn't list it. No new permission either — the
+  market hosts' `host_permissions` let `bg.js` read the window's
+  address.
+- ponytail: one token for every market rests on the shared client; if a
+  market ever refuses another market's token, give that market a
+  redirect of its own (still no code).
+
+A report that lands while a popup is open is shown at once
+(`storage.onChanged` in `initWpEditor`): the sign-in window closes the
+popup that sent the batch.
+
+### Dropped: emailed codes
+
+For a day (2026-12-02) the card used `storefrontLogin`'s emailed code,
+as Localhost Accounts still does. Every market mails its code to the one
+address, so the logins ran one after another, each code asked for in
+turn on the code screen ("market 2 of 3", with dots) — 14 markets logged
+in nowhere was 14 codes — and the first code that didn't come cancelled
+the rest. Asking for every market's code at once was considered and not
+built: the emails can only be told apart by sender or wording, which
+differ per market in ways nothing here lists (the backend and its
+templates are in no local repo), or by trying each code on each market,
+against attempt and resend limits nobody could name (the storefront's
+own form speaks of a 10-minute wait).
+
+## Tests
+
+`test_wpe_login.e2e.js` (in `test:e2e`) runs the batch with the markets'
+API, Google's `userinfo` and the sign-in window's answer stubbed: a
+dropped login made again, one sign-in shared by two markets, another
+address, a closed window, a market that refuses the token, a new
+account. `npm run test:wp-editor` runs against real staging with
+`BNS_TEST_EDITOR_EMAIL`, on two markets, with a token made in your own
+browser: it prints the link and asks for the address it lands on.

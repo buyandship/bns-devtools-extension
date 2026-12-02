@@ -926,15 +926,6 @@
         }
       }
       /* WP Editor: which of the batch's markets is asking */
-      .sheet-dots {
-        margin-top: 6px;
-        letter-spacing: 5px;
-        /* not --orange: 2.8:1 on the light page */
-        color: var(--dim);
-      }
-      .sheet-dots:empty {
-        display: none;
-      }
       .sheet-who {
         font:
           11px ui-monospace,
@@ -1244,7 +1235,6 @@
         <span id="code-where"></span><br />
         <span id="code-left"></span>
       </div>
-      <div class="sheet-dots" id="code-dots"></div>
       <input
         id="code-in"
         inputmode="numeric"
@@ -1495,7 +1485,7 @@
             WP Editor
             <span
               class="info"
-              title="Opens the WordPress editor for this page on every selected market, as a group of background tabs next to this one. hk opens twice (zh-HK and English posts). Logs in as the saved editor account on each market where this browser isn't already, replacing whoever that market was logged in as. Markets without the page are reported as 'no page'. Nothing is saved until you click Update in a tab."
+              title="Opens the WordPress editor for this page on every selected market, as a group of background tabs next to this one. hk opens twice (zh-HK and English posts). Logs in as the saved editor account on each market where this browser isn't already — with one Google sign-in for all of them — replacing whoever that market was logged in as. Markets without the page are reported as 'no page'. Nothing is saved until you click Update in a tab."
               >ⓘ</span
             >
           </div>
@@ -1535,8 +1525,8 @@
         </div>
         <div class="hint" id="wpe-msg">
           Untick a market to leave it out. Tabs open in the background and are
-          grouped next to this one. A market you aren't logged in on asks for a
-          code first, one market at a time.
+          grouped next to this one. Markets you aren't logged in on share one
+          Google sign-in, in a window of its own.
         </div>
       </div>
     </details>

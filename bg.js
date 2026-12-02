@@ -324,7 +324,7 @@ async function gmailSwitch(on) {
 // The login now waiting for its emailed code — one at a time, the job queue
 // sees to that. chrome.storage.session loginWait is what the popup's code
 // screen shows (initCode in popup.js): { email, host, until, wrong?, tries?,
-// step?, of?, gmail? | gmailError? }. `answer` is how that screen reaches
+// gmail? | gmailError? }. `answer` is how that screen reaches
 // the wait: a typed code, or null to cancel. Both live with this worker, so
 // a restart leaves no wait behind (see the cleanup under the message
 // handler).
@@ -378,16 +378,13 @@ async function emailedCode(wait, since, before) {
       await chrome.storage.session.set({ loginWait: JSON.parse(state) });
     shown = state;
   };
-  // the code never came: cancelled, or the wait ran out. editOnMarkets
-  // tells these from a login that failed (the error's cause.noCode)
-  const noCode = (text) => Object.assign(new Error(text), { noCode: true });
   try {
     for (let logged; ;) {
       if (typed) {
-        if (!typed.code) throw noCode("login cancelled");
+        if (!typed.code) throw new Error("login cancelled");
         return { code: typed.code, typed: true };
       }
-      if (Date.now() > wait.until) throw noCode("no code within 3 minutes");
+      if (Date.now() > wait.until) throw new Error("no code within 3 minutes");
       const { gmailOn } = await chrome.storage.local.get("gmailOn");
       // the screen is up before the first look at Gmail answers
       if (!shown) await show(gmailOn && { gmail: gmailOn });
@@ -419,6 +416,87 @@ async function emailedCode(wait, since, before) {
     answer = null;
   }
 }
+// --- WP Editor's login: the storefront's own "Sign in with Google" ---------
+// The storefront's Google OAuth client, one per environment for every
+// market (settings.member_auth.social_login.google.id.web on any market's
+// page), so one sign-in's token logs the editor in on all of them
+// (docs/design/wp-editor.md).
+const GOOGLE_CLIENT = {
+  staging:
+    "341714417441-icbjatil9e9i5c92sjmehmbkdk8bl44k.apps.googleusercontent.com",
+  production:
+    "198779982427-kgs42dpfbqfukfql2mbep2k43k39ok9j.apps.googleusercontent.com",
+};
+
+// A Google access token for `email`, as the storefront gets its own: its
+// OAuth redirect (loginHelper.ts in bns-web-revamp2024), in a window of its
+// own, back to `host` — a market of that environment, where the token
+// arrives in the address. Not chrome.identity.launchWebAuthFlow: that only
+// returns to the extension's own redirect URL, which the storefront's
+// client doesn't list. The window closes itself once Google answers —
+// at once when the account is signed in to Chrome and has agreed before.
+// Throws when it is closed first, isn't answered in 3 minutes (the wait
+// holds the job queue), or the token is for another address: posted to a
+// market, that one would log in — or sign up — as someone else there.
+async function googleToken(env, host, email) {
+  const back = `https://${host}/?panel=login&status=google-login-success`;
+  const win = await chrome.windows.create({
+    url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+      client_id: GOOGLE_CLIENT[env],
+      redirect_uri: back,
+      response_type: "token",
+      scope: "https://www.googleapis.com/auth/userinfo.email",
+      login_hint: email,
+    })}`,
+    type: "popup",
+    width: 500,
+    height: 650,
+  });
+  const tabId = win.tabs[0].id;
+  // the address Google sent the window back to. Heard as it changes — the
+  // storefront's page takes the token out of it once it runs — and looked
+  // for below too: behind staging's gate the address may only ever be
+  // pending
+  let landed;
+  const onUpdated = (id, change) => {
+    if (id === tabId && change.url?.startsWith(back)) landed = change.url;
+  };
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  try {
+    for (const until = Date.now() + 180_000; !landed;) {
+      if (Date.now() > until)
+        throw new Error("no Google sign-in within 3 minutes");
+      // each look also keeps the worker alive
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (!tab) throw new Error("the Google sign-in window was closed");
+      const url = tab.pendingUrl || tab.url || "";
+      if (url.startsWith(back)) landed = url;
+      else await new Promise((r) => setTimeout(r, 250));
+    }
+  } finally {
+    chrome.tabs.onUpdated.removeListener(onUpdated);
+    chrome.windows.remove(win.id).catch(() => {});
+  }
+  const answer = new URLSearchParams(new URL(landed).hash.slice(1));
+  const token = answer.get("access_token");
+  if (!token)
+    throw new Error(
+      `Google sign-in failed: ${answer.get("error") ?? "no token came back"}`,
+    );
+  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: deadline(),
+  });
+  const who = (await res.json().catch(() => null))?.email;
+  if (!res.ok || !who)
+    throw new Error(
+      `Google didn't say whose sign-in it was: HTTP ${res.status}`,
+    );
+  if (who.toLowerCase() !== email.toLowerCase())
+    throw new Error(`signed in to Google as ${who}, not ${email}`);
+  return token;
+}
+
 // Put `cookies` in the regular profile's jar as the host's storefront
 // session, in place of whichever one is there
 async function setSession(host, cookies) {
@@ -443,27 +521,35 @@ async function setSession(host, cookies) {
 // host needs no code: chrome.storage.local sessions[email][host], staging
 // and production alike, unencrypted like the passwords beside them. A
 // WordPress login lasts 30 days; storefrontLogin asks the
-// server before trusting one. cookies null = forget it
-async function saveSession(email, host, cookies) {
-  const { sessions = {} } = await chrome.storage.local.get("sessions");
-  if (cookies) (sessions[email] ??= {})[host] = cookies;
-  else delete sessions[email]?.[host];
-  await chrome.storage.local.set({ sessions });
-}
+// server before trusting one. cookies null = forget it. One write at a
+// time: a WP Editor batch logs its markets in at once, and each write is
+// the whole key read back and set
+let sessionWrite = Promise.resolve();
+const saveSession = (email, host, cookies) =>
+  (sessionWrite = sessionWrite
+    .catch(() => {})
+    .then(async () => {
+      const { sessions = {} } = await chrome.storage.local.get("sessions");
+      if (cookies) (sessions[email] ??= {})[host] = cookies;
+      else delete sessions[email]?.[host];
+      await chrome.storage.local.set({ sessions });
+    }));
 
 // Storefront login on any market host — staging test-<market> or the
 // production storefront. In order: the session saved from the account's
 // last login there, if the server still takes it; else its password, for
 // an account saved with one (only bns_customer accounts may log in by
-// password); else the emailed code — ask for one, get it from the popup or
-// Gmail (emailedCode), trade it for a token, log in with that. An account's
-// kind is whether it was saved with a password: one the server refuses
-// fails, it doesn't fall through to a code. basic is the staging Basic Auth
-// header, left out on production; progress is { step, of } for a login
-// that is one of several (WP Editor). Returns the host's session cookies
-// and the account's /api/users/me; whether the cookies stay in the jar is
-// the caller's call (accountLogin() below puts the profile's own back).
-async function storefrontLogin({ host, email, password, basic, progress }) {
+// password); else a Google token, when the caller has a way to one (WP
+// Editor: google() resolves it); else the emailed code — ask for one, get
+// it from the popup or Gmail (emailedCode), trade it for a token, log in
+// with that. An account's kind is whether it was saved with a password: one
+// the server refuses fails, it doesn't fall through to a code. basic is the
+// staging Basic Auth header, left out on production. Returns the host's
+// session cookies, the account's /api/users/me, and created: the market
+// had no such account and Google's login made one. Whether the cookies stay
+// in the jar is the caller's call (accountLogin() below puts the profile's
+// own back).
+async function storefrontLogin({ host, email, password, basic, google }) {
   // body or none = POST or GET. Resolves whatever the status: { ok, status,
   // json }
   const api = async (path, body) => {
@@ -518,6 +604,7 @@ async function storefrontLogin({ host, email, password, basic, progress }) {
     await saveSession(email, host, null); // expired, or logged out elsewhere
   }
 
+  let created = false;
   if (password) {
     const r = await api("/sessions", { provider: "basic", email, password });
     if (!r.ok)
@@ -526,6 +613,12 @@ async function storefrontLogin({ host, email, password, basic, progress }) {
           ? `${failed(r)} — only bns_customer accounts log in by password: add any other again without one`
           : failed(r),
       );
+  } else if (google) {
+    const r = await post("/sessions", {
+      provider: "google",
+      token: await google(),
+    });
+    created = r.data?.new_account === "yes";
   } else {
     // the mail already there for this address is never this login's code
     // (emailedCode). since, with a few seconds' slack for this clock against
@@ -539,7 +632,7 @@ async function storefrontLogin({ host, email, password, basic, progress }) {
         )
       : null;
     await post("/users/request-email-otp", { email, use_token: "yes" });
-    const wait = { email, host, ...progress, until: Date.now() + 180_000 };
+    const wait = { email, host, until: Date.now() + 180_000 };
     // on the toolbar icon: the popup is closed while the user fetches the code
     chrome.action.setBadgeBackgroundColor({ color: "#f97316" });
     chrome.action.setBadgeText({ text: "code" });
@@ -569,7 +662,7 @@ async function storefrontLogin({ host, email, password, basic, progress }) {
         }
       }
     } catch (e) {
-      throw new Error(`${host}: ${e.message}`, { cause: e });
+      throw new Error(`${host}: ${e.message}`);
     } finally {
       await chrome.storage.session.remove("loginWait");
       chrome.action.setBadgeText({ text: "" });
@@ -579,7 +672,7 @@ async function storefrontLogin({ host, email, password, basic, progress }) {
   const cookies = await sessionCookies(host);
   if (!cookies.length) throw new Error(`${host}: no session cookie came back`);
   await saveSession(email, host, cookies);
-  return { cookies, user: await me() };
+  return { cookies, user: await me(), created };
 }
 
 // Localhost Accounts switch (initAccounts in popup.js) runs here, not in the
@@ -739,18 +832,19 @@ async function switchAccount({
 
 // The WP Editor's login on one market host: skipped when the jar already
 // holds a WordPress login cookie for the editor's username on that host,
-// else the storefront login as the editor — replacing whoever that market
-// was logged in as, with no restore (the editor must stay logged in while
-// the tabs are edited). Each market's WordPress gives the account
+// else the storefront login as the editor, with the batch's Google token
+// (google) — replacing whoever that market was logged in as, with no
+// restore (the editor must stay logged in while the tabs are edited). Each
+// market's WordPress gives the account
 // its own random username (seen 2026-11-05), so they're learned per host:
-// this returns the username the login set, for editOnMarkets to save;
-// until a host's is known every login cookie there counts as someone
-// else's. url, not domain: a cookie WordPress set on a parent domain
-// still decides who the page sees.
+// this returns the username the login set, for editOnMarkets to save
+// (and created, from storefrontLogin); until a host's is known every login
+// cookie there counts as someone else's. url, not domain: a cookie
+// WordPress set on a parent domain still decides who the page sees.
 // Returns null for a login skipped on the jar's word, which the server may
 // not share (it can drop a login the cookie still names): editOnMarkets
 // comes back with trustJar false once the page shows no editor.
-async function editorLogin(host, account, basic, progress, trustJar = true) {
+async function editorLogin(host, account, basic, google, trustJar = true) {
   const known = account.usernames?.[host];
   if (
     trustJar &&
@@ -760,15 +854,15 @@ async function editorLogin(host, account, basic, progress, trustJar = true) {
     )
   )
     return null;
-  const { cookies } = await storefrontLogin({
+  const { cookies, created } = await storefrontLogin({
     host,
     email: account.email,
     basic,
-    progress,
+    google,
   });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
-  return { username: cookie ? wpUsername(cookie.value) : null };
+  return { username: cookie ? wpUsername(cookie.value) : null, created };
 }
 
 // WP Editor card (initWpEditor in popup.js): open the WordPress editor for
@@ -776,9 +870,11 @@ async function editorLogin(host, account, basic, progress, trustJar = true) {
 // of the source tab, grouped. Here rather than in the popup for the same
 // reason as switchAccount — the popup dies on blur, and the batch must
 // finish. Each market logs in as the saved editor account first where it
-// isn't already (editorLogin; once per host — hk's two pages share one),
-// then the page fetches run in parallel (each carries the regular
-// profile's cookies, so the admin bar comes back); the tabs open
+// isn't already (editorLogin; once per host — hk's two pages share one)
+// and then fetches its page (which carries the regular profile's cookies,
+// so the admin bar comes back), every market at once: the logins share one
+// Google sign-in (googleToken), asked for by the first market that needs
+// it, so nothing has to be told apart between them. The tabs open
 // afterwards, in EDIT_ORDER (grouped by language).
 // Reply: { env, path, results }, one { market, post } or { market, error }
 // result per page (hk twice). The message handler below also keeps it in
@@ -804,14 +900,11 @@ async function editOnMarkets({
   // jar's word, after a page there showed no editor
   const logins = new Map();
   const learned = {}; // host → the username its login set
-  // the logins one after another: every market mails its code to the one
-  // address, and only arrival tells the emails apart (usedCodes) — and the
-  // popup asks for one code at a time. Once a code doesn't come (cancelled,
-  // or nobody answered in time) the markets still queued don't ask for theirs
-  let lastLogin = Promise.resolve();
-  let gaveUp = null;
+  // the batch's one Google sign-in, back to the first market that needs a
+  // login. A window closed unanswered fails every login waiting on it, and
+  // isn't opened again for the rest
+  let token;
   const targets = editTargets(env, markets, page);
-  const hosts = [...new Set(targets.map(({ url }) => new URL(url).host))];
   // once per host (hk's two pages share one); resolves null for a login
   // skipped on the jar's word
   const login = (host, trustJar = true) => {
@@ -819,33 +912,25 @@ async function editOnMarkets({
     if (!logins.has(key))
       logins.set(
         key,
-        (lastLogin = lastLogin
-          .catch(() => {})
-          .then(() => {
-            if (gaveUp) throw gaveUp;
-            return editorLogin(
-              host,
-              account,
-              stagingBasic,
-              { step: hosts.indexOf(host) + 1, of: hosts.length },
-              trustJar,
+        editorLogin(
+          host,
+          account,
+          stagingBasic,
+          () => (token ??= googleToken(env, host, account.email)),
+          trustJar,
+        ).then(
+          (done) => {
+            if (done?.username) learned[host] = done.username;
+            return done;
+          },
+          (e) => {
+            // storefrontLogin's message leads with the host; the report
+            // already says which market
+            throw new Error(
+              `login failed: ${e.message.replace(`${host}: `, "")}`,
             );
-          })
-          .then(
-            (done) => {
-              if (done?.username) learned[host] = done.username;
-              return done;
-            },
-            (e) => {
-              if (e.cause?.noCode)
-                gaveUp ??= new Error("an earlier market's code never came");
-              // storefrontLogin's message leads with the host; the report
-              // already says which market
-              throw new Error(
-                `login failed: ${e.message.replace(`${host}: `, "")}`,
-              );
-            },
-          )),
+          },
+        ),
       );
     return logins.get(key);
   };
@@ -878,14 +963,24 @@ async function editOnMarkets({
         }
       };
       try {
-        const done = await login(host);
-        const seen = await fetchPage();
+        let done = await login(host);
+        let seen = await fetchPage();
         // the jar's cookie named the editor and the page shows none: the
         // server dropped that login. Logged in for real, the page is asked
         // once more
-        if (done || seen.error !== "not logged in") return seen;
-        await login(host, false);
-        return await fetchPage();
+        if (!done && seen.error === "not logged in") {
+          done = await login(host, false);
+          seen = await fetchPage();
+        }
+        // the address had no account on this market, so no editor either:
+        // the storefront's Google login signs an unknown address up
+        return done?.created && seen.error === "not logged in"
+          ? {
+              market,
+              error:
+                "no editor account here: Google sign-in created a customer account",
+            }
+          : seen;
       } catch (e) {
         return { market, error: e.message };
       }

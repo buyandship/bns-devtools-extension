@@ -1,4 +1,4 @@
-// E2E check for the login behind Localhost Accounts and WP Editor (bg.js
+// E2E check for the login behind Localhost Accounts (bg.js
 // storefrontLogin) and the popup's code screen, in the real popup over a
 // real incognito localhost tab. No staging and no Gmail: bg.js's fetch is
 // stubbed to answer as test-hk's API and as the Gmail API (Chrome's token

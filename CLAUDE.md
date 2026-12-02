@@ -48,7 +48,9 @@ for its area.
   `gmailSwitch` / `gmailToken` / `GMAIL_CLIENT` in `bg.js`) →
   `docs/design/settings-menu.md`.
 - WP Editor (`editOnMarkets` and `wpe*` in `bg.js`, `popup.js`,
-  `site-scope.js`) → `docs/design/wp-editor.md`.
+  `site-scope.js`), and its Google sign-in (`googleToken` /
+  `GOOGLE_CLIENT` in `bg.js`, `test_wpe_login.e2e.js`) →
+  `docs/design/wp-editor.md`.
 - Langkey Finder (`langkey*.js`, `toggleLangkey` / `langkeyCommand` in
   `bg.js`, `isMcrPath`, the `test_langkey*` files) →
   `docs/design/langkey-finder.md`.

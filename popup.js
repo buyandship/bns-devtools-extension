@@ -862,14 +862,7 @@ async function initCode() {
     if (!live) return;
     $("#code-strip-t").textContent = `⏳ waiting for a code · ${wait.email}`;
     $("#code-email").textContent = wait.email;
-    // one of a WP Editor batch's markets, or a Localhost Accounts switch
-    $("#code-where").textContent = wait.of
-      ? `${wait.host} · market ${wait.step} of ${wait.of}`
-      : `${wait.host} · Localhost Accounts`;
-    $("#code-dots").textContent =
-      wait.of > 1
-        ? "●".repeat(wait.step) + "○".repeat(wait.of - wait.step)
-        : "";
+    $("#code-where").textContent = `${wait.host} · Localhost Accounts`;
     showLeft();
     input.disabled = sent;
     input.placeholder = wait.gmail ? "or type it" : "6-digit code";
@@ -928,8 +921,8 @@ async function initCode() {
   };
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "session" || !changes.loginWait) return;
-    // any change after a typed code is its verdict: refused (wrong), the
-    // next market's turn, or gone — logged in
+    // any change after a typed code is its verdict: refused (wrong), or
+    // gone — logged in
     const next = changes.loginWait.newValue ?? null;
     if (sent || next?.host !== wait?.host) input.value = "";
     sent = false;

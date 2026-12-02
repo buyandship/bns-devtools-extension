@@ -120,9 +120,9 @@ over.
   Gmail ↗" (a search for mail to that address) and "read it from Gmail
   for me" (Google's sign-in window — the ⚙️ switch, offered where
   it's wanted).
-- A WP Editor batch shows its place as dots and "market 2 of 3". The
-  dots are `--dim`, not `--orange`: orange text is 2.8:1 on the light
-  page.
+- Localhost Accounts' alone: a WP Editor batch showed its place here as
+  dots and "market 2 of 3" until its logins moved to Google
+  (`wp-editor.md`, 2026-12-02).
 - The toolbar icon carries a "code" badge for as long as the wait
   lasts — the popup is closed for most of it.
 
