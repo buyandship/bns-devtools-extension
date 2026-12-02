@@ -747,9 +747,13 @@ async function switchAccount({
 // until a host's is known every login cookie there counts as someone
 // else's. url, not domain: a cookie WordPress set on a parent domain
 // still decides who the page sees.
-async function editorLogin(host, account, basic, progress) {
+// Returns null for a login skipped on the jar's word, which the server may
+// not share (it can drop a login the cookie still names): editOnMarkets
+// comes back with trustJar false once the page shows no editor.
+async function editorLogin(host, account, basic, progress, trustJar = true) {
   const known = account.usernames?.[host];
   if (
+    trustJar &&
     known &&
     (await chrome.cookies.getAll({ url: `https://${host}/` })).some(
       (c) => WP_LOGIN.test(c.name) && wpUsername(c.value) === known,
@@ -764,7 +768,7 @@ async function editorLogin(host, account, basic, progress) {
   });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
-  return cookie ? wpUsername(cookie.value) : null;
+  return { username: cookie ? wpUsername(cookie.value) : null };
 }
 
 // WP Editor card (initWpEditor in popup.js): open the WordPress editor for
@@ -796,7 +800,9 @@ async function editOnMarkets({
   const page = editPath(path);
   // the staging gate's header, sent even with the Basic Auth card off
   const stagingBasic = env === "staging" ? basic : undefined;
-  const logins = new Map(); // host → its editorLogin
+  // host → its editorLogin; "<host> again" → the one that didn't take the
+  // jar's word, after a page there showed no editor
+  const logins = new Map();
   const learned = {}; // host → the username its login set
   // the logins one after another: every market mails its code to the one
   // address, and only arrival tells the emails apart (usedCodes) — and the
@@ -806,61 +812,82 @@ async function editOnMarkets({
   let gaveUp = null;
   const targets = editTargets(env, markets, page);
   const hosts = [...new Set(targets.map(({ url }) => new URL(url).host))];
+  // once per host (hk's two pages share one); resolves null for a login
+  // skipped on the jar's word
+  const login = (host, trustJar = true) => {
+    const key = trustJar ? host : `${host} again`;
+    if (!logins.has(key))
+      logins.set(
+        key,
+        (lastLogin = lastLogin
+          .catch(() => {})
+          .then(() => {
+            if (gaveUp) throw gaveUp;
+            return editorLogin(
+              host,
+              account,
+              stagingBasic,
+              { step: hosts.indexOf(host) + 1, of: hosts.length },
+              trustJar,
+            );
+          })
+          .then(
+            (done) => {
+              if (done?.username) learned[host] = done.username;
+              return done;
+            },
+            (e) => {
+              if (e.cause?.noCode)
+                gaveUp ??= new Error("an earlier market's code never came");
+              // storefrontLogin's message leads with the host; the report
+              // already says which market
+              throw new Error(
+                `login failed: ${e.message.replace(`${host}: `, "")}`,
+              );
+            },
+          )),
+      );
+    return logins.get(key);
+  };
   const pages = await Promise.all(
     targets.map(async ({ market, url }) => {
       const { host } = new URL(url);
-      if (!logins.has(host))
-        logins.set(
-          host,
-          (lastLogin = lastLogin
-            .catch(() => {})
-            .then(() => {
-              if (gaveUp) throw gaveUp;
-              return editorLogin(host, account, stagingBasic, {
-                step: hosts.indexOf(host) + 1,
-                of: hosts.length,
-              });
-            })
-            .then(
-              (username) => {
-                if (username) learned[host] = username;
-              },
-              (e) => {
-                if (e.cause?.noCode)
-                  gaveUp ??= new Error("an earlier market's code never came");
-                throw e;
-              },
-            )),
-        );
+      const fetchPage = async () => {
+        try {
+          const res = await fetch(`${url}?format=json`, {
+            credentials: "include",
+            headers: stagingBasic ? { Authorization: stagingBasic } : {},
+            signal: deadline(),
+          });
+          // a 404 has no admin bar either; anything else is worth reporting
+          if (!res.ok && res.status !== 404)
+            return { market, error: `fetch failed: HTTP ${res.status}` };
+          const body = await res.text();
+          const link = editLink(body, new URL(url).origin);
+          if (link) return { market, link };
+          // no admin bar = WordPress doesn't see an editor despite the login
+          // (e.g. the account isn't one on that market's site — each market
+          // is its own WordPress); a bar without an Edit item = no post at
+          // this path there
+          return {
+            market,
+            error: adminBar(body) ? "no page" : "not logged in",
+          };
+        } catch (e) {
+          return { market, error: `fetch failed: ${e.message}` };
+        }
+      };
       try {
-        await logins.get(host);
+        const done = await login(host);
+        const seen = await fetchPage();
+        // the jar's cookie named the editor and the page shows none: the
+        // server dropped that login. Logged in for real, the page is asked
+        // once more
+        if (done || seen.error !== "not logged in") return seen;
+        await login(host, false);
+        return await fetchPage();
       } catch (e) {
-        // storefrontLogin's message leads with the host; the report already
-        // says which market
-        return {
-          market,
-          error: `login failed: ${e.message.replace(`${host}: `, "")}`,
-        };
-      }
-      try {
-        const res = await fetch(`${url}?format=json`, {
-          credentials: "include",
-          headers: stagingBasic ? { Authorization: stagingBasic } : {},
-          signal: deadline(),
-        });
-        // a 404 has no admin bar either; anything else is worth reporting
-        if (!res.ok && res.status !== 404)
-          return { market, error: `fetch failed: HTTP ${res.status}` };
-        const body = await res.text();
-        const link = editLink(body, new URL(url).origin);
-        if (link) return { market, link };
-        // no admin bar = WordPress doesn't see an editor despite the login
-        // (e.g. the account isn't one on that market's site — each market
-        // is its own WordPress); a bar without an Edit item = no post at
-        // this path there
-        return { market, error: adminBar(body) ? "no page" : "not logged in" };
-      } catch (e) {
-        return { market, error: `fetch failed: ${e.message}` };
+        return { market, error: e.message };
       }
     }),
   );

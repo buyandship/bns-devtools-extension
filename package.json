@@ -10,7 +10,7 @@
     "check": "prettier --check . && npm run -s lint && npm run -s test:unit",
     "lint": "quick-lint-js $(git ls-files '*.js' ':!:test_*' ':!:e2e_harness.js' ':!:promo')",
     "test:unit": "node test_rules.js && node test_site_scope.js && node test_langkey.js && node test_langkey_routes.js",
-    "test:e2e": "node test_incognito_ab.e2e.js && node test_shipments.e2e.js && node test_market.e2e.js && node test_auth_persist.e2e.js && node test_card_restore.e2e.js && node test_optional_cards.e2e.js && node test_ua.e2e.js && node test_onboarding.e2e.js && node test_wpe_report.e2e.js && node test_login_code.e2e.js && node test_langkey.e2e.js && node test_langkey_routes.e2e.js && node test_event_console.js && node test_build_version.js",
+    "test:e2e": "node test_incognito_ab.e2e.js && node test_shipments.e2e.js && node test_market.e2e.js && node test_auth_persist.e2e.js && node test_card_restore.e2e.js && node test_optional_cards.e2e.js && node test_ua.e2e.js && node test_onboarding.e2e.js && node test_wpe_report.e2e.js && node test_wpe_login.e2e.js && node test_login_code.e2e.js && node test_langkey.e2e.js && node test_langkey_routes.e2e.js && node test_event_console.js && node test_build_version.js",
     "test:wp-editor": "node test_wp_editor.e2e.js",
     "test:contrast": "node test_contrast.e2e.js",
     "test:accounts": "node test_accounts.e2e.js",

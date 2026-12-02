@@ -33,7 +33,12 @@ WordPress gives the account its own (seen 2026-11-05), so
 `wpeAccount.usernames` maps host → username, learned from each host's
 login cookie and written once per batch — with no restore, unlike
 `switchAccount`: the editor must stay logged in while the tabs are
-edited. It's locked in incognito with "not
+edited. That cookie is only the jar's word: a market whose page then
+shows no editor is logged in for real and its page asked once more
+(since 2026-12-02 — the servers had dropped every password-era login at
+the 2026-12 change while the cookies still named the editor, so the
+batch skipped those logins and reported "not logged in" for each;
+`test_wpe_login.e2e.js`). It's locked in incognito with "not
 available in incognito": the editors open in the regular profile's
 jar. The pure parts (`editLink`, `editPath`, `editTargets`,
 `wpUsername`) live in

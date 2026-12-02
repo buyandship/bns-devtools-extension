@@ -183,8 +183,8 @@ function editTargets(env, codes, path) {
 // the jar. null = unreadable or past its expiry, i.e. not the editor —
 // WordPress lets the jar keep the cookie after the token inside expires
 // (12 h longer with "remember me", a session cookie without).
-// ponytail: a token revoked server-side (logout everywhere) still reads as
-// logged in; retry the login once on "not logged in" if that bites
+// A token the server has dropped still reads as logged in here: bg.js
+// editOnMarkets logs in again once the page shows no editor
 const WP_LOGIN = /^wordpress_logged_in_/;
 function wpUsername(value, now = Date.now() / 1000) {
   try {
