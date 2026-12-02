@@ -33,8 +33,6 @@ const stub = ({ scheme, rules, wait }) => {
     // a saved account, so the Localhost Accounts rows render and get measured
     // (the card itself is optional, ticked in the settings menu)
     accounts: [{ email: "qa@example.com", password: "x" }],
-    // the ⚙️ Gmail switch on, so its sub-line (the mailbox) is measured
-    gmailOn: "qa@example.com",
     showAccounts: true,
     showWpe: true,
     showLangkey: true,
@@ -162,7 +160,7 @@ const probe = (args) => {
 };
 
 // the code screen replaces the cards: a refused code with what the user can
-// do next, and the Gmail switch reading for them
+// do next
 const WAIT = {
   email: "qa@example.com",
   host: "test-hk.buynship.com",
@@ -174,8 +172,6 @@ const STATES = [
   ["off", ["off"]],
   ["locked", ["na"]],
   ["code", [], { ...WAIT, wrong: true }],
-  ["code gmail", [], { ...WAIT, gmail: "qa@example.com" }],
-  ["code gmail error", [], { ...WAIT, gmailError: "Gmail: login_required" }],
 ];
 
 (async () => {

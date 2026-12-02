@@ -899,7 +899,7 @@
         gap: 4px 12px;
         margin-top: 8px;
       }
-      /* the links under the field (open Gmail, read it from Gmail) */
+      /* a link in the sheet (open Gmail, back to the tools) */
       .link {
         font: inherit;
         color: var(--fg);
@@ -908,22 +908,6 @@
         padding: 0;
         text-decoration: underline;
         cursor: pointer;
-      }
-      /* Gmail is being read: the field fills by itself */
-      .reading::before {
-        content: "";
-        display: inline-block;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: var(--green);
-        margin-right: 6px;
-        animation: reading 0.9s infinite alternate;
-      }
-      @keyframes reading {
-        from {
-          opacity: 0.25;
-        }
       }
       /* WP Editor: which of the batch's markets is asking */
       .sheet-who {
@@ -1030,12 +1014,6 @@
         width: 15px;
         height: 15px;
         margin: 0 2px;
-      }
-      /* "Login codes from Gmail": its sub-line is the mailbox being read, or
-         why it couldn't be turned on */
-      #gmail-s.err {
-        white-space: normal;
-        color: var(--warn);
       }
       .menu-off {
         display: block;
@@ -1162,23 +1140,6 @@
             ><input type="checkbox" id="set-ob" /><span class="track"></span
           ></span>
         </label>
-        <label class="menu-item">
-          <span>✉️</span>
-          <div class="mod-text">
-            <div class="t">
-              Login codes from Gmail
-              <span
-                class="info"
-                title="Lets the extension read a login's emailed code from your Gmail, so you never type it. Turning it on opens Google's own sign-in window, where you pick your company account and allow read-only access to Gmail; the extension only looks for mail sent to the account that is logging in, and keeps only the 6 digits. Turning it off revokes the access. Off: you type each code."
-                >ⓘ</span
-              >
-            </div>
-            <div class="s" id="gmail-s"></div>
-          </div>
-          <span class="switch"
-            ><input type="checkbox" id="set-gmail" /><span class="track"></span
-          ></span>
-        </label>
         <div class="menu-sep"></div>
         <div class="label">Optional cards</div>
         <div class="hint">Tick a card to add it to the popup.</div>
@@ -1239,6 +1200,7 @@
         id="code-in"
         inputmode="numeric"
         autocomplete="one-time-code"
+        placeholder="6-digit code"
         aria-label="Login code"
       />
       <div class="hint" id="code-msg"></div>
@@ -1428,7 +1390,7 @@
             Localhost Accounts
             <span
               class="info"
-              title="Signs localhost (MCR dev server) in as a staging test account: logs in on test-<region>.buynship.com, copies the session to localhost and reloads. A bns_customer account logs in with its password; any other gets a code by email, asked for here or read from Gmail (⚙️). A login is kept for 30 days, so the next click needs neither. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
+              title="Signs localhost (MCR dev server) in as a staging test account: logs in on test-<region>.buynship.com, copies the session to localhost and reloads. A bns_customer account logs in with its password; any other gets a code by email, asked for here. A login is kept for 30 days, so the next click needs neither. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
               >ⓘ</span
             >
           </div>

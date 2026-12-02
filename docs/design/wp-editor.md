@@ -88,11 +88,11 @@ setting.
 - The token is used for the batch and dropped, not kept for the hour it
   lasts: kept logins already make the window rare, and it would be one
   more credential in storage.
-- Not `chrome.identity.launchWebAuthFlow`, which the Gmail switch uses:
-  it only returns to the extension's own redirect URL, and the
-  storefront's client doesn't list it. No new permission either — the
-  market hosts' `host_permissions` let `bg.js` read the window's
-  address.
+- Not `chrome.identity.launchWebAuthFlow`: it only returns to the
+  extension's own redirect URL, which the storefront's client doesn't
+  list, and it would need the `identity` permission. This way needs no
+  permission of its own — the market hosts' `host_permissions` let
+  `bg.js` read the window's address.
 - ponytail: one token for every market rests on the shared client; if a
   market ever refuses another market's token, give that market a
   redirect of its own (still no code).

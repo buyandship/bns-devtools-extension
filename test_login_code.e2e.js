@@ -1,26 +1,22 @@
 // E2E check for the login behind Localhost Accounts (bg.js
 // storefrontLogin) and the popup's code screen, in the real popup over a
-// real incognito localhost tab. No staging and no Gmail: bg.js's fetch is
-// stubbed to answer as test-hk's API and as the Gmail API (Chrome's token
-// for it stubbed too), and its "login" drops a session cookie in the jar
-// the way the real one does.
+// real incognito localhost tab. No staging: bg.js's fetch is stubbed to
+// answer as test-hk's API, and its "login" drops a session cookie in the
+// jar the way the real one does.
 //   1. an account without a password: the click mails a code and the popup
 //      becomes the code screen. Closed and reopened, it is still the code
 //      screen. A refused code says so and keeps waiting; the right one signs
 //      localhost in — in the reopened popup, which never sent the switch.
-//   2. with the Gmail switch on (chrome.storage.local gmailOn) the code is
-//      read from the email sent to that account: nothing typed.
-//   3. the same account again: its kept session is reused, no code mailed.
-//   4. an account with a password logs in with it: no code mailed.
-//   5. a kept session the server no longer takes: a code is mailed again.
-//   6. a password the server refuses fails with the reason, mails no code,
+//      The screen offers "open Gmail ↗" and nothing that reads the mail.
+//   2. the same account again: its kept session is reused, no code mailed.
+//   3. an account with a password logs in with it: no code mailed.
+//   4. a kept session the server no longer takes: a code is mailed again.
+//   5. a password the server refuses fails with the reason, mails no code,
 //      and leaves localhost as it was.
-//   7. with Gmail on and an older code email to the account still in the
-//      mailbox: only the new email's code is sent.
-//   8. a kept session the server no longer takes, and the code cancelled
-//      in a popup reopened since: that popup says so, and the row is ✉.
-//   9. the server down (503) when a kept session is tried: the switch
+//   6. the server down (503) when a kept session is tried: the switch
 //      fails, no code is mailed and the session is still kept.
+//   7. a kept session the server no longer takes, and the code cancelled
+//      in a popup reopened since: that popup says so, and the row is ✉.
 // The profile's own staging jar ends as it began: empty.
 //
 // Setup once: npm install && npx playwright install chromium
@@ -37,10 +33,8 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       showAccounts: true,
       accounts: [
         { email: "code@x" },
-        { email: "gmail@x" },
         { email: "pw@x", password: "right" },
         { email: "bad@x", password: "wrong" },
-        { email: "old@x" },
       ],
     }),
   );
@@ -48,15 +42,10 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   // right before each step: Chrome restarts an idle worker, stub and all —
   // so what the "server" remembers lives in storage.session (t_log: every
   // API call; t_dead: session cookies it no longer takes) and the jar
-  const stub = async ({ gmail = false } = {}) =>
+  const stub = async () =>
     (await worker()).evaluate(
-      async ({ HOST, OTP, gmail }) => {
+      ({ HOST }) => {
         globalThis.realFetch ??= fetch;
-        // Google's sign-in, answered at once: the redirect with a token
-        chrome.identity.launchWebAuthFlow = async ({ url }) =>
-          `${chrome.identity.getRedirectURL()}#access_token=t&expires_in=3600&state=${new URL(url).searchParams.get("state")}`;
-        if (gmail) await chrome.storage.local.set({ gmailOn: "me@x.com" });
-        else await chrome.storage.local.remove("gmailOn");
         const json = (status, body) =>
           new Response(JSON.stringify(body), {
             status,
@@ -64,35 +53,6 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
           });
         globalThis.fetch = async (url, opts = {}) => {
           url = String(url);
-          if (url.startsWith("https://gmail.googleapis.com/")) {
-            // the mailbox: an account's code email is there once the code
-            // is asked for; old@x also has one from an earlier login, whose
-            // code the "server" would refuse
-            const MAIL = {
-              "gmail@x": "654321",
-              "old@x": "222222",
-              "old@x before": "000000",
-            };
-            const { pathname, searchParams } = new URL(url);
-            const id = decodeURIComponent(
-              pathname.split("/messages/")[1] ?? "",
-            );
-            if (id)
-              return json(200, {
-                snippet: `your code is ${MAIL[id]}`,
-                internalDate: String(Date.now()),
-              });
-            const to = searchParams.get("q").match(/^to:(\S+)/)[1];
-            const asked = (
-              (await chrome.storage.session.get("t_log")).t_log ?? []
-            ).includes(`${OTP} ${to}`);
-            return json(200, {
-              messages: [
-                ...(asked && MAIL[to] ? [{ id: to }] : []),
-                ...(MAIL[`${to} before`] ? [{ id: `${to} before` }] : []),
-              ],
-            });
-          }
           if (!url.startsWith(`https://${HOST}/api/`))
             return globalThis.realFetch(url, opts);
           const path = new URL(url).pathname.replace("/api", "");
@@ -148,7 +108,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
           return json(404, {});
         };
       },
-      { HOST, OTP, gmail },
+      { HOST },
     );
   const logged = (line) =>
     ext.evaluate(
@@ -166,6 +126,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       email: document.querySelector('#code-email').textContent,
       wrong: document.querySelector('#code-in').classList.contains('wrong'),
       says: document.querySelector('#code-msg').textContent,
+      menu: document.querySelector('#menu').textContent,
       summary: document.querySelector('#acct-summary').textContent,
       msg: document.querySelector('#acct-msg').textContent,
       err: document.querySelector('#acct-msg').classList.contains('err'),
@@ -215,25 +176,18 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   console.log("typed:", JSON.stringify({ asked, reopened, refused, typed }));
 
   // 2.
-  await stub({ gmail: true });
-  await click(popup, "gmail@x");
-  const read = await until(popup, as("gmail@x"));
-  const readMail = await mailed("gmail@x");
-  console.log("from Gmail:", JSON.stringify(read));
-
-  // 3.
   await stub();
   const mailedOnce = await mailed("code@x");
   await click(popup, "code@x");
   const reused = await until(popup, as("code@x"));
   const mailedStill = await mailed("code@x");
 
-  // 4.
+  // 3.
   await click(popup, "pw@x");
   const byPassword = await until(popup, as("pw@x"));
   const pwMail = await mailed("pw@x");
 
-  // 5. the server forgets code@x's kept session
+  // 4. the server forgets code@x's kept session
   const forgotten = () =>
     ext.evaluate(async (HOST) => {
       const { sessions } = await chrome.storage.local.get("sessions");
@@ -249,21 +203,28 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   const again = await until(popup, as("code@x"));
   const mailedTwice = await mailed("code@x");
 
-  // 6.
+  // 5.
   await stub();
   await click(popup, "bad@x");
   const bad = await until(popup, (s) => s.err);
   const badMail = await mailed("bad@x");
   console.log("refused password:", JSON.stringify(bad));
 
-  // 7.
-  await stub({ gmail: true });
-  await click(popup, "old@x");
-  const afterOld = await until(popup, as("old@x"));
-  const sent = await logged("/users/email-otp old@x");
-  console.log("old code in the mailbox:", JSON.stringify(afterOld), sent);
+  // 6.
+  await ext.evaluate(() => chrome.storage.session.set({ t_down: true }));
+  await stub();
+  await click(popup, "code@x");
+  const down = await until(popup, (s) => s.err && s.msg.includes("503"));
+  const downMail = await mailed("code@x");
+  const stillKept = await ext.evaluate(
+    async (HOST) =>
+      !!(await chrome.storage.local.get("sessions")).sessions["code@x"]?.[HOST],
+    HOST,
+  );
+  await ext.evaluate(() => chrome.storage.session.remove("t_down"));
+  console.log("server down:", JSON.stringify(down), downMail, stillKept);
 
-  // 8. cancelled as the code screen cancels, in a popup that didn't ask
+  // 7. cancelled as the code screen cancels, in a popup that didn't ask
   await forgotten();
   await stub();
   await click(popup, "code@x");
@@ -274,21 +235,6 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   await popup.evaluate("chrome.runtime.sendMessage({ loginCode: null })");
   const cancelled = await until(popup, (s) => s.err);
   console.log("cancelled:", JSON.stringify(cancelled));
-
-  // 9.
-  await ext.evaluate(() => chrome.storage.session.set({ t_down: true }));
-  await stub();
-  await click(popup, "gmail@x");
-  const down = await until(popup, (s) => s.err && s.msg.includes("503"));
-  const downMail = await mailed("gmail@x");
-  const stillKept = await ext.evaluate(
-    async (HOST) =>
-      !!(await chrome.storage.local.get("sessions")).sessions["gmail@x"]?.[
-        HOST
-      ],
-    HOST,
-  );
-  console.log("server down:", JSON.stringify(down), downMail, stillKept);
 
   const jar = await ext.evaluate(
     async (HOST) => (await chrome.cookies.getAll({ domain: HOST })).length,
@@ -301,14 +247,14 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       before.rows.some((r) => r === "⚡pw@x"),
     "the click turns the popup into the code screen":
       asked.coding && asked.email === "code@x",
+    "the code screen offers the mail, and nothing reads it":
+      asked.says === "open Gmail ↗" && !before.menu.includes("Gmail"),
     "a reopened popup is still the code screen":
       reopened.coding && reopened.email === "code@x",
     "a refused code says so and keeps waiting": refused.wrong && refused.coding,
     "the right code signs localhost in, in the reopened popup":
       as("code@x")(typed),
     "its row is ⚡ from then on": typed.rows.includes("⚡code@x"),
-    "with Gmail on the code is read, not typed":
-      as("gmail@x")(read) && readMail === 1,
     "a kept session is reused, no code mailed":
       as("code@x")(reused) && mailedOnce === 1 && mailedStill === 1,
     "a password logs in, no code mailed":
@@ -320,15 +266,13 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       bad.msg.includes("bns_customer") &&
       badMail === 0 &&
       bad.summary.startsWith("code@x"),
-    "an older code email is passed over: only the new code is sent":
-      as("old@x")(afterOld) && sent === 1,
     "a login cancelled in a reopened popup says so there, and the row is ✉":
       cancelled.err &&
       cancelled.msg.includes("login cancelled") &&
       cancelled.rows.includes("✉code@x") &&
-      cancelled.summary.startsWith("old@x"),
+      cancelled.summary.startsWith("code@x"),
     "a server error fails the switch: the kept session stays, no code mailed":
-      down.err && down.msg.includes("503") && downMail === 1 && stillKept,
+      down.err && down.msg.includes("503") && downMail === 2 && stillKept,
     "the profile's staging jar is left as it was": jar === 0,
   };
   for (const [name, ok] of Object.entries(checks))

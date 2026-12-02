@@ -41,12 +41,9 @@ for its area.
 - Localhost Accounts (`switchAccount` / `regionSettings` in `bg.js`,
   `SESSION_COOKIE`, the `bns_dev_settings` cookie), and the login both
   login cards share — kept session, password or emailed code
-  (`storefrontLogin` / `emailedCode` / `mailIds` in `bg.js`, `mailCode`
-  in `site-scope.js`, `test_login_code.e2e.js`) →
-  `docs/design/localhost-accounts.md`. Its code screen (`initCode` in
-  `popup.js`) → `docs/design/popup.md`; the ⚙️ Gmail switch (`initGmail`,
-  `gmailSwitch` / `gmailToken` / `GMAIL_CLIENT` in `bg.js`) →
-  `docs/design/settings-menu.md`.
+  (`storefrontLogin` / `emailedCode` in `bg.js`,
+  `test_login_code.e2e.js`) → `docs/design/localhost-accounts.md`. Its
+  code screen (`initCode` in `popup.js`) → `docs/design/popup.md`.
 - WP Editor (`editOnMarkets` and `wpe*` in `bg.js`, `popup.js`,
   `site-scope.js`), and its Google sign-in (`googleToken` /
   `GOOGLE_CLIENT` in `bg.js`, `test_wpe_login.e2e.js`) →

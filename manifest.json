@@ -12,8 +12,7 @@
     "storage",
     "cookies",
     "scripting",
-    "tabGroups",
-    "identity"
+    "tabGroups"
   ],
   "icons": {
     "128": "icon-128.png"

@@ -92,52 +92,41 @@ the check in step 1 keeps that.
 
 ## The emailed code
 
-One wait, two sources (`emailedCode` in `bg.js`), whichever answers
-first, for up to 3 minutes:
+One wait (`emailedCode` in `bg.js`), for up to 3 minutes: the code is
+typed into the popup's code screen (`initCode` in `popup.js`,
+`popup.md`), which sends `{ loginCode }` to `bg.js`; `null` cancels.
+The wait lives in `chrome.storage.session` `loginWait` (`{ email, host,
+until, wrong?, tries? }`) so a popup opened over any tab can show it, and
+the toolbar icon carries a "code" badge while the popup is closed. A
+refused code keeps the wait going — the screen says so (`tries` makes a
+second refusal a change the popup hears); a 429 or a 5xx ends it, and so
+does a 410: the storefront's own form (`AuthOtp.vue` in
+bns-web-revamp2024) gives that one a message of its own, read here as
+"this code is gone" (not seen happening).
 
-- **typed** into the popup's code screen (`initCode` in `popup.js`,
-  `popup.md`), which sends `{ loginCode }` to `bg.js`; `null` cancels;
-- **read from Gmail**, when the ⚙️ "Login codes from Gmail" switch is on
-  (`settings-menu.md`).
-
-Typing is the default and Gmail the opt-in (user call 2026-12-02): some
-teammates won't give an extension their mail. The wait lives in
-`chrome.storage.session` `loginWait` (`{ email, host, until, wrong?,
-tries?, gmail? | gmailError? }`) so a popup opened over any
-tab can show it, and the toolbar icon carries a "code" badge while the
-popup is closed. A refused code keeps the wait going — the screen says
-so for a typed one (`tries` makes a second refusal a change the popup
-hears); a 429 or a 5xx ends it, and so does a 410: the storefront's own
-form (`AuthOtp.vue` in bns-web-revamp2024) gives that one a message of
-its own, read here as "this code is gone" (not seen happening).
-
-Gmail is read through the **Gmail API** (since 2026-12-02, user call
-after the feed below failed its first live run), with a token for the
-account picked in Google's sign-in window when the switch was turned on
-(`gmailToken` in `bg.js`, scope `gmail.readonly`; `settings-menu.md`):
-
-- before asking for the code, `storefrontLogin` lists the mail already
-  sent to the account (`mailIds`: `messages.list` with `q=to:<email>
-newer_than:1d`); while waiting, `emailedCode` lists again every 3s and
-  the code is the 6 digits (`mailCode` in `site-scope.js`) in the
-  snippet of a message that wasn't there before. Message ids, not
-  clocks: `since` only stands in when the switch was turned on
-  mid-wait.
-- by recipient and message by message, so neither another account's
-  login nor an older code email can supply the code. The match is never
-  by sender or wording: each market mails from its own address in its
-  own language (hk `support@buyandship.today`, uk
-  `uk-support@buynship.com`). `usedCodes` keeps a refused code from
-  being sent twice.
-- the service worker console says what each look found, in
-  `[login code]` lines — counts only, never a subject or a code.
-
-ponytail: the code is looked for in the snippet, where hk's email has
-it; read the body (`format=full`) if a market's email puts it further
-down.
+Each market mails from its own address in its own language (hk
+`support@buyandship.today`, uk `uk-support@buynship.com`), and hk's
+email has the code in its first line.
 
 ## Dropped
 
+- **Reading the code from Gmail** ("Login codes from Gmail", a ⚙️
+  switch, off by default; built 2026-12-02 and removed the same day,
+  before 1.18 shipped — no teammate ever had it, so no revoke path or
+  storage cleanup was needed). `bg.js` read a waiting login's code
+  through the Gmail API: a `gmail.readonly` token from
+  `chrome.identity.launchWebAuthFlow`, mail matched by recipient and by
+  message id, so neither another account's login nor an older code email
+  could supply the code. It worked on its first live run. What it cost:
+  a Google Cloud OAuth client to look after, the `identity` permission,
+  a restricted mail scope some teammates won't grant, and an hourly
+  token renewal nobody had watched work — for a code that kept sessions
+  make rare (about once a month per account and market) and that typing
+  always gets through. The code is in git history, in the commit that
+  added the emailed-code login. `chrome.identity.getAuthToken` was tried
+  before `launchWebAuthFlow`: it answers only for the account Chrome
+  itself is signed in to, and its interactive call never came back — no
+  window, no error; the cause wasn't found.
 - **Gmail's unread-inbox Atom feed**
   (`mail.google.com/mail/u/0/feed/atom`, read with the profile's own
   Google session behind an optional host permission; built and removed
@@ -152,8 +141,7 @@ down.
 - **An Apps Script web app over the user's Gmail** (`otp-inbox.gs`, a
   "Code inbox" URL field in both cards; built 2026-12-01, never
   deployed, removed 2026-12-02): every teammate would deploy a script
-  and guard a key, and redeploy on every change to it. The Gmail API's
-  setup is done once, by whoever owns the Cloud project.
+  and guard a key, and redeploy on every change to it.
 - **Google sign-in for the saved accounts**: `+alias` and non-Google
   addresses have none. WP Editor's one real address has, and logs in
   that way (`wp-editor.md`); asked again for this card then (2026-12-02),
@@ -171,10 +159,10 @@ down.
 ## Tests
 
 `test_login_code.e2e.js` (in `test:e2e`) drives the real popup with
-`bg.js`'s `fetch` stubbed as test-hk's API and the Gmail API: the code
-screen across a popup reopen, a refused code, a code read from Gmail, a
-kept session, a password, a dead session, a refused password, an older
-code email passed over. `npm run test:accounts`
+`bg.js`'s `fetch` stubbed as test-hk's API: the code screen across a
+popup reopen, a refused code, a kept session, a password, a dead
+session, a refused password, the server down, a cancelled code.
+`npm run test:accounts`
 hits real staging with a `bns_customer` account (`BNS_TEST_EMAIL` /
 `BNS_TEST_PASSWORD`, kept out of `test:e2e`), so it runs unattended; no
 test reaches a real inbox.

@@ -267,15 +267,8 @@ function shipmentRequests({ create, trackno, status, weight }) {
   return status === "publish" ? [declare] : [declare, set];
 }
 
-// "Login codes from Gmail" (the ⚙️ switch; bg.js emailedCode) reads a
-// login's code through the Gmail API. GMAIL is only where the code screen's
-// "open Gmail ↗" goes.
+// Where the code screen's "open Gmail ↗" goes (initCode in popup.js)
 const GMAIL = "https://mail.google.com/";
-// The login code in an email's snippet: its first 6 digits in a row, or
-// null. Not by wording — every market mails in its own language. Not part
-// of a longer number, and not after a #: a snippet is HTML-escaped, and an
-// emoji written &#128512; is 6 digits too.
-const mailCode = (text) => text.match(/(?<![\d#])\d{6}(?!\d)/)?.[0] ?? null;
 
 if (typeof module !== "undefined")
   module.exports = {
@@ -301,5 +294,4 @@ if (typeof module !== "undefined")
     editTargets,
     WP_LOGIN,
     wpUsername,
-    mailCode,
   };

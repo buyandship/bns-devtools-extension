@@ -823,8 +823,7 @@ async function initWpEditor() {
 // one waits, bg.js keeps chrome.storage.session loginWait and this takes the
 // popup over with one field — whatever tab it is opened over, since the
 // popup closes on the way to the mail and is mostly reopened there. A typed
-// code (or a paste holding one) goes to bg.js at the sixth digit; with the
-// ⚙️ Gmail switch on, bg.js reads the code itself and this only says so.
+// code (or a paste holding one) goes to bg.js at the sixth digit.
 async function initCode() {
   const input = $("#code-in");
   let wait = (await chrome.storage.session.get("loginWait")).loginWait ?? null;
@@ -837,22 +836,6 @@ async function initCode() {
     el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
     el.classList.toggle("late", s <= 30);
   };
-  const link = (text, onclick) =>
-    Object.assign(document.createElement("button"), {
-      className: "link",
-      textContent: text,
-      onclick,
-    });
-  const note = (text, className) =>
-    Object.assign(document.createElement("span"), {
-      className,
-      textContent: text,
-    });
-  // the ⚙️ switch, turned on from here: Google's sign-in window, and
-  // bg.js's next look at Gmail finds the code
-  const askGmail = () =>
-    chrome.runtime.sendMessage({ gmailSwitch: true }).catch(() => {});
-
   function render() {
     // bg.js gives up at wait.until; a wait still here after that is stale
     const live = !!wait && wait.until > Date.now();
@@ -865,7 +848,6 @@ async function initCode() {
     $("#code-where").textContent = `${wait.host} · Localhost Accounts`;
     showLeft();
     input.disabled = sent;
-    input.placeholder = wait.gmail ? "or type it" : "6-digit code";
     input.classList.toggle("wrong", !!wait.wrong && !sent);
 
     // the line under the field: what is happening, or what you can do
@@ -873,26 +855,22 @@ async function initCode() {
     if (sent) msg.push("checking…");
     else {
       if (wait.wrong)
-        msg.push(note("That code was refused. Use the newest email.", "err"));
-      if (wait.gmail) msg.push(note(`reading ${wait.gmail}…`, "reading"));
-      else if (wait.gmailError)
         msg.push(
-          note(`${wait.gmailError}. Type the code.`, "err"),
-          // mostly it is the Google sign-in that has run out
-          link("sign in to Google again", askGmail),
+          Object.assign(document.createElement("span"), {
+            className: "err",
+            textContent: "That code was refused. Use the newest email.",
+          }),
         );
-      else {
-        const mail = Object.assign(document.createElement("a"), {
+      msg.push(
+        Object.assign(document.createElement("a"), {
           className: "link",
           textContent: "open Gmail ↗",
           target: "_blank",
           // authuser: that account's inbox when it's signed in here,
           // Gmail's default account otherwise
           href: `${GMAIL}mail/?authuser=${encodeURIComponent(wait.email)}#search/${encodeURIComponent(`to:(${wait.email}) newer_than:1d`)}`,
-        });
-        // the ⚙️ switch, offered where it's wanted
-        msg.push(mail, link("read it from Gmail for me", askGmail));
-      }
+        }),
+      );
     }
     $("#code-msg").replaceChildren(...msg);
     if (!folded && !sent) input.focus();
@@ -935,40 +913,6 @@ async function initCode() {
     showLeft();
   }, 1000);
   render();
-}
-
-// --- ⚙️ Login codes from Gmail ----------------------------------------------
-// chrome.storage.local gmailOn is the switch: the address of the mailbox
-// bg.js reads through the Gmail API, there once Google's consent is given.
-// The switch asks bg.js (gmailSwitch) — on opens Google's consent window,
-// which closes this popup, so the row is drawn from storage on every open;
-// off revokes the grant. Why it couldn't be turned on (consent refused, an
-// account outside the company) waits in chrome.storage.session gmailFail.
-async function initGmail() {
-  const sw = $("#set-gmail");
-  const sub = $("#gmail-s");
-  async function render() {
-    const [{ gmailOn }, { gmailFail, gmailAsking }] = await Promise.all([
-      chrome.storage.local.get("gmailOn"),
-      chrome.storage.session.get(["gmailFail", "gmailAsking"]),
-    ]);
-    sw.checked = !!gmailOn || !!gmailAsking;
-    sub.classList.toggle("err", !gmailOn && !gmailAsking && !!gmailFail);
-    sub.textContent =
-      gmailOn ??
-      (gmailAsking
-        ? "waiting for Google · finish its sign-in window"
-        : gmailFail
-          ? `⚠ ${gmailFail}`
-          : "off · you type each code");
-  }
-  // bg.js's answer comes back as a storage change, here or in the next popup
-  sw.onchange = () =>
-    chrome.runtime.sendMessage({ gmailSwitch: sw.checked }).catch(() => {});
-  chrome.storage.onChanged.addListener((changes) => {
-    if (changes.gmailOn || changes.gmailFail || changes.gmailAsking) render();
-  });
-  await render();
 }
 
 // --- Langkey Finder: the i18n key behind text on a member-centre page ----
@@ -1602,7 +1546,6 @@ Promise.allSettled([
   initShipments(),
   initTheme(),
   initSettings(),
-  initGmail(),
   initCode(),
   initCards(),
 ]).then((results) => {

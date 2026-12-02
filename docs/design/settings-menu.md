@@ -11,7 +11,6 @@ menu over a card chosen 2026-11; `bg.js` `syncOnboarding` registers
 `onboarding.js` only while it's on instead of a manifest content script
 reading the switch — WordPress `/onboarding2/` checks the flag during
 HTML parse and an async storage read lost every time, measured 2026-11),
-Login codes from Gmail (below),
 the **Optional cards** checklist, and **developer options**. Three cards
 are hidden until ticked under Optional cards (most people never sign
 localhost in, edit WordPress pages or hunt i18n keys): Localhost
@@ -52,64 +51,9 @@ ruleset because the Basic Auth master toggle disables the whole `rules`
 ruleset. New domains in `host_permissions` must
 be added to its `requestDomains` too; `test_rules.js` enforces this.
 
-## Login codes from Gmail
+## Dropped
 
-Off by default (user call 2026-12-02: some teammates won't give an
-extension their mail, and typing the code always works). On, `bg.js`
-reads a waiting login's code through the Gmail API instead of asking for
-it (`localhost-accounts.md`).
-
-The switch is `chrome.storage.local` `gmailOn`: the address of the
-mailbox being read, set once its owner has signed in for it and gone
-when off. Turning it on asks `bg.js` (`gmailSwitch`) — not the popup,
-which Google's window closes — for a token (`gmailToken`) through
-`chrome.identity.launchWebAuthFlow`: Google's ordinary sign-in window,
-where the user picks the account, and the row then names that mailbox.
-While that window is open the row says "waiting for Google"
-(`chrome.storage.session` `gmailAsking`). Turning it off revokes the
-grant at Google, not only the kept token: a grant left standing would
-hand out the next token without asking. Why it couldn't be turned on
-(the window closed, an account outside the company) is kept in
-`chrome.storage.session` `gmailFail` and shown in the row's sub-line,
-since the popup that asked is usually gone. `initGmail` in `popup.js`
-draws the row from storage; the code screen's "read it from Gmail for
-me" flips the same switch (`popup.md`).
-
-The token is Google's implicit grant (`response_type=token`): no client
-secret and no refresh token, so nothing lasting is stored. It is kept in
-`chrome.storage.session` `gmailToken` for its hour; after that
-`gmailToken` asks again with no window (`prompt=none` and the mailbox as
-`login_hint`), which Google can only answer while that account is still
-signed in to Google in the profile. Seen working on the first live run
-(2026-12-02), asked right after the sign-in; a renewal after the full
-hour is the same request but had not been watched then. When no token
-can be had, the code screen says why and the code is typed. No silent
-ask runs while Google's window is open (`signingIn` in `bg.js`): what
-Chrome does with the two at once wasn't known, so a look at Gmail then
-fails with "waiting for Google's sign-in".
-
-The OAuth client is one Google Cloud project's, type **Web
-application**, with the extension's `chromiumapp.org` address
-(`chrome.identity.getRedirectURL()`, from the ID the manifest `key`
-pins) as its one redirect URI, and the consent screen's audience
-**Internal** — company accounts only, which is also what spares the
-restricted `gmail.readonly` scope Google's review. Its id is
-`GMAIL_CLIENT` in `bg.js` (not a secret) and the `identity` permission
-goes with it; the README has the setup. `gmail.readonly` is the
-narrowest scope that can search by recipient (`gmail.metadata` can't
-take a `q`).
-
-Dropped: **`chrome.identity.getAuthToken`** with a **Chrome Extension**
-client and a manifest `oauth2` block (built and removed 2026-12-02). It
-answers for the account Chrome itself is signed in to, with no choice of
-account, and on its first live run the interactive call never came back
-— no window, no error — both on a profile signed in to Google only on
-the web and again after the managed work profile was signed in to Chrome
-(sync off). The cause wasn't found.
-
-First built 2026-12-02 on Gmail's Atom feed behind an optional host
-permission, with the address in the sub-line and a "change" field for
-picking another signed-in account (chosen from three prototyped
-variants, branch `prototype/login-code`). The feed went the same day
-(`localhost-accounts.md`, Dropped) and the "change" field with it:
-the account is picked in Google's window.
+**Login codes from Gmail**: a switch here that read a login's emailed
+code from the user's mailbox (built and removed 2026-12-02, before it
+was released). Why, and what was learned building it:
+`localhost-accounts.md`, Dropped.

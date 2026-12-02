@@ -113,13 +113,12 @@ over.
   ("⏳ waiting for a code · \<email\> · show"), for this popup only: a
   reopened popup starts on the screen again, since the wait is what
   matters until it's answered.
-- The line under the field says what is happening or what can be done,
-  never both: "checking…", a refused code, "reading \<inbox\>…" when the
-  Gmail switch is on, why Gmail can't be read (with "sign in to Google
-  again", the switch's own sign-in window), or the two links "open
-  Gmail ↗" (a search for mail to that address) and "read it from Gmail
-  for me" (Google's sign-in window — the ⚙️ switch, offered where
-  it's wanted).
+- The line under the field says what is happening or what can be done:
+  "checking…" while a typed code is with `bg.js`, otherwise "open
+  Gmail ↗" (a search for mail to that address), with the refusal before
+  it once a code was refused. Nothing here reads the mail: "read it from
+  Gmail for me" and the lines that went with it left with the Gmail
+  switch (`localhost-accounts.md`, Dropped).
 - Localhost Accounts' alone: a WP Editor batch showed its place here as
   dots and "market 2 of 3" until its logins moved to Google
   (`wp-editor.md`, 2026-12-02).

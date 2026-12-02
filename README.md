@@ -125,10 +125,6 @@ a ⚙️ menu for the simple on/off settings:
   which a script that first reads the switch from storage loses. Takes
   effect from the next page load; switching off leaves a flag already
   set, which the next onboarding visit consumes.
-- **Login codes from Gmail** (switch in the ⚙️ menu) — OFF by default.
-  On, Localhost Accounts reads a login's emailed code from
-  your Gmail (read-only, through the Gmail API) instead of asking you to
-  type it. See [Login codes](#login-codes).
 - **Localhost Accounts** — optional: hidden until you tick it under
   Optional cards in ⚙️. Signs
   the MCR dev server on `localhost` in as a staging test account. Save accounts in the card — an email, plus a
@@ -303,52 +299,10 @@ password (WP Editor signs in with Google instead):
   mail — the popup closes when you click away, and reopening it over any
   tab brings the code screen back — and type or paste it: it is sent at
   the sixth digit. It waits 3 minutes; a refused code just asks again.
-- Or let the extension read it: turn on **Login codes from Gmail** in
-  ⚙️ (or click "read it from Gmail for me" on the code screen), pick
-  your company account in Google's sign-in window and allow it. The code
-  is then read from that account's Gmail — the row shows which — and
-  nothing needs typing. Off by default, and switching it off revokes the
-  access.
-- Either way a login is kept: the next click on that account and market
-  signs in at once until the server ends the session (about 30 days).
-
-For the Gmail switch, the account's mail has to reach that mailbox and be
-addressed to the account itself (your address or a `+alias` of it): the
-extension asks Gmail, read-only, for mail sent to the address that is
-logging in, and takes the 6 digits from the newest one that arrived
-after the login asked. It needs a company Google account — Google
-refuses any other in its window. Nothing is sent anywhere but the market
-being logged in to.
-
-### Gmail API client (once, by whoever maintains the extension)
-
-The switch signs in through one Google Cloud OAuth client, whose id is
-`GMAIL_CLIENT` in `bg.js`. To create it, signed in to
-[console.cloud.google.com](https://console.cloud.google.com) with a
-company account:
-
-1. Create a project under the company's organization (the project
-   picker → **New project**).
-2. **APIs & Services → Library** → Gmail API → **Enable**.
-3. **Google Auth platform → Get started**: an app name, your email as
-   support and contact, and **Audience: Internal** (company accounts
-   only; this is what lets it read Gmail without Google's app review).
-4. **Google Auth platform → Clients → Create client**: application type
-   **Web application**, and under **Authorized redirect URIs** exactly
-   `https://onbceafgclechafbbpldogjjfkbjokon.chromiumapp.org/` — the
-   extension's ID (fixed by the manifest `key`; check it against
-   `chrome://extensions`), with the slash at the end. Nothing under
-   Authorized JavaScript origins.
-5. Put the client ID it shows (`….apps.googleusercontent.com`) in
-   `bg.js` → `GMAIL_CLIENT` and reload the extension. It is not a
-   secret: it ships to everyone in the code. The client secret Google
-   shows beside it is not used; leave it out.
-
-Google's window says what is wrong when it refuses: `redirect_uri_mismatch`
-is step 4's address not matching to the letter, and "access blocked" on a
-company account is the Google Workspace admin limiting which apps may
-reach Gmail — the admin then has to trust this client ID in the Admin
-console's API controls.
+- "open Gmail ↗" on that screen opens a search for mail sent to the
+  account. The extension itself never reads mail.
+- A login is kept: the next click on that account and market signs in at
+  once until the server ends the session (about 30 days).
 
 ## Configure
 
@@ -478,11 +432,10 @@ forwards it to a production host, or (b) the request carries its own
   change, a pick tells three identical buttons apart, and closing leaves nothing behind.
 - `node test_login_code.e2e.js` (also run by `npm run test:e2e`) — the
   login behind Localhost Accounts, over an incognito
-  localhost tab, with staging's API and the Gmail API stubbed: an account
+  localhost tab, with staging's API stubbed: an account
   without a password turns the popup into the code screen, which is
   still there after closing and reopening; a refused code keeps waiting
-  and the right one signs localhost in; with the Gmail switch on the
-  code is read, not typed; a kept login is reused without a code, and
+  and the right one signs localhost in; a kept login is reused without a code, and
   one the server no longer takes mails a new one; a password logs in
   without a code, and a refused password says why.
 - `npm run test:accounts` with `BNS_TEST_EMAIL` and `BNS_TEST_PASSWORD`
@@ -515,12 +468,6 @@ logs `INJECTED` / `excluded` for every matched request. If an API only
 fails while the icon shows the green dot, toggle OFF to confirm, then
 check the log.
 (This log only works for unpacked extensions.)
-
-The same console says why **Login codes from Gmail** hasn't found a
-code, in lines starting `[login code]`: how many new emails to the
-account Gmail has, how many hold a 6-digit code and how many of those
-the server refused — or Google's own error. Counts only, never a subject
-or a code.
 
 ## Icons
 
