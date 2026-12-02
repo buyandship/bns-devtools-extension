@@ -27,10 +27,9 @@ link in the admin bar of the page's `?format=json` — WordPress REST is
 off everywhere, so that is the only source of the post id. The path
 drops hk's `/en` (`editPath`) and hk opens twice (zh-HK and English
 are separate Polylang posts). Before fetching, it logs in as the one
-saved editor account (`wpeAccount`, plaintext like Localhost Accounts'
-by user call 2026-11-05) on each host whose `wordpress_logged_in_*`
+saved editor account (`wpeAccount`) on each host whose `wordpress_logged_in_*`
 cookie isn't the editor's username on that host — each market's
-WordPress gives the shared account its own (seen 2026-11-05), so
+WordPress gives the account its own (seen 2026-11-05), so
 `wpeAccount.usernames` maps host → username, learned from each host's
 login cookie and written once per batch — with no restore, unlike
 `switchAccount`: the editor must stay logged in while the tabs are
@@ -39,3 +38,33 @@ available in incognito": the editors open in the regular profile's
 jar. The pure parts (`editLink`, `editPath`, `editTargets`,
 `wpUsername`) live in
 `site-scope.js`, tested by `test_site_scope.js`.
+
+## The editor's login
+
+`wpeAccount` is each person's own everyday editor account, the same
+email on every market (corrected 2026-12-01: it was written up as one
+shared account), and an email only (decided 2026-12-02): its role is
+editor, not `bns_customer`, so since 2026-12 it logs in by emailed
+code, never a password (`storefrontLogin`, `localhost-accounts.md`; the
+card held a password until then, and a saved one is scrubbed on open).
+A market's login is kept like any other, so a market asks for a code
+about once a month. Saving another email over the account forgets the
+replaced one's kept logins, as ✕ does.
+
+Every market mails its code to that one address and only arrival tells
+the emails apart, so the logins run one after another, each market's
+code asked for in turn on the code screen ("market 2 of 3", `popup.md`)
+— 14 markets logged in nowhere is 14 codes, once. The first code that
+doesn't come (cancelled, or 3 minutes with no answer) cancels the logins
+still queued ("an earlier market's code never came") instead of asking
+for the rest: the user has walked away or said no (decided 2026-12-02).
+`editOnMarkets` knows it by `noCode` on the error's cause, set where
+`emailedCode` gives up, not by the message's wording.
+Markets already logged in still open their editors. A report that lands
+while the popup is open on the code screen is shown at once
+(`storage.onChanged` in `initWpEditor`), since the popup that sent the
+batch has usually closed by then.
+
+`npm run test:wp-editor` runs against real staging with
+`BNS_TEST_EDITOR_EMAIL`, on one market so it needs one code, which it
+asks for in the terminal.

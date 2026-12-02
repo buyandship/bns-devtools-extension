@@ -21,6 +21,7 @@ const {
   shipmentTrackno,
   shipmentOptions,
   shipmentRequests,
+  mailCode,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -400,5 +401,19 @@ assert.deepStrictEqual(
     },
   ],
 );
+
+// Login codes from Gmail: the code in an email's snippet, as the Gmail API
+// gives it (HTML-escaped)
+assert.strictEqual(
+  mailCode(
+    "你好！ 你的 Buy&amp;Ship 一次性登入密碼為 110655 注意: 此密碼只供本次登入使用",
+  ),
+  "110655",
+);
+assert.strictEqual(mailCode("code: 654321."), "654321");
+assert.strictEqual(mailCode("Reply to 3 mentions"), null);
+// 6 digits only: not part of a longer number, not an emoji's &#128512;
+assert.strictEqual(mailCode("order 1234567"), null);
+assert.strictEqual(mailCode("hi &#128512; there"), null);
 
 console.log("site scope OK");

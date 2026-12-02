@@ -82,6 +82,44 @@ there, call `lockCard()` when out of scope, and add their toggle to
 `renderHero()`'s `anyActive` check (deliberately not a generic DOM
 scan — the Basic Auth clause needs its per-rule check).
 
+## The code screen
+
+While a login waits for its emailed code (`localhost-accounts.md`) the
+whole popup is the **code screen**: `body.coding` hides the hero and
+every card and shows one sheet — the address the code went to, one
+6-digit field, which login it is for and how long is left, "cancel
+login", "back to the tools". Chosen 2026-12-02 from three prototyped
+variants (branch `prototype/login-code`: a row in the card that was
+clicked / a banner under the hero / takeover). The row lost on the
+journey that matters: the popup closes on the way to the mail and is
+reopened over the mail tab, where both login cards are locked and a row
+has nowhere to show. The banner worked there but left the code field
+competing with a full list of cards. `initCode` in `popup.js` draws it
+from `chrome.storage.session` `loginWait`, whatever tab the popup is
+over.
+
+- The field takes focus and sends at the sixth digit — no button; a
+  paste of the email's whole sentence works.
+- "back to the tools" folds it to a dashed **strip** above the hero
+  ("⏳ waiting for a code · \<email\> · show"), for this popup only: a
+  reopened popup starts on the screen again, since the wait is what
+  matters until it's answered.
+- The line under the field says what is happening or what can be done,
+  never both: "checking…", a refused code, "reading \<inbox\>…" when the
+  Gmail switch is on, why Gmail can't be read (with "sign in to Google
+  again", the switch's own sign-in window), or the two links "open
+  Gmail ↗" (a search for mail to that address) and "read it from Gmail
+  for me" (Google's sign-in window — the ⚙️ switch, offered where
+  it's wanted).
+- A WP Editor batch shows its place as dots and "market 2 of 3". The
+  dots are `--dim`, not `--orange`: orange text is 2.8:1 on the light
+  page.
+- The toolbar icon carries a "code" badge for as long as the wait
+  lasts — the popup is closed for most of it.
+
+`test_contrast.e2e.js` measures the screen in both schemes;
+`test_login_code.e2e.js` drives it.
+
 ## Drag to reorder
 
 Cards are drag-reorderable by the ⋮⋮ `.grip` rail on each card's right

@@ -597,6 +597,27 @@
         gap: 4px;
         margin-top: 8px;
       }
+      /* a class that sets display beats the hidden attribute */
+      .acct-add[hidden],
+      .strip[hidden] {
+        display: none;
+      }
+      /* the add form: email + add, and a tick that reveals the password —
+         an account's kind is whether it has one (chosen from three
+         prototyped forms, branch prototype/login-code). A sentence, so not
+         the market checkboxes' monospace */
+      .acct-ck {
+        margin-top: 4px;
+        font-family: inherit;
+      }
+      #acct-pwrow {
+        margin-top: 4px;
+      }
+      /* what a click on the account costs: ⚡ signs in at once, ✉ mails a
+         code first */
+      .acct-row .glyph {
+        margin-right: 7px;
+      }
       .acct-add input,
       .ship-row input {
         flex: 1;
@@ -796,6 +817,141 @@
         cursor: help;
         font-size: 12px;
       }
+      /* The code screen (popup.js initCode): while a login waits for its
+         emailed code the popup is this and nothing else — chosen from three
+         prototyped prompts (branch prototype/login-code: a row in the card /
+         a banner under the hero / this). The row in the card lost because
+         the popup is mostly reopened over the mail tab, where both login
+         cards are locked. "back to the tools" folds it to .strip */
+      body.coding .hero,
+      body.coding .module {
+        display: none;
+      }
+      .sheet {
+        margin: 0 12px 12px;
+        padding: 26px 16px 16px;
+        border-radius: 11px;
+        border: 1px solid var(--line);
+        background: var(--hero-bg);
+        box-shadow: var(--shadow);
+        text-align: center;
+      }
+      .sheet-ic {
+        font-size: 28px;
+      }
+      .sheet-t {
+        font-size: 13px;
+        color: var(--dim);
+        margin-top: 10px;
+      }
+      .sheet-email {
+        font:
+          600 13px ui-monospace,
+          Menlo,
+          monospace;
+        margin-top: 4px;
+        overflow-wrap: anywhere;
+      }
+      /* one field, not six boxes: a paste lands whole and a typo is
+         corrected like any text */
+      #code-in {
+        display: block;
+        width: 216px;
+        margin: 16px auto 0;
+        font:
+          600 24px ui-monospace,
+          Menlo,
+          monospace;
+        letter-spacing: 0.35em;
+        text-align: center;
+        /* the last digit's letter-spacing sits to its right */
+        padding: 10px 0 10px 0.35em;
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--control-border);
+        user-select: text;
+      }
+      #code-in:focus {
+        outline: none;
+        border-color: var(--orange);
+      }
+      #code-in.wrong {
+        border-color: var(--warn);
+      }
+      #code-in::placeholder {
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+        color: var(--dimmer);
+      }
+      #code-msg {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin-top: 8px;
+      }
+      /* the links under the field (open Gmail, read it from Gmail) */
+      .link {
+        font: inherit;
+        color: var(--fg);
+        background: none;
+        border: 0;
+        padding: 0;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      /* Gmail is being read: the field fills by itself */
+      .reading::before {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--green);
+        margin-right: 6px;
+        animation: reading 0.9s infinite alternate;
+      }
+      @keyframes reading {
+        from {
+          opacity: 0.25;
+        }
+      }
+      /* WP Editor: which of the batch's markets is asking */
+      .sheet-dots {
+        margin-top: 14px;
+        letter-spacing: 5px;
+        /* not --orange: 2.8:1 on the light page */
+        color: var(--dim);
+      }
+      .sheet-dots:empty {
+        display: none;
+      }
+      .sheet-who {
+        font:
+          11px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--dimmer);
+        margin-top: 6px;
+      }
+      .strip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 12px 12px;
+        padding: 8px 12px;
+        border-radius: 11px;
+        border: 1px dashed var(--orange);
+        font-size: 12px;
+      }
+      .strip span {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       /* header icon buttons: the theme toggle (cycles auto → light → dark,
          popup.js initTheme) and the ⚙️ settings menu (initSettings) */
       .icon-btn {
@@ -865,6 +1021,12 @@
         width: 15px;
         height: 15px;
         margin: 0 2px;
+      }
+      /* "Login codes from Gmail": its sub-line is the mailbox being read, or
+         why it couldn't be turned on */
+      #gmail-s.err {
+        white-space: normal;
+        color: var(--warn);
       }
       .menu-off {
         display: block;
@@ -991,6 +1153,23 @@
             ><input type="checkbox" id="set-ob" /><span class="track"></span
           ></span>
         </label>
+        <label class="menu-item">
+          <span>✉️</span>
+          <div class="mod-text">
+            <div class="t">
+              Login codes from Gmail
+              <span
+                class="info"
+                title="Lets the extension read a login's emailed code from your Gmail, so you never type it. Turning it on opens Google's own sign-in window, where you pick your company account and allow read-only access to Gmail; the extension only looks for mail sent to the account that is logging in, and keeps only the 6 digits. Turning it off revokes the access. Off: you type each code."
+                >ⓘ</span
+              >
+            </div>
+            <div class="s" id="gmail-s"></div>
+          </div>
+          <span class="switch"
+            ><input type="checkbox" id="set-gmail" /><span class="track"></span
+          ></span>
+        </label>
         <div class="menu-sep"></div>
         <div class="label">Optional cards</div>
         <div class="hint">Tick a card to add it to the popup.</div>
@@ -1038,6 +1217,33 @@
       </div>
       <div class="toast" id="toast" hidden></div>
     </header>
+
+    <!-- shown while a login waits for its emailed code (initCode) -->
+    <div class="sheet" id="code" hidden>
+      <div class="sheet-ic">✉️</div>
+      <div class="sheet-t">Enter the code mailed to</div>
+      <div class="sheet-email" id="code-email"></div>
+      <input
+        id="code-in"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        aria-label="Login code"
+      />
+      <div class="hint" id="code-msg"></div>
+      <div class="sheet-dots" id="code-dots"></div>
+      <div class="sheet-who">
+        <span id="code-where"></span><br />
+        <span id="code-left"></span> left
+      </div>
+      <div class="seg">
+        <button id="code-cancel">cancel login</button>
+        <button id="code-hide">back to the tools</button>
+      </div>
+    </div>
+    <div class="strip" id="code-strip" hidden>
+      <span id="code-strip-t"></span>
+      <button class="link" id="code-show">show</button>
+    </div>
 
     <div class="hero" id="hero">
       <div class="hero-top">
@@ -1215,7 +1421,7 @@
             Localhost Accounts
             <span
               class="info"
-              title="Signs localhost (MCR dev server) in as a staging test account: logs in fresh on test-<region>.buynship.com, copies the session to localhost and reloads. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
+              title="Signs localhost (MCR dev server) in as a staging test account: logs in on test-<region>.buynship.com, copies the session to localhost and reloads. A bns_customer account logs in with its password; any other gets a code by email, asked for here or read from Gmail (⚙️). A login is kept for 30 days, so the next click needs neither. The region also picks which staging backend the dev server proxies to. Changing the region keeps the current account."
               >ⓘ</span
             >
           </div>
@@ -1229,29 +1435,36 @@
         <select class="region" id="acct-region" aria-label="Region"></select>
         <div class="label">Account</div>
         <div id="acct-list"></div>
-        <form class="acct-add" id="acct-add">
-          <input
-            type="email"
-            id="acct-email"
-            placeholder="email"
-            autocomplete="off"
-            required
-          />
-          <input
-            type="password"
-            id="acct-pass"
-            placeholder="password"
-            autocomplete="new-password"
-            required
-          />
-          <button type="submit">add</button>
+        <form id="acct-add">
+          <div class="acct-add">
+            <input
+              type="email"
+              id="acct-email"
+              placeholder="email"
+              autocomplete="off"
+              required
+            />
+            <button type="submit">add</button>
+          </div>
+          <label class="ck acct-ck"
+            ><input type="checkbox" id="acct-haspw" />it has a password
+            (bns_customer)</label
+          >
+          <div class="acct-add" id="acct-pwrow" hidden>
+            <input
+              type="password"
+              id="acct-pass"
+              placeholder="password"
+              autocomplete="new-password"
+            />
+          </div>
         </form>
         <div class="seg">
           <button id="acct-out">sign out of localhost</button>
         </div>
         <div class="hint" id="acct-msg">
-          Passwords are kept unencrypted in this Chrome profile — staging test
-          accounts only.
+          ⚡ signs in at once (a password, or a login from the last 30 days). ✉
+          mails a code to the account first.
         </div>
       </div>
     </details>
@@ -1298,13 +1511,6 @@
             autocomplete="off"
             required
           />
-          <input
-            type="password"
-            id="wpe-pass"
-            placeholder="password"
-            autocomplete="new-password"
-            required
-          />
           <button type="submit">save</button>
         </form>
         <div class="seg">
@@ -1312,8 +1518,8 @@
         </div>
         <div class="hint" id="wpe-msg">
           Untick a market to leave it out. Tabs open in the background and are
-          grouped next to this one. The password is kept unencrypted in this
-          Chrome profile — the shared editor account only.
+          grouped next to this one. A market you aren't logged in on asks for a
+          code first, one market at a time.
         </div>
       </div>
     </details>

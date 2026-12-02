@@ -125,14 +125,19 @@ a ⚙️ menu for the simple on/off settings:
   which a script that first reads the switch from storage loses. Takes
   effect from the next page load; switching off leaves a flag already
   set, which the next onboarding visit consumes.
+- **Login codes from Gmail** (switch in the ⚙️ menu) — OFF by default.
+  On, Localhost Accounts and WP Editor read a login's emailed code from
+  your Gmail (read-only, through the Gmail API) instead of asking you to
+  type it. See [Login codes](#login-codes).
 - **Localhost Accounts** — optional: hidden until you tick it under
   Optional cards in ⚙️. Signs
-  the MCR dev server on `localhost` in as a staging test account. Save accounts (email + password) in the card, pick
-  a region from the dropdown, click an account: the extension logs in fresh through
-  `POST /api/sessions` on `test-<region>.buynship.com`, copies the session
+  the MCR dev server on `localhost` in as a staging test account. Save accounts in the card — an email, plus a
+  password if it is a `bns_customer` account (tick "it has a password") — pick
+  a region from the dropdown, click an account: the extension logs it in
+  on `test-<region>.buynship.com` (see [Login codes](#login-codes): ⚡ rows
+  sign in at once, ✉ rows mail a code first), copies the session
   cookies onto `localhost` (dropping the previous account's
-  `tokenBuyforyou_*` / `tokenGameEngine_*`) and reloads — so a saved
-  account never goes stale. Changing the region keeps the account;
+  `tokenBuyforyou_*` / `tokenGameEngine_*`) and reloads. Changing the region keeps the account;
   "sign out of localhost" drops it. It also sets a `bns_dev_settings`
   cookie, a JSON object that bns-web-member merges over its local stage
   settings so localhost behaves as that region's site: `current_country`,
@@ -148,24 +153,26 @@ a ⚙️ menu for the simple on/off settings:
   staging login is left as it was: the login has to pass through the
   browser's cookie jar (`fetch` can't read `Set-Cookie`), so the card
   snapshots that staging site's session cookies first and restores them
-  after. Passwords sit unencrypted in `chrome.storage.local` — staging
-  test accounts only. Locked on every tab but `localhost`. No
+  after. Passwords and kept logins sit unencrypted in
+  `chrome.storage.local` — test accounts only. Locked on every tab but `localhost`. No
   toggle — an action, like the Market Switcher.
 - **WP Editor** — hidden until ticked under Optional cards in ⚙️.
   On a staging or
   production storefront page, opens the WordPress editor for that page on
   every selected market: pick the environment (defaults to the tab's),
   untick markets to leave them out (remembered), then "Edit this page
-  on N markets". The button stays disabled until the shared WordPress
-  editor account is saved in the card (email + password, kept unencrypted
-  in `chrome.storage.local` like the Localhost Accounts passwords — the
-  shared editor account only; saving again replaces it, ✕ forgets it).
+  on N markets". The button stays disabled until your WordPress
+  editor account's email is saved in the card (saving again replaces it,
+  ✕ forgets it).
   `bg.js` (`editOnMarkets`) first logs in as that account on each market
-  whose `wordpress_logged_in_*` cookie isn't the editor's (the storefront
-  login, with the staging Basic Auth header even when the Basic Auth card
+  whose `wordpress_logged_in_*` cookie isn't the editor's (the storefront's
+  emailed-code login, see [Login codes](#login-codes), one market at a
+  time — each asks for its own code, and the first one you cancel or
+  leave unanswered cancels the markets still waiting — with the staging
+  Basic Auth header even when the Basic Auth card
   is off). That replaces whoever the market was logged in as, with no
   restore: the editor stays logged in while you edit. Each market's
-  WordPress gives the shared account its own username, so each market's
+  WordPress gives the account its own username, so each market's
   is learned from its login cookie after its first login and saved with
   the account; later runs skip markets already logged in as the editor. It then fetches the page on each market
   with `?format=json` and takes the "Edit Page" link from the WordPress
@@ -283,6 +290,65 @@ secret `SLACK_BOT_TOKEN`, the channel ID as the repo variable
 `SLACK_CHANNEL_ID`, and the bot invited to the channel
 (`/invite @<app name>`) — without the invite the upload fails with
 `not_in_channel`.
+
+## Login codes
+
+Staging and production take a password only from `bns_customer`
+accounts. Every other account logs in with a 6-digit code mailed to it,
+so that is what Localhost Accounts (accounts saved without a password)
+and WP Editor do:
+
+- A login that needs a code turns the popup into a **code screen** and
+  puts a "code" badge on the toolbar icon. Fetch the code from your
+  mail — the popup closes when you click away, and reopening it over any
+  tab brings the code screen back — and type or paste it: it is sent at
+  the sixth digit. It waits 3 minutes; a refused code just asks again.
+- Or let the extension read it: turn on **Login codes from Gmail** in
+  ⚙️ (or click "read it from Gmail for me" on the code screen), pick
+  your company account in Google's sign-in window and allow it. The code
+  is then read from that account's Gmail — the row shows which — and
+  nothing needs typing. Off by default, and switching it off revokes the
+  access.
+- Either way a login is kept: the next click on that account and market
+  signs in at once until the server ends the session (about 30 days).
+
+For the Gmail switch, the account's mail has to reach that mailbox and be
+addressed to the account itself (your address or a `+alias` of it): the
+extension asks Gmail, read-only, for mail sent to the address that is
+logging in, and takes the 6 digits from the newest one that arrived
+after the login asked. It needs a company Google account — Google
+refuses any other in its window. Nothing is sent anywhere but the market
+being logged in to.
+
+### Gmail API client (once, by whoever maintains the extension)
+
+The switch signs in through one Google Cloud OAuth client, whose id is
+`GMAIL_CLIENT` in `bg.js`. To create it, signed in to
+[console.cloud.google.com](https://console.cloud.google.com) with a
+company account:
+
+1. Create a project under the company's organization (the project
+   picker → **New project**).
+2. **APIs & Services → Library** → Gmail API → **Enable**.
+3. **Google Auth platform → Get started**: an app name, your email as
+   support and contact, and **Audience: Internal** (company accounts
+   only; this is what lets it read Gmail without Google's app review).
+4. **Google Auth platform → Clients → Create client**: application type
+   **Web application**, and under **Authorized redirect URIs** exactly
+   `https://onbceafgclechafbbpldogjjfkbjokon.chromiumapp.org/` — the
+   extension's ID (fixed by the manifest `key`; check it against
+   `chrome://extensions`), with the slash at the end. Nothing under
+   Authorized JavaScript origins.
+5. Put the client ID it shows (`….apps.googleusercontent.com`) in
+   `bg.js` → `GMAIL_CLIENT` and reload the extension. It is not a
+   secret: it ships to everyone in the code. The client secret Google
+   shows beside it is not used; leave it out.
+
+Google's window says what is wrong when it refuses: `redirect_uri_mismatch`
+is step 4's address not matching to the letter, and "access blocked" on a
+company account is the Google Workspace admin limiting which apps may
+reach Gmail — the admin then has to trust this client ID in the Admin
+console's API controls.
 
 ## Configure
 
@@ -410,14 +476,28 @@ forwards it to a production host, or (b) the request carries its own
   bns-web-member's majors): the card opens the panel on a pick, the list
   is exactly what the page rendered and follows a dialog and a route
   change, a pick tells three identical buttons apart, and closing leaves nothing behind.
-- `npm run test:wp-editor` with `BNS_TEST_EDITOR_EMAIL` and
-  `BNS_TEST_EDITOR_PASSWORD` set (`node test_wp_editor.e2e.js`; kept out of `test:e2e`
-  because it hits real staging as the shared editor account) — the WP
+- `node test_login_code.e2e.js` (also run by `npm run test:e2e`) — the
+  login behind Localhost Accounts and WP Editor, over an incognito
+  localhost tab, with staging's API and the Gmail API stubbed: an account
+  without a password turns the popup into the code screen, which is
+  still there after closing and reopening; a refused code keeps waiting
+  and the right one signs localhost in; with the Gmail switch on the
+  code is read, not typed; a kept login is reused without a code, and
+  one the server no longer takes mails a new one; a password logs in
+  without a code, and a refused password says why.
+- `npm run test:accounts` with `BNS_TEST_EMAIL` and `BNS_TEST_PASSWORD`
+  set to a `bns_customer` staging account (`node test_accounts.e2e.js`;
+  kept out of `test:e2e` because it hits real staging) — Localhost
+  Accounts over an incognito localhost tab.
+- `npm run test:wp-editor` with `BNS_TEST_EDITOR_EMAIL` set
+  (`node test_wp_editor.e2e.js`; kept out of `test:e2e`
+  because it hits real staging as your editor account, and asks in the
+  terminal for the login code mailed to it) — the WP
   Editor card is locked over an incognito staging tab; a batch logs in as
-  the editor on each selected market and opens one grouped editor tab per
-  page (hk twice, none for a deselected market); a second run doesn't log
+  the editor on the selected market (hk — one code) and opens one grouped
+  editor tab per page (hk twice, none for a deselected market); a second run doesn't log
   in again (login cookies unchanged); a path that exists nowhere reports
-  "no page"; with the source tab closed mid-batch the editor still opens.
+  "no page"; with the source tab closed mid-batch the editors still open.
 
 The browser tests use the repo's Playwright dev dependency: needs
 Node ≥ 22, setup once with `npm install && npx playwright install chromium`.
@@ -429,6 +509,12 @@ logs `INJECTED` / `excluded` for every matched request. If an API only
 fails while the icon shows the green dot, toggle OFF to confirm, then
 check the log.
 (This log only works for unpacked extensions.)
+
+The same console says why **Login codes from Gmail** hasn't found a
+code, in lines starting `[login code]`: how many new emails to the
+account Gmail has, how many hold a 6-digit code and how many of those
+the server refused — or Google's own error. Counts only, never a subject
+or a code.
 
 ## Icons
 

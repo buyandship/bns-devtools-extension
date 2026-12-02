@@ -1,6 +1,7 @@
 // Guards the popup's contrast tokens: renders popup.html in both colour
-// schemes, forces every card through live / off / locked, and
-// fails any text under WCAG AA (4.5:1) against what actually paints.
+// schemes, forces every card through live / off / locked, then shows the
+// code screen that replaces them, and fails any text under WCAG AA (4.5:1)
+// against what actually paints.
 //
 // Token maths alone is not enough here — the cards stack translucent fills
 // over translucent heroes and .na/.off multiply their opacities, so the
@@ -23,7 +24,8 @@ const BRAND = "rgb(249, 115, 22)";
 
 // enough of chrome.* for popup.js to reach the end of its init; the card
 // states themselves are forced below rather than coaxed out of the stub
-const stub = ({ scheme, rules }) => {
+const stub = ({ scheme, rules, wait }) => {
+  const events = { addListener() {}, removeListener() {} };
   const store = {
     theme: scheme,
     eventConsole: true,
@@ -31,6 +33,8 @@ const stub = ({ scheme, rules }) => {
     // a saved account, so the Localhost Accounts rows render and get measured
     // (the card itself is optional, ticked in the settings menu)
     accounts: [{ email: "qa@example.com", password: "x" }],
+    // the ⚙️ Gmail switch on, so its sub-line (the mailbox) is measured
+    gmailOn: "qa@example.com",
     showAccounts: true,
     showWpe: true,
     showLangkey: true,
@@ -72,12 +76,19 @@ const stub = ({ scheme, rules }) => {
       get: async () => ({ value: "7" }),
       set: async () => {},
       remove: async () => {},
+      onChanged: events,
     },
     storage: {
       local: { get, set: async (o) => Object.assign(store, o) },
       // initWpEditor reads its last report here; without it the card's
-      // init throws and its checkboxes and links go unmeasured
-      session: { get: async () => ({}), remove: async () => {} },
+      // init throws and its checkboxes and links go unmeasured. loginWait:
+      // a login waiting for its code, which turns the popup into the code
+      // screen (initCode)
+      session: {
+        get: async () => (wait ? { loginWait: wait } : {}),
+        remove: async () => {},
+      },
+      onChanged: events,
     },
   };
 };
@@ -150,10 +161,21 @@ const probe = (args) => {
   return out;
 };
 
+// the code screen replaces the cards: a refused code with what the user can
+// do next, and the Gmail switch reading for them
+const WAIT = {
+  email: "qa@example.com",
+  host: "test-hk.buynship.com",
+  step: 2,
+  of: 3,
+};
 const STATES = [
   ["live", []],
   ["off", ["off"]],
   ["locked", ["na"]],
+  ["code", [], { ...WAIT, wrong: true }],
+  ["code gmail", [], { ...WAIT, gmail: "qa@example.com" }],
+  ["code gmail error", [], { ...WAIT, gmailError: "Gmail: login_required" }],
 ];
 
 (async () => {
@@ -161,12 +183,16 @@ const STATES = [
   const failures = [];
 
   for (const scheme of ["dark", "light"]) {
-    for (const [name, classes] of STATES) {
+    for (const [name, classes, wait] of STATES) {
       const page = await browser.newPage({
         colorScheme: scheme,
         viewport: { width: 400, height: 900 },
       });
-      await page.addInitScript(stub, { scheme, rules: RULES });
+      await page.addInitScript(stub, {
+        scheme,
+        rules: RULES,
+        wait: wait && { ...wait, until: Date.now() + 170_000 },
+      });
       await page.goto(POPUP);
       await page.waitForFunction(
         () => !document.body.classList.contains("preload"),

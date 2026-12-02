@@ -387,9 +387,12 @@ async function initMarkets() {
 }
 
 // --- Localhost Accounts: sign localhost (MCR dev server) in as a staging account ---
-// No saved sessions: every click logs in fresh through the storefront's
-// POST /api/sessions on test-<region>.buynship.com, so an account never
-// goes stale. fetch can't read Set-Cookie, so the session is picked up from
+// A click logs the account in on test-<region>.buynship.com (bg.js
+// storefrontLogin): with the session saved from its last login there if the
+// server still takes it, else its password (a bns_customer account, saved
+// with one) or a code mailed to it (any other — the code screen, initCode,
+// asks for it). Each row says which a click will be: ⚡ at once, ✉ a code
+// first. fetch can't read Set-Cookie, so the session is picked up from
 // this profile's staging jar and copied onto localhost — the
 // scripts/derive-local-auth.mjs trick from bns-web-member, live. The
 // profile's own staging login is snapshotted first and put back after, so
@@ -407,12 +410,14 @@ async function initAccounts() {
   const DEFAULT_REGION = "hk";
   const HINT = $("#acct-msg").textContent;
 
-  const [{ accounts: saved }, rules] = await Promise.all([
-    chrome.storage.local.get({ accounts: [] }),
+  const [{ accounts: saved, sessions: kept }, rules] = await Promise.all([
+    // sessions: email → host → the login bg.js kept (saveSession)
+    chrome.storage.local.get({ accounts: [], sessions: {} }),
     fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
     siteReady,
   ]);
   let accounts = saved;
+  let sessions = kept;
   // the staging gate's credentials: rule 4 is the test-* scope
   // (authRuleFor in site-scope.js). Sent explicitly so login works even
   // with the Basic Auth card switched off
@@ -488,7 +493,17 @@ async function initAccounts() {
         row.className = "acct-row";
         const use = document.createElement("button");
         use.className = "use";
-        use.textContent = a.email;
+        // what the click costs, on the region picked
+        const kept = sessions[a.email]?.[`test-${state.region}.buynship.com`];
+        const glyph = document.createElement("span");
+        glyph.className = "glyph";
+        glyph.textContent = a.password || kept ? "⚡" : "✉";
+        use.title = a.password
+          ? "Signs in at once: password"
+          : kept
+            ? "Signs in at once: logged in within the last 30 days"
+            : "Mails a code to the account first";
+        use.append(glyph, a.email);
         use.classList.toggle("on", a.email === state.email);
         use.onclick = () => apply(() => [a, state.region]);
         const del = document.createElement("button");
@@ -497,7 +512,8 @@ async function initAccounts() {
         del.title = `Forget ${a.email}`;
         del.onclick = async () => {
           accounts = accounts.filter((x) => x !== a);
-          await chrome.storage.local.set({ accounts });
+          delete sessions[a.email]; // its kept logins go with it
+          await chrome.storage.local.set({ accounts, sessions });
           render();
         };
         row.append(use, del);
@@ -522,29 +538,73 @@ async function initAccounts() {
     apply(() => [accounts.find((a) => a.email === state.email) ?? null, code]);
   };
   $("#acct-out").onclick = () => apply(() => [null, state.region]);
+  // an account's kind is whether it has a password: bns_customer accounts
+  // log in with theirs, every other type by emailed code
+  const showPass = () => {
+    $("#acct-pwrow").hidden = !$("#acct-haspw").checked;
+    $("#acct-pass").required = $("#acct-haspw").checked;
+  };
+  $("#acct-haspw").onchange = showPass;
   $("#acct-add").onsubmit = async (e) => {
     e.preventDefault();
     const email = $("#acct-email").value.trim();
-    // re-adding an email replaces its password
+    // re-adding an email replaces it: how a password is added or dropped
     accounts = [
       ...accounts.filter((a) => a.email !== email),
-      { email, password: $("#acct-pass").value },
+      $("#acct-haspw").checked
+        ? { email, password: $("#acct-pass").value }
+        : { email },
     ];
     await chrome.storage.local.set({ accounts });
     e.target.reset();
+    showPass();
     render();
   };
+
+  // a switch this popup didn't send still ends on this card: a login that
+  // waited for its code is mostly answered in a popup reopened since.
+  // bns_dev_account is the last cookie switchAccount writes
+  chrome.cookies.onChanged.addListener(async ({ cookie }) => {
+    if (
+      cookie.name !== "bns_dev_account" ||
+      cookie.domain !== "localhost" ||
+      cookie.storeId !== storeId
+    )
+      return;
+    state = await current();
+    render();
+  });
+  // A switch that failed on this cookie store, kept by bg.js for whichever
+  // popup is open when it ends. Shown once
+  const FAIL = `acctFail:${storeId}`;
+  async function failure() {
+    const { [FAIL]: error } = await chrome.storage.session.get(FAIL);
+    if (!SITE.isLocal || !error) return;
+    await chrome.storage.session.remove(FAIL);
+    render();
+    msg(`⚠ ${error}`, true);
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    // the kept logins change under an open popup — bg.js keeps one after a
+    // login, forgets one the server refuses — and each row's ⚡ follows
+    if (area === "local" && changes.sessions) {
+      sessions = changes.sessions.newValue ?? {};
+      if (SITE.isLocal) render(); // a locked card's rows stay disabled
+    }
+    if (area === "session" && changes[FAIL]?.newValue) failure();
+  });
 
   // rows first: lockCard only disables the controls that exist
   render();
   if (!SITE.isLocal) lockCard($("#acct"));
+  await failure();
 }
 
 // --- WP Editor: open this page's WordPress editor on every market ---
 // The batch (log in as the saved editor where needed, fetch each market's
 // page, find the admin bar's Edit link, open and group the editors) runs in
 // bg.js editOnMarkets, so it finishes if the popup closes (any click
-// away). The editor account is saved like Localhost Accounts' (plaintext,
+// away). The editor account is saved like Localhost Accounts' (an email in
 // chrome.storage.local), but one, not a list: saving replaces it. bg.js
 // adds its WordPress usernames (one per market host) as logins learn them.
 // An action like the Market Switcher: no toggle, absent from renderHero.
@@ -552,13 +612,18 @@ async function initAccounts() {
 // grid — see .region in popup.html.
 async function initWpEditor() {
   const [{ wpeExcluded, wpeAccount }, kept, rules] = await Promise.all([
-    // deselected market codes; { email, password, usernames? } or null
+    // deselected market codes; { email, usernames? } or null
     chrome.storage.local.get({ wpeExcluded: [], wpeAccount: null }),
     // this tab's last report, kept by bg.js (the key needs SITE.tabId)
     siteReady.then(() => chrome.storage.session.get(wpeReportKey(SITE.tabId))),
     fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
   ]);
   const wpeReport = kept[wpeReportKey(SITE.tabId)];
+  // saved before the code login: no editor account takes a password now
+  if (wpeAccount?.password) {
+    delete wpeAccount.password;
+    await chrome.storage.local.set({ wpeAccount });
+  }
   // the staging gate's header, as initAccounts sends it (rule 4)
   const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
   // incognito is locked: the editors would open in the regular profile's jar
@@ -569,6 +634,13 @@ async function initWpEditor() {
   let running = false;
   const selected = () =>
     MARKETS.map(([c]) => c).filter((c) => !excluded.includes(c));
+
+  // the logins bg.js kept for an account go with it
+  const forget = async (email) => {
+    const { sessions = {} } = await chrome.storage.local.get("sessions");
+    delete sessions[email];
+    await chrome.storage.local.set({ sessions });
+  };
 
   function render() {
     for (const b of $("#wpe-env").children)
@@ -595,6 +667,7 @@ async function initWpEditor() {
       del.title = `Forget ${account.email}`;
       del.disabled = !live;
       del.onclick = async () => {
+        await forget(account.email);
         account = null;
         await chrome.storage.local.remove("wpeAccount");
         render();
@@ -684,10 +757,10 @@ async function initWpEditor() {
   }
   $("#wpe-add").onsubmit = async (e) => {
     e.preventDefault();
-    account = {
-      email: $("#wpe-email").value.trim(),
-      password: $("#wpe-pass").value,
-    };
+    const email = $("#wpe-email").value.trim();
+    // saved over another account: that one is forgotten like a removed one
+    if (account && account.email !== email) await forget(account.email);
+    account = { email };
     await chrome.storage.local.set({ wpeAccount: account });
     e.target.reset();
     render();
@@ -735,7 +808,170 @@ async function initWpEditor() {
 
   render();
   if (live && wpeReport) showReport(wpeReport);
+  // and a batch that ends while this popup is open, whichever popup sent
+  // it: its logins' codes are mostly typed in one reopened since
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const report = changes[wpeReportKey(SITE.tabId)]?.newValue;
+    if (live && area === "session" && report) showReport(report);
+  });
   if (!live) lockCard($("#wpe"));
+}
+
+// --- The code screen: a login waiting for its emailed code -----------------
+// Staging and production take a password only from bns_customer accounts;
+// every other login is mailed a 6-digit code (bg.js storefrontLogin). While
+// one waits, bg.js keeps chrome.storage.session loginWait and this takes the
+// popup over with one field — whatever tab it is opened over, since the
+// popup closes on the way to the mail and is mostly reopened there. A typed
+// code (or a paste holding one) goes to bg.js at the sixth digit; with the
+// ⚙️ Gmail switch on, bg.js reads the code itself and this only says so.
+async function initCode() {
+  const input = $("#code-in");
+  let wait = (await chrome.storage.session.get("loginWait")).loginWait ?? null;
+  let folded = false; // "back to the tools": a strip instead of the screen
+  let sent = false; // a typed code is with bg.js, no verdict yet
+
+  const left = () => {
+    const s = Math.max(0, Math.round((wait.until - Date.now()) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+  const link = (text, onclick) =>
+    Object.assign(document.createElement("button"), {
+      className: "link",
+      textContent: text,
+      onclick,
+    });
+  const note = (text, className) =>
+    Object.assign(document.createElement("span"), {
+      className,
+      textContent: text,
+    });
+  // the ⚙️ switch, turned on from here: Google's sign-in window, and
+  // bg.js's next look at Gmail finds the code
+  const askGmail = () =>
+    chrome.runtime.sendMessage({ gmailSwitch: true }).catch(() => {});
+
+  function render() {
+    // bg.js gives up at wait.until; a wait still here after that is stale
+    const live = !!wait && wait.until > Date.now();
+    document.body.classList.toggle("coding", live && !folded);
+    $("#code").hidden = !live || folded;
+    $("#code-strip").hidden = !live || !folded;
+    if (!live) return;
+    $("#code-strip-t").textContent = `⏳ waiting for a code · ${wait.email}`;
+    $("#code-email").textContent = wait.email;
+    // one of a WP Editor batch's markets, or a Localhost Accounts switch
+    $("#code-where").textContent = wait.of
+      ? `${wait.host} · market ${wait.step} of ${wait.of}`
+      : `${wait.host} · Localhost Accounts`;
+    $("#code-dots").textContent =
+      wait.of > 1
+        ? "●".repeat(wait.step) + "○".repeat(wait.of - wait.step)
+        : "";
+    $("#code-left").textContent = left();
+    input.disabled = sent;
+    input.placeholder = wait.gmail ? "or type it" : "6-digit code";
+    input.classList.toggle("wrong", !!wait.wrong && !sent);
+
+    // the line under the field: what is happening, or what you can do
+    const msg = [];
+    if (sent) msg.push("checking…");
+    else {
+      if (wait.wrong)
+        msg.push(note("That code was refused. Use the newest email.", "err"));
+      if (wait.gmail) msg.push(note(`reading ${wait.gmail}…`, "reading"));
+      else if (wait.gmailError)
+        msg.push(
+          note(`${wait.gmailError}. Type the code.`, "err"),
+          // mostly it is the Google sign-in that has run out
+          link("sign in to Google again", askGmail),
+        );
+      else {
+        const mail = Object.assign(document.createElement("a"), {
+          className: "link",
+          textContent: "open Gmail ↗",
+          target: "_blank",
+          href: `${GMAIL}mail/#search/${encodeURIComponent(`to:(${wait.email}) newer_than:1d`)}`,
+        });
+        // the ⚙️ switch, offered where it's wanted
+        msg.push(mail, link("read it from Gmail for me", askGmail));
+      }
+    }
+    $("#code-msg").replaceChildren(...msg);
+    if (!folded && !sent) input.focus();
+  }
+
+  input.oninput = () => {
+    // a paste of the email's whole sentence works: its 6 digits in a row
+    const digits = input.value.replace(/\D/g, "");
+    const code =
+      input.value.match(/(?<!\d)\d{6}(?!\d)/)?.[0] ??
+      (digits.length >= 6 ? digits.slice(0, 6) : null);
+    if (!code) return;
+    sent = true;
+    render();
+    chrome.runtime.sendMessage({ loginCode: code }).catch(() => {});
+  };
+  $("#code-cancel").onclick = () =>
+    chrome.runtime.sendMessage({ loginCode: null }).catch(() => {});
+  $("#code-hide").onclick = () => {
+    folded = true;
+    render();
+  };
+  $("#code-show").onclick = () => {
+    folded = false;
+    render();
+  };
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "session" || !changes.loginWait) return;
+    // any change after a typed code is its verdict: refused (wrong), the
+    // next market's turn, or gone — logged in
+    const next = changes.loginWait.newValue ?? null;
+    if (sent || next?.host !== wait?.host) input.value = "";
+    sent = false;
+    wait = next;
+    render();
+  });
+  setInterval(() => {
+    if (!wait) return;
+    if (wait.until <= Date.now()) return render();
+    $("#code-left").textContent = left();
+  }, 1000);
+  render();
+}
+
+// --- ⚙️ Login codes from Gmail ----------------------------------------------
+// chrome.storage.local gmailOn is the switch: the address of the mailbox
+// bg.js reads through the Gmail API, there once Google's consent is given.
+// The switch asks bg.js (gmailSwitch) — on opens Google's consent window,
+// which closes this popup, so the row is drawn from storage on every open;
+// off revokes the grant. Why it couldn't be turned on (consent refused, an
+// account outside the company) waits in chrome.storage.session gmailFail.
+async function initGmail() {
+  const sw = $("#set-gmail");
+  const sub = $("#gmail-s");
+  async function render() {
+    const [{ gmailOn }, { gmailFail, gmailAsking }] = await Promise.all([
+      chrome.storage.local.get("gmailOn"),
+      chrome.storage.session.get(["gmailFail", "gmailAsking"]),
+    ]);
+    sw.checked = !!gmailOn || !!gmailAsking;
+    sub.classList.toggle("err", !gmailOn && !gmailAsking && !!gmailFail);
+    sub.textContent =
+      gmailOn ??
+      (gmailAsking
+        ? "waiting for Google · finish its sign-in window"
+        : gmailFail
+          ? `⚠ ${gmailFail}`
+          : "off · you type each code");
+  }
+  // bg.js's answer comes back as a storage change, here or in the next popup
+  sw.onchange = () =>
+    chrome.runtime.sendMessage({ gmailSwitch: sw.checked }).catch(() => {});
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.gmailOn || changes.gmailFail || changes.gmailAsking) render();
+  });
+  await render();
 }
 
 // --- Langkey Finder: the i18n key behind text on a member-centre page ----
@@ -1369,6 +1605,8 @@ Promise.allSettled([
   initShipments(),
   initTheme(),
   initSettings(),
+  initGmail(),
+  initCode(),
   initCards(),
 ]).then((results) => {
   // allSettled absorbs rejections; surface them or a broken init is silent

@@ -39,8 +39,14 @@ for its area.
   in `manifest.json`), the Onboarding flag (`onboarding.js`,
   `syncOnboarding`) → `docs/design/settings-menu.md`.
 - Localhost Accounts (`switchAccount` / `regionSettings` in `bg.js`,
-  `SESSION_COOKIE`, the `bns_dev_settings` cookie) →
-  `docs/design/localhost-accounts.md`.
+  `SESSION_COOKIE`, the `bns_dev_settings` cookie), and the login both
+  login cards share — kept session, password or emailed code
+  (`storefrontLogin` / `emailedCode` / `mailIds` in `bg.js`, `mailCode`
+  in `site-scope.js`, `test_login_code.e2e.js`) →
+  `docs/design/localhost-accounts.md`. Its code screen (`initCode` in
+  `popup.js`) → `docs/design/popup.md`; the ⚙️ Gmail switch (`initGmail`,
+  `gmailSwitch` / `gmailToken` / `GMAIL_CLIENT` in `bg.js`) →
+  `docs/design/settings-menu.md`.
 - WP Editor (`editOnMarkets` and `wpe*` in `bg.js`, `popup.js`,
   `site-scope.js`) → `docs/design/wp-editor.md`.
 - Langkey Finder (`langkey*.js`, `toggleLangkey` / `langkeyCommand` in

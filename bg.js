@@ -186,35 +186,400 @@ const sessionCookies = async (host) =>
 // the profile signed in as the test account. Also bounds reading the body
 const deadline = () => AbortSignal.timeout(20_000);
 
-// Storefront login on any market host — staging test-<market> or the
-// production storefront; POST /api/sessions exists on both. basic is the
-// staging Basic Auth header, left out on production. Returns the host's
-// session cookies after the login; whether they stay in the jar is the
-// caller's call (accountLogin() below puts the profile's own back).
-async function storefrontLogin({ host, email, password, basic }) {
-  const res = await fetch(`https://${host}/api/sessions`, {
-    method: "POST",
-    signal: deadline(),
-    // must land in the jar: fetch hides Set-Cookie, so the jar is the
-    // only place the session can be read from
-    credentials: "include",
-    headers: {
-      ...(basic && { Authorization: basic }),
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      "Accept-Language": "en",
+// Codes this worker has tried: one the server refused is not offered again.
+// ponytail: in memory; a worker restart forgets them, at worst one refused
+// code is tried twice
+const usedCodes = new Set();
+
+// --- "Login codes from Gmail" (the ⚙️ switch): the Gmail API ---------------
+// chrome.storage.local gmailOn is the switch: the address of the mailbox
+// being read, set once its owner has signed in to Google for it
+// (gmailSwitch), absent while off.
+const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
+// The OAuth client: a "Web application" client of the team's Google Cloud
+// project, with chrome.identity.getRedirectURL() as its redirect URI
+// (README → Gmail API client). Not a secret.
+const GMAIL_CLIENT =
+  "398512648351-3v7hnaa80obg04fjiajbrjs33r0ru786.apps.googleusercontent.com";
+
+// Google's sign-in window is open (gmailSwitch): no silent ask runs beside
+// it, and a look at Gmail meanwhile fails saying so
+let signingIn = false;
+
+// A read-only Gmail token. interactive: Google's own sign-in window, where
+// the user picks the account. Otherwise the token kept from the last
+// sign-in while it lasts (an hour; chrome.storage.session gmailToken), then
+// a new one asked without a window, for the account that was picked —
+// Google gives it as long as that account is still signed in.
+// Not chrome.identity.getAuthToken: it answers for the account Chrome
+// itself is signed in to, and its interactive call never came back
+// (docs/design/settings-menu.md).
+async function gmailToken(interactive = false) {
+  let hint;
+  if (!interactive) {
+    const { gmailToken: kept } = await chrome.storage.session.get("gmailToken");
+    if (kept?.until > Date.now()) return kept.token;
+    if (signingIn) throw new Error("waiting for Google's sign-in");
+    hint = (await chrome.storage.local.get("gmailOn")).gmailOn;
+  }
+  const state = crypto.randomUUID();
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams(
+    {
+      client_id: GMAIL_CLIENT,
+      redirect_uri: chrome.identity.getRedirectURL(),
+      response_type: "token",
+      scope: "https://www.googleapis.com/auth/gmail.readonly",
+      state,
+      ...(interactive
+        ? { prompt: "select_account" }
+        : { prompt: "none", ...(hint && { login_hint: hint }) }),
     },
-    body: JSON.stringify({ provider: "basic", email, password }),
+  )}`;
+  const back = await chrome.identity.launchWebAuthFlow({ url, interactive });
+  // Google answers in the fragment: access_token and expires_in, or error
+  const got = new URLSearchParams(new URL(back).hash.slice(1));
+  const token = got.get("access_token");
+  if (!token || got.get("state") !== state)
+    throw new Error(got.get("error") ?? "no token from Google");
+  await chrome.storage.session.set({
+    gmailToken: {
+      token,
+      until: Date.now() + (Number(got.get("expires_in")) - 60) * 1000,
+    },
   });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(
-      `${host}: ${body.message ?? body.error?.message ?? `HTTP ${res.status}`}`,
-    );
+  return token;
+}
+
+// GET on the Gmail API as that account. Throws Google's own message
+async function gmail(path, retried) {
+  const token = await gmailToken();
+  const res = await fetch(GMAIL_API + path, {
+    signal: deadline(),
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401 && !retried) {
+    // the kept token was ended early: drop it and ask once more
+    await chrome.storage.session.remove("gmailToken");
+    return gmail(path, true);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error?.message ?? `HTTP ${res.status}`);
+  return json;
+}
+
+// The ids of the mail sent to `email` in the last day. By recipient, so one
+// account's login never takes another's code, and message by message: a
+// code email left unread doesn't stand in for the next one (Gmail's inbox
+// feed, tried first, lists conversations — docs/design/localhost-accounts.md)
+const mailIds = async (email) =>
+  (
+    (
+      await gmail(
+        `/messages?maxResults=20&q=${encodeURIComponent(`to:${email} newer_than:1d`)}`,
+      )
+    ).messages ?? []
+  ).map((m) => m.id);
+
+// The ⚙️ switch, sent by the popup (which Google's sign-in window closes).
+// On: the sign-in window, then whose mailbox was granted. Off: the grant is
+// revoked at Google, not only forgotten here — a grant left standing would
+// hand out the next token without asking. A failure is kept for the row in
+// chrome.storage.session gmailFail: the popup that asked is usually gone.
+// gmailAsking, there too, is the row's "waiting for Google".
+async function gmailSwitch(on) {
+  await chrome.storage.session.remove("gmailFail");
+  if (on) {
+    await chrome.storage.session.set({ gmailAsking: true });
+    console.log("[gmail switch] opening Google's sign-in window…");
+    // ponytail: an extension call every 20s, in case a sign-in that takes
+    // its time (a second factor) would outlast an idle service worker
+    const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+    try {
+      signingIn = true;
+      await gmailToken(true).finally(() => (signingIn = false));
+      const { emailAddress } = await gmail("/profile");
+      await chrome.storage.local.set({ gmailOn: emailAddress });
+      console.log("[gmail switch] on:", emailAddress);
+    } catch (e) {
+      console.log("[gmail switch] failed:", e.message);
+      throw e;
+    } finally {
+      clearInterval(awake);
+      await chrome.storage.session.remove("gmailAsking");
+    }
+    return;
+  }
+  const token = await gmailToken().catch(() => null);
+  await chrome.storage.local.remove("gmailOn");
+  await chrome.storage.session.remove("gmailToken");
+  if (!token) return;
+  // the revoke endpoint sends no CORS headers: a form post, its answer unread
+  await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    mode: "no-cors",
+    body: new URLSearchParams({ token }),
+  }).catch(() => {});
+}
+
+// The login now waiting for its emailed code — one at a time, the job queue
+// sees to that. chrome.storage.session loginWait is what the popup's code
+// screen shows (initCode in popup.js): { email, host, until, wrong?, tries?,
+// step?, of?, gmail? | gmailError? }. `answer` is how that screen reaches
+// the wait: a typed code, or null to cancel. Both live with this worker, so
+// a restart leaves no wait behind (see the cleanup under the message
+// handler).
+let answer = null;
+
+// One code for the waiting login: typed in the popup, or read from Gmail
+// when the switch is on — whichever comes first. Resolves { code, typed };
+// throws when cancelled or when wait.until passes. The code from Gmail is
+// in the newest email to wait.email that wasn't there before the login
+// asked: `before` is the ids that were, or null when the switch was off
+// then (turned on from the code screen) — the email's arrival time against
+// `since` decides instead.
+// ponytail: Gmail is asked every 3s; push needs a Pub/Sub topic. Each
+// round's extension API call also keeps the worker alive
+async function emailedCode(wait, since, before) {
+  let typed; // { code } once the popup answers
+  let wake;
+  answer = (code) => {
+    typed = { code };
+    wake?.();
+  };
+  const mail = new Map(); // message id → { code, at }, read once each
+  // null: the switch is off. Else { code? }, with what was found for the log
+  const look = async (owner) => {
+    const ids = (await mailIds(wait.email)).filter((id) => !before?.has(id));
+    for (const id of ids)
+      if (!mail.has(id)) {
+        const m = await gmail(`/messages/${id}?fields=snippet,internalDate`);
+        mail.set(id, {
+          code: mailCode(m.snippet ?? ""),
+          at: Number(m.internalDate),
+        });
+      }
+    const fresh = ids
+      .map((id) => mail.get(id))
+      .filter((m) => before || m.at >= since);
+    const usable = fresh
+      .filter((m) => m.code && !usedCodes.has(m.code))
+      .sort((a, b) => b.at - a.at);
+    return {
+      code: usable[0]?.code,
+      // counts only, never a subject or a code
+      log: `${owner}: ${fresh.length} new email(s) to ${wait.email}, ${fresh.filter((m) => m.code).length} with a code, ${fresh.filter((m) => usedCodes.has(m.code)).length} of them refused`,
+    };
+  };
+  // the wait as the popup shows it, written when it changes
+  let shown;
+  const show = async (extra) => {
+    const state = JSON.stringify({ ...wait, ...extra });
+    if (state !== shown)
+      await chrome.storage.session.set({ loginWait: JSON.parse(state) });
+    shown = state;
+  };
+  // the code never came: cancelled, or the wait ran out. editOnMarkets
+  // tells these from a login that failed (the error's cause.noCode)
+  const noCode = (text) => Object.assign(new Error(text), { noCode: true });
+  try {
+    for (let logged; ;) {
+      if (typed) {
+        if (!typed.code) throw noCode("login cancelled");
+        return { code: typed.code, typed: true };
+      }
+      if (Date.now() > wait.until) throw noCode("no code within 3 minutes");
+      const { gmailOn } = await chrome.storage.local.get("gmailOn");
+      // the screen is up before the first look at Gmail answers
+      if (!shown) await show(gmailOn && { gmail: gmailOn });
+      const found = gmailOn
+        ? await look(gmailOn).catch((e) => ({ error: e.message }))
+        : null;
+      // not once a code was typed: the screen is waiting for its verdict,
+      // and any change here would read as one
+      if (!typed)
+        await show(
+          found?.error
+            ? { gmailError: `Gmail: ${found.error}` }
+            : found && { gmail: gmailOn },
+        );
+      if (found?.code && !typed) return { code: found.code };
+      // why a look found no code, in this worker's console (README → Debug),
+      // once per change
+      const line = found?.error ?? found?.log;
+      if (line && line !== logged) console.log("[login code]", line);
+      logged = line;
+      // a code typed during the look is taken now, not after the sleep
+      if (!typed)
+        await new Promise((r) => {
+          wake = r;
+          setTimeout(r, 3000);
+        });
+    }
+  } finally {
+    answer = null;
+  }
+}
+// Put `cookies` in the regular profile's jar as the host's storefront
+// session, in place of whichever one is there
+async function setSession(host, cookies) {
+  const url = (c) => `https://${host}${c.path}`;
+  for (const c of await sessionCookies(host))
+    await chrome.cookies.remove({ url: url(c), name: c.name });
+  for (const c of cookies)
+    await chrome.cookies.set({
+      url: url(c),
+      ...(c.hostOnly ? {} : { domain: c.domain }),
+      path: c.path,
+      name: c.name,
+      value: c.value,
+      secure: c.secure,
+      httpOnly: c.httpOnly,
+      sameSite: c.sameSite,
+      expirationDate: c.expirationDate, // undefined = session cookie
+    });
+}
+
+// A login's session cookies, kept so the next login as that account on that
+// host needs no code: chrome.storage.local sessions[email][host], staging
+// and production alike, unencrypted like the passwords beside them. A
+// WordPress login lasts 30 days; storefrontLogin asks the
+// server before trusting one. cookies null = forget it
+async function saveSession(email, host, cookies) {
+  const { sessions = {} } = await chrome.storage.local.get("sessions");
+  if (cookies) (sessions[email] ??= {})[host] = cookies;
+  else delete sessions[email]?.[host];
+  await chrome.storage.local.set({ sessions });
+}
+
+// Storefront login on any market host — staging test-<market> or the
+// production storefront. In order: the session saved from the account's
+// last login there, if the server still takes it; else its password, for
+// an account saved with one (only bns_customer accounts may log in by
+// password); else the emailed code — ask for one, get it from the popup or
+// Gmail (emailedCode), trade it for a token, log in with that. An account's
+// kind is whether it was saved with a password: one the server refuses
+// fails, it doesn't fall through to a code. basic is the staging Basic Auth
+// header, left out on production; progress is { step, of } for a login
+// that is one of several (WP Editor). Returns the host's session cookies
+// and the account's /api/users/me; whether the cookies stay in the jar is
+// the caller's call (accountLogin() below puts the profile's own back).
+async function storefrontLogin({ host, email, password, basic, progress }) {
+  // body or none = POST or GET. Resolves whatever the status: { ok, status,
+  // json }
+  const api = async (path, body) => {
+    const res = await fetch(`https://${host}/api${path}`, {
+      method: body ? "POST" : "GET",
+      signal: deadline(),
+      // must land in the jar: fetch hides Set-Cookie, so the jar is the
+      // only place the session can be read from
+      credentials: "include",
+      headers: {
+        ...(basic && { Authorization: basic }),
+        ...(body && { "Content-Type": "application/json" }),
+        Accept: "application/json",
+        "Accept-Language": "en",
+      },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    const json = (await res.json().catch(() => null)) ?? {};
+    return { ok: res.ok, status: res.status, json };
+  };
+  const failed = ({ status, json }) =>
+    `${host}: ${json.message ?? json.error?.message ?? `HTTP ${status}`}`;
+  const post = async (path, body) => {
+    const r = await api(path, body);
+    if (!r.ok) throw new Error(failed(r));
+    return r.json;
+  };
+  const me = async () => {
+    const r = await api("/users/me");
+    return r.ok ? (r.json.data ?? null) : null;
+  };
+
+  const { sessions } = await chrome.storage.local.get("sessions");
+  const saved = sessions?.[email]?.[host];
+  if (saved) {
+    // tried in the jar, and whoever was logged in there goes back unless
+    // the server takes it: a login that then fails or is cancelled must not
+    // leave a dead session in their place
+    const was = await sessionCookies(host);
+    try {
+      await setSession(host, saved);
+      const r = await api("/users/me");
+      if (r.ok && r.json.data?.user_id)
+        return { cookies: saved, user: r.json.data };
+      // the server's own trouble says nothing about the session: it is kept
+      if (r.status >= 500 || r.status === 429) throw new Error(failed(r));
+    } catch (e) {
+      await setSession(host, was);
+      throw e;
+    }
+    await setSession(host, was);
+    await saveSession(email, host, null); // expired, or logged out elsewhere
+  }
+
+  if (password) {
+    const r = await api("/sessions", { provider: "basic", email, password });
+    if (!r.ok)
+      throw new Error(
+        r.status < 500
+          ? `${failed(r)} — only bns_customer accounts log in by password: add any other again without one`
+          : failed(r),
+      );
+  } else {
+    // the mail already there for this address is never this login's code
+    // (emailedCode). since, with a few seconds' slack for this clock against
+    // Google's, stands in when Gmail couldn't be asked yet
+    const since = Date.now() - 5000;
+    const { gmailOn } = await chrome.storage.local.get("gmailOn");
+    const before = gmailOn
+      ? await mailIds(email).then(
+          (ids) => new Set(ids),
+          () => null,
+        )
+      : null;
+    await post("/users/request-email-otp", { email, use_token: "yes" });
+    const wait = { email, host, ...progress, until: Date.now() + 180_000 };
+    // on the toolbar icon: the popup is closed while the user fetches the code
+    chrome.action.setBadgeBackgroundColor({ color: "#f97316" });
+    chrome.action.setBadgeText({ text: "code" });
+    let token;
+    try {
+      while (!token) {
+        const { code, typed } = await emailedCode(wait, since, before);
+        usedCodes.add(code);
+        const r = await api("/users/email-otp", { email, otp: code });
+        // refused: mistyped, or not this login's code after all.
+        // The wait goes on — the popup says so. 410 ends it: the storefront's
+        // own form gives it a message of its own, read here as "this code
+        // is gone" (not seen happening)
+        if (r.ok) {
+          token = r.json.data?.token;
+          if (!token) throw new Error("no token from /api/users/email-otp");
+        } else if ([410, 429].includes(r.status) || r.status >= 500)
+          throw new Error(failed(r).replace(`${host}: `, ""));
+        else {
+          console.log(
+            `[login code] ${typed ? "a typed code" : "the code read from Gmail"} was refused:`,
+            failed(r),
+          );
+          wait.wrong = !!typed;
+          // loginWait must change for the popup to hear of a second refusal
+          wait.tries = (wait.tries ?? 0) + 1;
+        }
+      }
+    } catch (e) {
+      throw new Error(`${host}: ${e.message}`, { cause: e });
+    } finally {
+      await chrome.storage.session.remove("loginWait");
+      chrome.action.setBadgeText({ text: "" });
+    }
+    await post("/sessions", { provider: "email-otp", email, token });
   }
   const cookies = await sessionCookies(host);
   if (!cookies.length) throw new Error(`${host}: no session cookie came back`);
-  return cookies;
+  await saveSession(email, host, cookies);
+  return { cookies, user: await me() };
 }
 
 // Localhost Accounts switch (initAccounts in popup.js) runs here, not in the
@@ -225,42 +590,26 @@ async function storefrontLogin({ host, email, password, basic }) {
 // on the staging calls; the localhost writes use the tab's storeId, which
 // the popup resolves (tabStoreId). The profile's own staging login is
 // snapshotted first and put back in the finally (failed logins too); only
-// the jar entries change — the new session stays valid server-side, so the
-// copy on localhost keeps working.
+// the jar entries change — the account's session stays valid server-side,
+// so the copy on localhost keeps working.
 async function accountLogin({ host, email, password, basic }) {
   const before = await sessionCookies(host);
   try {
-    const cookies = await storefrontLogin({ host, email, password, basic });
-    // the account's real id and names, asked while the new session is still
-    // in the jar: MCR keys its per-user cookies and localStorage by user_id
-    // and shows the names, and locally only learns them from the
-    // bns_dev_settings cookie
-    const me = await fetch(`https://${host}/api/users/me`, {
-      signal: deadline(),
-      credentials: "include",
-      headers: { Authorization: basic, Accept: "application/json" },
+    const { cookies, user } = await storefrontLogin({
+      host,
+      email,
+      password,
+      basic,
     });
-    const user = me.ok ? (await me.json()).data : null;
+    // the account's real id and names: MCR keys its per-user cookies and
+    // localStorage by user_id and shows the names, and locally only learns
+    // them from the bns_dev_settings cookie
     if (!user?.user_id)
       throw new Error(`${host}: no user_id from /api/users/me`);
     const { user_id, first_name, last_name, full_name } = user;
     return { cookies, user: { user_id, first_name, last_name, full_name } };
   } finally {
-    const url = (c) => `https://${host}${c.path}`;
-    for (const c of await sessionCookies(host))
-      await chrome.cookies.remove({ url: url(c), name: c.name });
-    for (const c of before)
-      await chrome.cookies.set({
-        url: url(c),
-        ...(c.hostOnly ? {} : { domain: c.domain }),
-        path: c.path,
-        name: c.name,
-        value: c.value,
-        secure: c.secure,
-        httpOnly: c.httpOnly,
-        sameSite: c.sameSite,
-        expirationDate: c.expirationDate, // undefined = session cookie
-      });
+    await setSession(host, before);
   }
 }
 
@@ -392,13 +741,13 @@ async function switchAccount({
 // holds a WordPress login cookie for the editor's username on that host,
 // else the storefront login as the editor — replacing whoever that market
 // was logged in as, with no restore (the editor must stay logged in while
-// the tabs are edited). Each market's WordPress gives the shared account
+// the tabs are edited). Each market's WordPress gives the account
 // its own random username (seen 2026-11-05), so they're learned per host:
 // this returns the username the login set, for editOnMarkets to save;
 // until a host's is known every login cookie there counts as someone
 // else's. url, not domain: a cookie WordPress set on a parent domain
 // still decides who the page sees.
-async function editorLogin(host, account, basic) {
+async function editorLogin(host, account, basic, progress) {
   const known = account.usernames?.[host];
   if (
     known &&
@@ -407,7 +756,12 @@ async function editorLogin(host, account, basic) {
     )
   )
     return null;
-  const cookies = await storefrontLogin({ host, ...account, basic });
+  const { cookies } = await storefrontLogin({
+    host,
+    email: account.email,
+    basic,
+    progress,
+  });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
   return cookie ? wpUsername(cookie.value) : null;
@@ -444,15 +798,39 @@ async function editOnMarkets({
   const stagingBasic = env === "staging" ? basic : undefined;
   const logins = new Map(); // host → its editorLogin
   const learned = {}; // host → the username its login set
+  // the logins one after another: every market mails its code to the one
+  // address, and only arrival tells the emails apart (usedCodes) — and the
+  // popup asks for one code at a time. Once a code doesn't come (cancelled,
+  // or nobody answered in time) the markets still queued don't ask for theirs
+  let lastLogin = Promise.resolve();
+  let gaveUp = null;
+  const targets = editTargets(env, markets, page);
+  const hosts = [...new Set(targets.map(({ url }) => new URL(url).host))];
   const pages = await Promise.all(
-    editTargets(env, markets, page).map(async ({ market, url }) => {
+    targets.map(async ({ market, url }) => {
       const { host } = new URL(url);
       if (!logins.has(host))
         logins.set(
           host,
-          editorLogin(host, account, stagingBasic).then((username) => {
-            if (username) learned[host] = username;
-          }),
+          (lastLogin = lastLogin
+            .catch(() => {})
+            .then(() => {
+              if (gaveUp) throw gaveUp;
+              return editorLogin(host, account, stagingBasic, {
+                step: hosts.indexOf(host) + 1,
+                of: hosts.length,
+              });
+            })
+            .then(
+              (username) => {
+                if (username) learned[host] = username;
+              },
+              (e) => {
+                if (e.cause?.noCode)
+                  gaveUp ??= new Error("an earlier market's code never came");
+                throw e;
+              },
+            )),
         );
       try {
         await logins.get(host);
@@ -558,15 +936,24 @@ const editBatches = new Map(); // request JSON → its run
 // navigation could land between the read and the write (review 2026-11-12)
 const wpeWaiting = new Map();
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  // the popup's code screen: a typed code, or null to cancel the login
+  if (msg?.loginCode !== undefined) return void answer?.(msg.loginCode);
+  // the ⚙️ Gmail switch: here, not in the popup, which Google's consent
+  // window closes mid-way
+  if (msg?.gmailSwitch !== undefined) {
+    gmailSwitch(msg.gmailSwitch)
+      .catch((e) => chrome.storage.session.set({ gmailFail: e.message }))
+      .then(() => sendResponse({}));
+    return true;
+  }
   const name = Object.keys(JOBS).find((k) => msg?.[k]);
   if (!name) return;
   // the account without its learned usernames: a run saves them, so a
-  // popup reopened before the next click sends them along. The
-  // password stays in: a corrected one must not join the failing run
-  const { email, password } = msg[name].account ?? {};
+  // popup reopened before the next click sends them along
+  const { email } = msg[name].account ?? {};
   const key =
     name === "editOnMarkets" &&
-    JSON.stringify({ ...msg[name], account: { email, password } });
+    JSON.stringify({ ...msg[name], account: { email } });
   let run = key && editBatches.get(key);
   if (!run) {
     run = jobQueue.then(() => JOBS[name](msg[name]));
@@ -594,12 +981,29 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     wpeWaiting.set(msg[name].tabId, run);
     chrome.storage.session.remove(wpeReportKey(msg[name].tabId));
   }
+  if (name === "switchAccount") {
+    // How it ended, for whichever popup is open then — after a code, mostly
+    // not the one that asked (initAccounts shows a failure once). A slot
+    // per cookie store: the regular and the incognito localhost each have
+    // their own card
+    const slot = `acctFail:${msg[name].storeId}`;
+    run.then(
+      () => chrome.storage.session.remove(slot),
+      (e) => chrome.storage.session.set({ [slot]: e.message }),
+    );
+  }
   run.then(
     (result) => sendResponse({ ok: true, result }),
     (e) => sendResponse({ error: e.message }),
   );
   return true; // sendResponse is called after the handler returns
 });
+
+// A login waiting for its code lives in this worker (answer, above): one
+// that starts has none, so a loginWait or a badge still there is a
+// stopped worker's
+chrome.storage.session.remove(["loginWait", "gmailAsking"]);
+chrome.action.setBadgeText({ text: "" });
 
 // --- Test Shipments (popup.js initShipments) -------------------------------
 // The card's requests are sent from inside the tab: same origin as the

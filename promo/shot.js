@@ -65,6 +65,7 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
         cookies[name] ? { name, value: cookies[name] } : null,
       set: async () => {},
       remove: async () => {},
+      onChanged: { addListener() {} },
     },
     storage: {
       local: { get, set: async (o) => Object.assign(store, o) },
