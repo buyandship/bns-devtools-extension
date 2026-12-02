@@ -98,8 +98,17 @@ competing with a full list of cards. `initCode` in `popup.js` draws it
 from `chrome.storage.session` `loginWait`, whatever tab the popup is
 over.
 
+- Three blocks, top to bottom: what is asked (address, which login, time
+  left — red for the last 30s), the field, what can be done. The field is
+  as wide as the button, so the sheet has one column edge. No ✉️ icon: it
+  repeated the heading and pushed the field down (2026-12-02 UI review).
 - The field takes focus and sends at the sixth digit — no button; a
   paste of the email's whole sentence works.
+- "cancel login" is the sheet's one button; "back to the tools" is a link
+  under it, since it only hides the screen — as equal buttons the two
+  read as alternatives of the same weight.
+- "open Gmail ↗" carries `authuser=<email>`: Gmail opens that account
+  when it's signed in in the browser, its default account otherwise.
 - "back to the tools" folds it to a dashed **strip** above the hero
   ("⏳ waiting for a code · \<email\> · show"), for this popup only: a
   reopened popup starts on the screen again, since the wait is what

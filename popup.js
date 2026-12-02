@@ -831,9 +831,11 @@ async function initCode() {
   let folded = false; // "back to the tools": a strip instead of the screen
   let sent = false; // a typed code is with bg.js, no verdict yet
 
-  const left = () => {
+  const showLeft = () => {
     const s = Math.max(0, Math.round((wait.until - Date.now()) / 1000));
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    const el = $("#code-left");
+    el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
+    el.classList.toggle("late", s <= 30);
   };
   const link = (text, onclick) =>
     Object.assign(document.createElement("button"), {
@@ -868,7 +870,7 @@ async function initCode() {
       wait.of > 1
         ? "●".repeat(wait.step) + "○".repeat(wait.of - wait.step)
         : "";
-    $("#code-left").textContent = left();
+    showLeft();
     input.disabled = sent;
     input.placeholder = wait.gmail ? "or type it" : "6-digit code";
     input.classList.toggle("wrong", !!wait.wrong && !sent);
@@ -891,7 +893,9 @@ async function initCode() {
           className: "link",
           textContent: "open Gmail ↗",
           target: "_blank",
-          href: `${GMAIL}mail/#search/${encodeURIComponent(`to:(${wait.email}) newer_than:1d`)}`,
+          // authuser: that account's inbox when it's signed in here,
+          // Gmail's default account otherwise
+          href: `${GMAIL}mail/?authuser=${encodeURIComponent(wait.email)}#search/${encodeURIComponent(`to:(${wait.email}) newer_than:1d`)}`,
         });
         // the ⚙️ switch, offered where it's wanted
         msg.push(mail, link("read it from Gmail for me", askGmail));
@@ -935,7 +939,7 @@ async function initCode() {
   setInterval(() => {
     if (!wait) return;
     if (wait.until <= Date.now()) return render();
-    $("#code-left").textContent = left();
+    showLeft();
   }, 1000);
   render();
 }

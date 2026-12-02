@@ -829,20 +829,16 @@
       }
       .sheet {
         margin: 0 12px 12px;
-        padding: 26px 16px 16px;
+        padding: 18px 16px 14px;
         border-radius: 11px;
         border: 1px solid var(--line);
         background: var(--hero-bg);
         box-shadow: var(--shadow);
         text-align: center;
       }
-      .sheet-ic {
-        font-size: 28px;
-      }
       .sheet-t {
         font-size: 13px;
         color: var(--dim);
-        margin-top: 10px;
       }
       .sheet-email {
         font:
@@ -854,18 +850,23 @@
       }
       /* one field, not six boxes: a paste lands whole and a typo is
          corrected like any text */
+      /* as wide as the button under it: one column edge for the sheet */
       #code-in {
         display: block;
-        width: 216px;
-        margin: 16px auto 0;
+        width: 100%;
+        margin: 16px 0 0;
         font:
           600 24px ui-monospace,
           Menlo,
           monospace;
         letter-spacing: 0.35em;
         text-align: center;
+        /* a fixed height, not vertical padding: Chrome centres an input's
+           line in it, so the smaller placeholder font below stays centred
+           and the field doesn't jump at the first digit */
+        height: 50px;
         /* the last digit's letter-spacing sits to its right */
-        padding: 10px 0 10px 0.35em;
+        padding: 0 0 0 0.35em;
         border-radius: 10px;
         background: var(--surface);
         color: var(--fg);
@@ -879,9 +880,15 @@
       #code-in.wrong {
         border-color: var(--warn);
       }
-      #code-in::placeholder {
-        font-size: 13px;
+      /* empty: the field itself takes the placeholder's size. Sized only on
+         ::placeholder, the text sat on the 24px digits' baseline, low in
+         the box. No left padding: that offsets the digits' letter-spacing */
+      #code-in:placeholder-shown {
+        font-size: 16px;
         font-weight: 400;
+        padding-left: 0;
+      }
+      #code-in::placeholder {
         letter-spacing: 0;
         color: var(--dimmer);
       }
@@ -920,7 +927,7 @@
       }
       /* WP Editor: which of the batch's markets is asking */
       .sheet-dots {
-        margin-top: 14px;
+        margin-top: 6px;
         letter-spacing: 5px;
         /* not --orange: 2.8:1 on the light page */
         color: var(--dim);
@@ -935,6 +942,17 @@
           monospace;
         color: var(--dimmer);
         margin-top: 6px;
+      }
+      /* the countdown is the one thing running out: red for its last 30s */
+      #code-left.late {
+        color: var(--warn);
+      }
+      /* "back to the tools" only hides the screen, so it is a link — the
+         one button is the one that ends the login */
+      .sheet-back {
+        font-size: 12px;
+        color: var(--dim);
+        margin-top: 10px;
       }
       .strip {
         display: flex;
@@ -1220,9 +1238,13 @@
 
     <!-- shown while a login waits for its emailed code (initCode) -->
     <div class="sheet" id="code" hidden>
-      <div class="sheet-ic">✉️</div>
-      <div class="sheet-t">Enter the code mailed to</div>
+      <div class="sheet-t">enter the code mailed to</div>
       <div class="sheet-email" id="code-email"></div>
+      <div class="sheet-who">
+        <span id="code-where"></span><br />
+        <span id="code-left"></span>
+      </div>
+      <div class="sheet-dots" id="code-dots"></div>
       <input
         id="code-in"
         inputmode="numeric"
@@ -1230,15 +1252,10 @@
         aria-label="Login code"
       />
       <div class="hint" id="code-msg"></div>
-      <div class="sheet-dots" id="code-dots"></div>
-      <div class="sheet-who">
-        <span id="code-where"></span><br />
-        <span id="code-left"></span> left
-      </div>
       <div class="seg">
         <button id="code-cancel">cancel login</button>
-        <button id="code-hide">back to the tools</button>
       </div>
+      <button class="link sheet-back" id="code-hide">back to the tools</button>
     </div>
     <div class="strip" id="code-strip" hidden>
       <span id="code-strip-t"></span>
