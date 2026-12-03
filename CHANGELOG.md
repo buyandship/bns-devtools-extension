@@ -7,19 +7,25 @@ matching `manifest.json`'s `version` and refuses to release without one.
 
 ## 1.18
 
-- **Staging's login changed, and the two login cards follow it.** Staging and production now take a password only from `bns_customer` accounts; every other account logs in with Google or a 6-digit code sent to its email. This affects **Localhost Accounts** and **WP Editor** (⚙️ → Optional cards).
-- **The code screen**: when a login needs a code, the popup turns into one field and the toolbar icon shows "code". Get the code from your mail, reopen the popup and type or paste it; it is sent at the sixth digit. It waits 3 minutes. The popup says how the login ended, and reopens itself when a login fails or needs a code.
-- **Logins are kept**: once an account has logged in on a market, later clicks sign in at once for about a month.
-- **Localhost Accounts**: add an account by email. Tick "it has a password (bns_customer)" only for a `bns_customer` account, and "it signs in with Google" for your own company address: no code, just Google's small window. ⚡ signs in at once, `G` opens Google's window first, ✉ mails a code first. A saved account that isn't `bns_customer` now fails with a hint: add it again without the password.
-- **WP Editor**: it saves the email of your own editor account, no password, and signs in with Google. One small window covers every market you aren't logged in on: pick that account the first time, after that it closes itself.
-- **AE and IN** have no Google login: there both cards ask for the emailed code instead.
-- **Langkey Finder** (new card): finds the i18n key behind any text on a member-centre (MCR) page (`…/account/v2020/…` on localhost, staging or production). To show it, tick **Langkey Finder** under ⚙️ → Optional cards. **It replaces the standalone Langkey Finder extension, so remove that one.**
-- **Open** in the card's row, or a shortcut (unfold the card → **Set in Chrome ↗**), opens a panel on the page ready to pick: click a text and its key is copied. Esc drops the pick; drag the panel by its header, close it with ×.
-- **A dashed box and "no key seen making this text"** mean the keys listed are guesses, each marked `?`: the text was translated before the panel opened, or isn't a translation at all. Otherwise the key is the text's own.
-- **Search** by the text you see or part of a key; a placeholder matches whatever was put in it ("Hi Angus" finds `Hi {firstName}`).
-- **On this page** lists the keys rendered now (hidden ones last); hover a key to see where it is. **Page code** lists every key the page can show, including what isn't rendered yet.
-- **Page tags** under a key say which pages it is on (`shared` is code every page loads, `?` a guess). Tags and Page code appear once a site's build has MCR's page list; older builds and localhost dev servers work without them.
-- Not carried over from the old extension: `/path` search (use Page code) and the language dropdown (switch market instead).
+### 🔑 Logging in: Google or an emailed code
+
+Staging and production now take a password only from `bns_customer` accounts; every other account signs in with Google or a 6-digit code sent to its email. Both login cards follow: **Localhost Accounts** and **WP Editor** (⚙️ → Optional cards).
+
+- **Do this:** a saved account that isn't `bns_customer` now fails with a hint. Add it again without the password.
+- **Localhost Accounts:** add an account by email. Tick _it has a password_ only for `bns_customer`, _it signs in with Google_ for your company address. ⚡ signs in, `G` opens Google first, ✉ mails a code first.
+- **WP Editor:** saves your own editor email, no password. One small Google window covers every market; pick your account the first time, after that it closes itself.
+- **Emailed code:** the popup becomes one code field and the toolbar icon shows "code". Reopen the popup and paste the code within 3 minutes; it sends at the sixth digit. AE and IN have no Google login, so they always use the code.
+- **Kept for a month:** after one login on a market, later clicks sign in at once.
+
+### 🔍 New card: Langkey Finder
+
+Finds the i18n key behind any text on a member-centre page (`…/account/v2020/…`). Turn it on in ⚙️ → Optional cards. **It replaces the standalone Langkey Finder extension, so remove that one.**
+
+- **Pick:** click **Open** (or set a shortcut: unfold the card → **Set in Chrome ↗**), then click any text; its key is copied. Esc cancels.
+- **Search** by the text you see or part of a key ("Hi Angus" finds `Hi {firstName}`).
+- **Browse:** _On this page_ lists the keys rendered now; _Page code_ lists every key the page can show.
+- **Guesses are marked `?`:** the text was translated before the panel opened, or isn't a translation at all.
+- Not carried over: `/path` search (use _Page code_) and the language dropdown (switch market instead).
 
 ## 1.17
 
