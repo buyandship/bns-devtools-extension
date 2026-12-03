@@ -95,7 +95,9 @@ async function attachRaw(wsUrl) {
 
 // options.serve(req, res): a scenario's own pages on the site origin —
 // return true once it has answered; anything else gets the default page.
-function runIncognitoTest(scenario, { serve } = {}) {
+// options.permissions: more of them for the copy under test, for what a
+// scenario can only see with an API the extension itself has no use for.
+function runIncognitoTest(scenario, { serve, permissions = [] } = {}) {
   const srcDir = path.resolve(process.argv[2] ?? __dirname);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "bns-e2e-"));
 
@@ -109,6 +111,12 @@ function runIncognitoTest(scenario, { serve } = {}) {
       filter: (p) =>
         !/(^|\/)(_metadata|node_modules|\.git|\.env)(\/|$)/.test(p),
     });
+    if (permissions.length) {
+      const file = path.join(extDir, "manifest.json");
+      const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+      manifest.permissions.push(...permissions);
+      fs.writeFileSync(file, JSON.stringify(manifest));
+    }
 
     // minimal in-scope site (localhost is in the manifest's host_permissions)
     const server = http.createServer((req, res) => {

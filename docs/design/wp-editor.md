@@ -107,9 +107,40 @@ setting.
   more credential in storage.
 - Not `chrome.identity.launchWebAuthFlow`: it only returns to the
   extension's own redirect URL, which the storefront's client doesn't
-  list, and it would need the `identity` permission. This way needs no
-  permission of its own — the market hosts' `host_permissions` let
-  `bg.js` read the window's address.
+  list, and it would need the `identity` permission. Opening the window
+  needs no permission of its own — the market hosts' `host_permissions`
+  let `bg.js` read its address.
+- An answered window can't be reopened (user call 2026-12-03: Ctrl+Shift+T
+  brought it back). Chrome keeps every closed window in "recently
+  closed", this one at its landing address — the token in it and the
+  block lifted by then, so the page that posts the token would load
+  after all. Nothing in `chrome.*` takes a window out of that list;
+  deleting an address from history does, and drops the whole window when
+  the address is the one its tab was on, whatever pages came before it.
+  That is what the `history` permission is for, and nothing else uses
+  it. A blocked page is never in history and an address that isn't
+  there deletes nothing, so `googleAnswer` puts it there to delete it —
+  and not the address with the token (review finding 2026-12-03: every
+  extension with `history` hears a visit, and a profile whose policy
+  forbids deleting history would have kept it). Before the window
+  closes its tab is stepped to the landing address without the
+  fragment, blocked like the first (30–70ms more of the blocked
+  page, measured in the e2e run), and that one is added and deleted. A delete goes first, which
+  such a policy refuses before anything is added, and no failure there
+  fails the sign-in. A window closed unanswered is left alone: it holds
+  Google's page and no token, and whoever closed it may want it back.
+  Probed in headless Chrome 149, and dropped there:
+  - `browsingData.remove({ since })` (no permission warning): it leaves
+    the blocked page's entry, and would take the user's own history for
+    as long as the window was open.
+  - A landing that never commits (the rule redirecting to a 204 instead
+    of blocking): nothing is kept, but the tab never reports the address
+    either, so the token is lost.
+  - Left as they are (same review): a history delete drops what every
+    other tab has pending — a tab mid-load still arrives — and Chrome's
+    saved copy of the last session, as deleting one line of
+    `chrome://history` does; and `deleteUrl` answers before the window
+    has left the list, by under 10ms.
 - ponytail: one token for every market rests on the shared client; if a
   market ever refuses another market's token, give that market a
   redirect of its own (still no code).

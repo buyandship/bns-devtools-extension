@@ -26,6 +26,9 @@
 //   9. one market without Google beside one with it, the sign-in window
 //      slow to answer: the code is mailed and waited for only once the
 //      window is gone — never both up — and both editors open.
+//  10. after every one of those, no sign-in window is left for Ctrl+Shift+T
+//      to bring back, token in its address — read with the `sessions`
+//      permission, which only this test's copy of the extension has.
 //
 // Loads real staging URLs (any response will do — only the tabs matter).
 // Setup once: npm install && npx playwright install chromium
@@ -42,7 +45,8 @@ const BASIC = require("./rules.json").find((r) => r.id === 4).action
 const cookieValue = (token) =>
   encodeURIComponent(`ed|9999999999|${token}|hmac`);
 
-runIncognitoTest(async ({ ext, worker, sleep }) => {
+// named, not inline: the options after it would indent every line of it
+const scenario = async ({ ext, worker, sleep, SITE }) => {
   // tw already "logged in" as the editor, as far as the jar can tell
   await ext.evaluate(
     async ({ TW, value }) => {
@@ -301,6 +305,7 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
     const reply = await ext.evaluate(() =>
       window.batchDone ? window.batch : null,
     );
+    reopenable.push(await closedWithToken());
     return Object.fromEntries(
       (reply?.result?.results ?? []).map(({ market, ...rest }) => [
         market,
@@ -308,6 +313,29 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
       ]),
     );
   };
+  // 10. The closed tabs and windows Chrome would reopen at an address with
+  // a token in it, after each run: at the end only, a later sign-in's
+  // cleanup of the same address would cover for an earlier one's miss.
+  // CONTROL is a tab of the test's own, closed first — a list without it
+  // is one the test couldn't read, not one with no sign-in window in it.
+  const CONTROL = `${SITE}#access_token=control`;
+  const reopenable = [];
+  const closedWithToken = () =>
+    ext.evaluate(async (CONTROL) => {
+      const tab = await chrome.tabs.create({ url: CONTROL, active: false });
+      for (let i = 0; i < 100; i++) {
+        if ((await chrome.tabs.get(tab.id)).status === "complete") break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await chrome.tabs.remove(tab.id);
+      return (
+        (await chrome.sessions.getRecentlyClosed())
+          .flatMap((s) => s.window?.tabs ?? [s.tab])
+          .map((t) => t.url)
+          // no url: a tab on a host the extension can't read
+          .filter((url) => url?.includes("access_token"))
+      );
+    }, CONTROL);
   const server = (state) =>
     ext.evaluate(async (state) => {
       await chrome.storage.session.remove([
@@ -411,7 +439,12 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
   const mixedEvents = events.join();
   show("one market without Google", mixed, events);
 
+  console.log("closed with a token, after each run:", reopenable);
+
   const checks = {
+    "no run leaves a sign-in window that can be reopened": reopenable.every(
+      (urls) => urls.length > 0 && urls.every((url) => url === CONTROL),
+    ),
     "a login the server dropped is made again, and the editor opens":
       dropped.tw?.post === "1" &&
       afterDropped.windows === 1 &&
@@ -471,4 +504,5 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
   for (const [name, ok] of Object.entries(checks))
     console.log(`${ok ? "✓" : "✗"} ${name}`);
   return Object.values(checks).every(Boolean);
-});
+};
+runIncognitoTest(scenario, { permissions: ["sessions"] });

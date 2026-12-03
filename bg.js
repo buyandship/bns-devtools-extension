@@ -335,7 +335,8 @@ async function googleAnswer(env, back, email) {
   let wake;
   const onUpdated = (id, change) => {
     if (id !== tabId || !change.url?.startsWith(back)) return;
-    landed = change.url;
+    // the first one: the step off it, below, is heard here too
+    landed ??= change.url;
     wake?.();
   };
   chrome.tabs.onUpdated.addListener(onUpdated);
@@ -356,11 +357,36 @@ async function googleAnswer(env, back, email) {
           setTimeout(r, 250);
         });
     }
+    // Chrome keeps a closed window for Ctrl+Shift+T, and would bring this
+    // one back at its landing address: token in it, and nothing blocking
+    // the page any more. No API takes a window out of that list, but an
+    // address deleted from history leaves it too, and takes the window
+    // along when it is the one the tab was on. So the tab is stepped to
+    // that address without its fragment — blocked like the first — and
+    // it is the one deleted: no token is ever in history.
+    await chrome.tabs.update(tabId, { url: back }).catch(() => {});
+    for (const until = Date.now() + 1000; Date.now() < until;) {
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (!tab || tab.url === back) break;
+      await new Promise((r) => {
+        wake = r;
+        setTimeout(r, 25);
+      });
+    }
   } finally {
     chrome.tabs.onUpdated.removeListener(onUpdated);
     // gone before the block on its landing address is lifted
     await chrome.windows.remove(win.id).catch(() => {});
   }
+  // A blocked page is never in history, so it is put there to be deleted.
+  // Deleted first too: a profile whose policy forbids deleting history
+  // refuses that, and then nothing is put there. None of it may fail a
+  // sign-in that has its answer.
+  await chrome.history
+    .deleteUrl({ url: back })
+    .then(() => chrome.history.addUrl({ url: back }))
+    .then(() => chrome.history.deleteUrl({ url: back }))
+    .catch(() => {});
   return landed;
 }
 
