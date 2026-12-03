@@ -174,6 +174,15 @@ markup and reuses the existing CSS custom properties in `popup.html`
 (`--orange #f97316` accent, `--bg` background). Wire logic in
 `popup.js`, remember MV3 CSP forbids inline scripts/handlers.
 
+What a card asks of `bg.js` it asks from the popup: every
+`chrome.runtime.onMessage` handler there drops a message whose sender
+isn't one of the extension's own pages (`ours` in `bg.js`, 2026-12-03).
+Content scripts can send to `bg.js` too and run inside the sites' pages,
+so a page taken over could otherwise start a login, answer a code or
+send a shipment job. None of them sends anything today; one that needs
+to gets a handler of its own that takes that one message, not a way
+past `ours`.
+
 ## Theme
 
 The popup is themed (auto/light/dark via the header theme toggle, `initTheme`

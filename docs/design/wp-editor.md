@@ -73,7 +73,9 @@ setting.
 
 - The window opens only when a market really needs a login — after the
   jar's cookie and the kept session (`localhost-accounts.md`) — so about
-  once a month, as kept logins lapse.
+  once a month, as kept logins lapse. Production keeps no session, only
+  the jar's cookie: there the window also opens after that market was
+  logged in as someone else.
 - Before the token is posted anywhere, Google is asked whose it is
   (`userinfo`): one for another address fails every login with "signed
   in to Google as X, not Y". Posted, it would log in as that person on

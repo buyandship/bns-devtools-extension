@@ -37,6 +37,8 @@
 //  14. the market lists no Google login in its settings (as ae and in):
 //      a Google account's click opens no window, mails a code and takes it
 //      on the code screen.
+//  15. a switch sent by a content script, from inside the localhost page,
+//      gets no answer: bg.js takes its jobs from the popup alone.
 // The profile's own staging jar ends as it began: empty.
 //
 // Setup once: npm install && npx playwright install chromium
@@ -473,6 +475,23 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
     HOST,
   );
 
+  // 15. Last: answered, it would sign localhost out
+  const fromPage = await ext.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "*://localhost/*" });
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () =>
+        chrome.runtime
+          .sendMessage({ switchAccount: { region: "hk", account: null } })
+          .then(
+            (reply) => reply ?? "unanswered",
+            (e) => ({ rejected: e.message }),
+          ),
+    });
+    return result;
+  });
+  console.log("from a content script:", JSON.stringify(fromPage));
+
   const checks = {
     "an account without a kept login is marked ✉":
       before.rows.some((r) => r === "✉code@x") &&
@@ -561,6 +580,8 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
     "the storefront's own Google landing page is blocked no longer":
       !stillBlocked,
     "the profile's staging jar is left as it was": jar === 0,
+    "a switch sent from a page's content script is not taken":
+      fromPage === "unanswered",
   };
   for (const [name, ok] of Object.entries(checks))
     console.log(`${ok ? "✓" : "✗"} ${name}`);

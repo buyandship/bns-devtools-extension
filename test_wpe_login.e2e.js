@@ -12,7 +12,8 @@
 //      one on that market): "not logged in", once — no login loop, no
 //      second sign-in.
 //   3. two markets logged in nowhere: one sign-in window for both, both
-//      editors open, both logins kept.
+//      editors open, both logins kept — and a production login found kept
+//      is kept no longer: only staging's are.
 //   4. the sign-in is for another Google address: every login fails with
 //      whose it was, and the token is posted to no market.
 //   5. the sign-in window is closed unanswered: every login fails saying
@@ -26,7 +27,11 @@
 //   9. one market without Google beside one with it, the sign-in window
 //      slow to answer: the code is mailed and waited for only once the
 //      window is gone — never both up — and both editors open.
-//  10. after every one of those, no sign-in window is left for Ctrl+Shift+T
+//  10. a production market, with a login kept for it that the server would
+//      take: it isn't tried — the market is signed in afresh — and none is
+//      kept afterwards. The market shows no editor, so no tab opens on
+//      production; its sign-in window lands on a blocked address.
+//  11. after every one of those, no sign-in window is left for Ctrl+Shift+T
 //      to bring back, token in its address — read with the `sessions`
 //      permission, which only this test's copy of the extension has.
 //
@@ -38,6 +43,7 @@ const { runIncognitoTest } = require("./e2e_harness");
 
 const TW = "test-tw.buynship.com";
 const SG = "test-sg.buynship.com";
+const PROD = "www.buyandship.com.tw"; // tw's production storefront
 // the code each market mails
 const CODES = { [TW]: "111111", [SG]: "222222" };
 const BASIC = require("./rules.json").find((r) => r.id === 4).action
@@ -252,7 +258,7 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
           return json(404, {});
         };
       },
-      { HOSTS: [TW, SG], live: cookieValue("live"), CODES },
+      { HOSTS: [TW, SG, PROD], live: cookieValue("live"), CODES },
     );
   // the batch message the card's button sends; resolves its results by
   // market, e.g. { tw: { post: "1" }, sg: { error: "…" } }
@@ -261,18 +267,18 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   // `events` the stub's t_events, both of the last run
   const waits = [];
   let events = [];
-  const run = async (markets, codes) => {
+  const run = async (markets, codes, env = "staging") => {
     await stub();
     waits.length = 0;
     await ext.evaluate(() => chrome.storage.session.remove("t_events"));
     await ext.evaluate(
-      async ({ markets, tabId, winId, BASIC }) => {
+      async ({ markets, tabId, winId, BASIC, env }) => {
         const { wpeAccount: account } =
           await chrome.storage.local.get("wpeAccount");
         window.batchDone = false;
         window.batch = chrome.runtime.sendMessage({
           editOnMarkets: {
-            env: "staging",
+            env,
             markets,
             path: "/terms/",
             account,
@@ -283,7 +289,7 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
         });
         window.batch.then(() => (window.batchDone = true));
       },
-      { markets, tabId, winId, BASIC },
+      { markets, tabId, winId, BASIC, env },
     );
     for (let i = 0; i < 120; i++) {
       await sleep(250);
@@ -313,7 +319,7 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
       ]),
     );
   };
-  // 10. The closed tabs and windows Chrome would reopen at an address with
+  // 11. The closed tabs and windows Chrome would reopen at an address with
   // a token in it, after each run: at the end only, a later sign-in's
   // cleanup of the same address would cover for an earlier one's miss.
   // CONTROL is a tab of the test's own, closed first — a list without it
@@ -391,6 +397,10 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   // 3.
   await loggedOut();
   await server({});
+  await ext.evaluate(
+    (PROD) => chrome.storage.local.set({ sessions: { "e@x": { [PROD]: [] } } }),
+    PROD,
+  );
   const both = await run(["tw", "sg"]);
   const afterBoth = await counts();
   const keptBoth = await kept();
@@ -439,6 +449,34 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   const mixedEvents = events.join();
   show("one market without Google", mixed, events);
 
+  // 10.
+  await server({ t_blind: [PROD] });
+  await ext.evaluate(
+    ({ PROD, value }) =>
+      chrome.storage.local.set({
+        sessions: {
+          "e@x": {
+            [PROD]: [
+              {
+                name: "wordpress_logged_in_e2e",
+                value,
+                path: "/",
+                secure: true,
+                httpOnly: true,
+                hostOnly: true,
+              },
+            ],
+          },
+        },
+      }),
+    { PROD, value: cookieValue("live") },
+  );
+  const beforeProd = await counts();
+  const prod = await run(["tw"], undefined, "production");
+  const afterProd = await counts();
+  const keptProd = await kept();
+  show("production", prod, afterProd);
+
   console.log("closed with a token, after each run:", reopenable);
 
   const checks = {
@@ -453,7 +491,7 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
       blind.tw?.error === "not logged in" &&
       afterBlind.windows === 1 &&
       afterBlind.posts === 1,
-    "two markets share one Google sign-in, and both logins are kept":
+    "two markets share one Google sign-in, and both logins are kept, no production one":
       both.tw?.post === "1" &&
       both.sg?.post === "1" &&
       afterBoth.windows === 2 &&
@@ -500,6 +538,11 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
       mixedWindows === 1 &&
       mixedWaits === SG &&
       mixedEvents === [`mail ${SG}`, `login ${SG}`].join(),
+    "a production market signs in afresh past a kept login, and keeps none":
+      prod.tw?.error === "not logged in" &&
+      afterProd.windows - beforeProd.windows === 1 &&
+      afterProd.posts - beforeProd.posts === 1 &&
+      !keptProd.includes(PROD),
   };
   for (const [name, ok] of Object.entries(checks))
     console.log(`${ok ? "✓" : "✗"} ${name}`);

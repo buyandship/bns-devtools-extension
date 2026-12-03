@@ -137,9 +137,20 @@ once a month per account and market, not on every click: each code is an
 email, and the storefront's own form holds a resend for 60s and speaks
 of 5 resends in 10 minutes (whether that count is per market or per
 email is not known). `chrome.storage.local` `sessions[email][host]`
-holds the login's cookies, for staging and production alike (production
-is reachable only on the VPN), unencrypted like the passwords beside
+holds the login's cookies, unencrypted like the passwords beside
 them; a WordPress login lasts 30 days (cookie expiries seen 2026-12).
+Staging's only (user call 2026-12-03, `keeps` in `bg.js`; until then
+production's were kept too, as "reachable only on the VPN"): the
+passwords beside them are staging test accounts', while a production
+session is an editor's login to production WordPress, on disk for a
+month. It cost little to leave out — only WP Editor logs in on
+production, and it goes by the jar's own cookie first (`wp-editor.md`),
+so the kept copy was read only once that cookie was gone. A production
+login is not looked up, and `saveSession` drops any it finds whenever
+it writes: after a fresh login, or when a kept one is refused. So ones
+kept before are dead at once but leave storage later — a login a kept
+session answers writes nothing, and the popup's own writes (an account
+removed) don't sweep. Removing an account forgets all of its own.
 The server is asked before one is trusted, a refused one is forgotten,
 and removing an account removes its sessions. A 5xx or a 429 from that
 check is not a refusal: the login fails and the session stays (review
@@ -213,8 +224,9 @@ email has the code in its first line.
 - **Deleting the saved passwords**: decided when every login looked
   code-only, reversed the same day when `bns_customer` turned out to
   keep its password login.
-- **Encrypting the kept sessions or leaving production out**: they sit
-  beside plaintext passwords already, and production needs the VPN.
+- **Encrypting the kept sessions**: they sit beside plaintext passwords
+  already, and the key would sit beside both. (Leaving production out
+  was dropped with it, then done: above.)
 
 ## Tests
 

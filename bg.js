@@ -411,12 +411,16 @@ async function setSession(host, cookies) {
 }
 
 // A login's session cookies, kept so the next login as that account on that
-// host needs no code: chrome.storage.local sessions[email][host], staging
-// and production alike, unencrypted like the passwords beside them. A
+// host needs no code: chrome.storage.local sessions[email][host],
+// unencrypted like the passwords beside them. A
 // WordPress login lasts 30 days; storefrontLogin asks the
 // server before trusting one. cookies null = forget it. One write at a
 // time: a WP Editor batch logs its markets in at once, and each write is
 // the whole key read back and set
+// Staging's only: a production one would be a login to production on disk,
+// and WP Editor — the one card that logs in there — goes by the jar's own
+// cookie first (editorLogin), so it would seldom be read
+const keeps = (host) => marketFor(host).env === "staging";
 let sessionWrite = Promise.resolve();
 const saveSession = (email, host, cookies) =>
   (sessionWrite = sessionWrite
@@ -425,6 +429,9 @@ const saveSession = (email, host, cookies) =>
       const { sessions = {} } = await chrome.storage.local.get("sessions");
       if (cookies) (sessions[email] ??= {})[host] = cookies;
       else delete sessions[email]?.[host];
+      // this login's, and any a build kept before only staging's were
+      for (const hosts of Object.values(sessions))
+        for (const h of Object.keys(hosts)) if (!keeps(h)) delete hosts[h];
       await chrome.storage.local.set({ sessions });
     }));
 
@@ -482,7 +489,7 @@ async function storefrontLogin({ host, email, password, basic, google, card }) {
   };
 
   const { sessions } = await chrome.storage.local.get("sessions");
-  const saved = sessions?.[email]?.[host];
+  const saved = keeps(host) && sessions?.[email]?.[host];
   if (saved) {
     // tried in the jar, and whoever was logged in there goes back unless
     // the server takes it: a login that then fails or is cancelled must not
@@ -990,7 +997,13 @@ const editBatches = new Map(); // request JSON → its run
 // storage, the next run re-made it for the old batch to read back, and a
 // navigation could land between the read and the write (review 2026-11-12)
 const wpeWaiting = new Map();
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+// Every message bg.js acts on is the popup's. A content script can send
+// here too, and it runs in a site's page: one of those taken over mustn't
+// start a login, answer one or send a shipment job. The browser fills in
+// the sender, so a page can't claim the extension's origin
+const ours = (sender) => sender.origin === location.origin;
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!ours(sender)) return;
   // the popup's code screen: a typed code, or null to cancel the login
   if (msg?.loginCode !== undefined) return void answer?.(msg.loginCode);
   const name = Object.keys(JOBS).find((k) => msg?.[k]);
@@ -1179,7 +1192,8 @@ async function shipmentJob({ tabId, origin, create, trackno, status, weight }) {
         : failed.error,
     );
 }
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!ours(sender)) return;
   const run = msg?.shipment
     ? shipmentJob(msg.shipment)
     : msg?.shipmentOptions
@@ -1247,8 +1261,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
         window.__bnsLangkey?.toggle();
     });
 });
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!msg?.langkey) return;
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg?.langkey || !ours(sender)) return;
   toggleLangkey(msg.langkey).then(sendResponse, (e) =>
     sendResponse({ error: e.message }),
   );
