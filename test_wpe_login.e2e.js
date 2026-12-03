@@ -20,6 +20,12 @@
 //   6. one market refuses the token: it fails, the other opens.
 //   7. one market had no such account and Google's login made one: the
 //      report says so.
+//   8. neither market lists a Google login in its settings (as ae and in):
+//      no window, each logs in with its own emailed code, the second mailed
+//      only once the first has logged in, and both editors open.
+//   9. one market without Google beside one with it, the sign-in window
+//      slow to answer: the code is mailed and waited for only once the
+//      window is gone — never both up — and both editors open.
 //
 // Loads real staging URLs (any response will do — only the tabs matter).
 // Setup once: npm install && npx playwright install chromium
@@ -29,6 +35,8 @@ const { runIncognitoTest } = require("./e2e_harness");
 
 const TW = "test-tw.buynship.com";
 const SG = "test-sg.buynship.com";
+// the code each market mails
+const CODES = { [TW]: "111111", [SG]: "222222" };
 const BASIC = require("./rules.json").find((r) => r.id === 4).action
   .requestHeaders[0].value;
 const cookieValue = (token) =>
@@ -58,13 +66,14 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
   // right before each run: Chrome restarts an idle worker, stub and all —
   // so what the "server" and "Google" remember lives in storage.session and
   // the jar. t_windows / t_posts: sign-in windows opened / tokens posted to
-  // a market. t_google: "wrong" (another address signs in) or "closed" (the
-  // window is closed unanswered). t_blind: hosts that show no editor to
-  // anyone; t_refuse: hosts that refuse the token; t_new: hosts where the
-  // login made a new account
+  // a market. t_google: "wrong" (another address signs in), "closed" (the
+  // window is closed unanswered) or "slow" (it answers after 1.5s).
+  // t_blind: hosts that show no editor to anyone; t_refuse: hosts that
+  // refuse the token; t_new: hosts where the login made a new account;
+  // t_nogoogle: hosts with no Google login, which take CODES' code
   const stub = async () =>
     (await worker()).evaluate(
-      ({ HOSTS, live }) => {
+      ({ HOSTS, live, CODES }) => {
         // one at a time: the markets log in at once
         let counting = Promise.resolve();
         const count = (key) =>
@@ -73,12 +82,46 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
               [key]: ((await chrome.storage.session.get(key))[key] ?? 0) + 1,
             }),
           ));
+        // t_events, in order: "mail <host>" (a code asked for), "login
+        // <host>" (a code's login made), and "overlap" — a sign-in window
+        // and a code wait up at once
+        const note = (event) =>
+          (counting = counting.then(async () =>
+            chrome.storage.session.set({
+              t_events: [
+                ...((await chrome.storage.session.get("t_events")).t_events ??
+                  []),
+                event,
+              ],
+            }),
+          ));
+        globalThis.signWin = null;
         globalThis.realCreate ??= chrome.windows.create.bind(chrome.windows);
         chrome.windows.create = async (opts) => {
           if (!String(opts.url).startsWith("https://accounts.google.com/"))
             return globalThis.realCreate(opts);
+          // the sign-in window, from the moment it is asked for
+          globalThis.signWin = "opening";
           await count("t_windows");
-          const { t_google } = await chrome.storage.session.get("t_google");
+          const { t_google, loginWait } = await chrome.storage.session.get([
+            "t_google",
+            "loginWait",
+          ]);
+          if (loginWait) await note("overlap");
+          const back = new URL(opts.url).searchParams.get("redirect_uri");
+          const answer = `${back}#access_token=${t_google === "wrong" ? "theirs" : "mine"}&token_type=Bearer`;
+          if (t_google === "slow") {
+            const win = await globalThis.realCreate({
+              ...opts,
+              url: "about:blank",
+            });
+            globalThis.signWin = win.id;
+            setTimeout(
+              () => chrome.tabs.update(win.tabs[0].id, { url: answer }),
+              1500,
+            );
+            return win;
+          }
           if (t_google === "closed") {
             const win = await globalThis.realCreate({
               ...opts,
@@ -87,11 +130,9 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
             setTimeout(() => chrome.windows.remove(win.id), 600);
             return win;
           }
-          const back = new URL(opts.url).searchParams.get("redirect_uri");
-          return globalThis.realCreate({
-            ...opts,
-            url: `${back}#access_token=${t_google === "wrong" ? "theirs" : "mine"}&token_type=Bearer`,
-          });
+          const win = await globalThis.realCreate({ ...opts, url: answer });
+          globalThis.signWin = win.id;
+          return win;
         };
 
         globalThis.realFetch ??= fetch;
@@ -115,10 +156,14 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
             t_blind = [],
             t_refuse = [],
             t_new = [],
+            t_nogoogle = [],
+            t_google,
           } = await chrome.storage.session.get([
             "t_blind",
             "t_refuse",
             "t_new",
+            "t_nogoogle",
+            "t_google",
           ]);
           const cookie = {
             url: `https://${host}/`,
@@ -132,21 +177,63 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
                 : "<html>",
             );
           const path = pathname.replace("/api", "");
+          const google = !t_nogoogle.includes(host);
+          if (path === "/settings") {
+            // with a slow sign-in window, the market without Google hears
+            // of it once that window is surely up
+            if (!google && t_google === "slow")
+              await new Promise((r) => setTimeout(r, 400));
+            return json(200, {
+              data: {
+                member_auth: {
+                  otp_login: "yes",
+                  ...(google && {
+                    social_login: { google: { type: "oauth2" } },
+                  }),
+                },
+              },
+            });
+          }
+          if (path === "/users/request-email-otp") {
+            if (
+              globalThis.signWin === "opening" ||
+              (globalThis.signWin &&
+                (await chrome.windows.get(globalThis.signWin).then(
+                  () => true,
+                  () => false,
+                )))
+            )
+              await note("overlap");
+            await note(`mail ${host}`);
+            return json(200, {});
+          }
+          // each market's own code, and no other's
+          if (path === "/users/email-otp")
+            return JSON.parse(opts.body).otp === CODES[host]
+              ? json(200, { data: { token: "coded" } })
+              : json(422, { message: "wrong code" });
           if (path === "/sessions") {
             await count("t_posts");
             const body = JSON.parse(opts.body);
+            // a market without Google login takes the code's token only
             if (
-              body.provider !== "google" ||
-              body.token !== "mine" ||
+              (google
+                ? body.provider !== "google" || body.token !== "mine"
+                : body.provider !== "email-otp" || body.token !== "coded") ||
               t_refuse.includes(host)
             )
-              return json(401, { message: "Unauthorized" });
+              return json(401, {
+                message: google
+                  ? "Unauthorized"
+                  : "Authentication failed from login provider.",
+              });
             await chrome.cookies.set({
               ...cookie,
               value: live,
               secure: true,
               httpOnly: true,
             });
+            if (!google) await note(`login ${host}`);
             return json(200, {
               data: {
                 user_token: "u",
@@ -161,12 +248,19 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
           return json(404, {});
         };
       },
-      { HOSTS: [TW, SG], live: cookieValue("live") },
+      { HOSTS: [TW, SG], live: cookieValue("live"), CODES },
     );
   // the batch message the card's button sends; resolves its results by
   // market, e.g. { tw: { post: "1" }, sg: { error: "…" } }
-  const run = async (markets) => {
+  // codes: host → the code typed on the code screen when that host's login
+  // waits for one. `waits` is what that screen was told, in turn, and
+  // `events` the stub's t_events, both of the last run
+  const waits = [];
+  let events = [];
+  const run = async (markets, codes) => {
     await stub();
+    waits.length = 0;
+    await ext.evaluate(() => chrome.storage.session.remove("t_events"));
     await ext.evaluate(
       async ({ markets, tabId, winId, BASIC }) => {
         const { wpeAccount: account } =
@@ -190,7 +284,20 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
     for (let i = 0; i < 120; i++) {
       await sleep(250);
       if (await ext.evaluate(() => window.batchDone)) break;
+      if (!codes) continue;
+      const wait = await ext.evaluate(
+        async () => (await chrome.storage.session.get("loginWait")).loginWait,
+      );
+      if (!wait || waits.at(-1)?.host === wait.host) continue;
+      waits.push({ host: wait.host, card: wait.card });
+      await ext.evaluate(
+        (loginCode) => chrome.runtime.sendMessage({ loginCode }),
+        codes[wait.host],
+      );
     }
+    events = await ext.evaluate(
+      async () => (await chrome.storage.session.get("t_events")).t_events ?? [],
+    );
     const reply = await ext.evaluate(() =>
       window.batchDone ? window.batch : null,
     );
@@ -208,6 +315,7 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
         "t_blind",
         "t_refuse",
         "t_new",
+        "t_nogoogle",
       ]);
       await chrome.storage.session.set(state);
     }, state);
@@ -284,6 +392,25 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
   const created = await run(["tw", "sg"]);
   show("a new account", created, await counts());
 
+  // 8.
+  await loggedOut();
+  await server({ t_nogoogle: [TW, SG] });
+  const windowsBefore = (await counts()).windows;
+  const coded = await run(["tw", "sg"], CODES);
+  const codedWindows = (await counts()).windows - windowsBefore;
+  const codedWaits = [...waits];
+  const codedEvents = events.join();
+  show("no Google login", coded, events);
+
+  // 9.
+  await loggedOut();
+  await server({ t_nogoogle: [SG], t_google: "slow" });
+  const mixed = await run(["tw", "sg"], CODES);
+  const mixedWindows = (await counts()).windows - windowsBefore - codedWindows;
+  const mixedWaits = waits.map((w) => w.host).join();
+  const mixedEvents = events.join();
+  show("one market without Google", mixed, events);
+
   const checks = {
     "a login the server dropped is made again, and the editor opens":
       dropped.tw?.post === "1" &&
@@ -320,6 +447,26 @@ runIncognitoTest(async ({ ext, worker, sleep }) => {
       created.tw?.post === "1" &&
       created.sg?.error ===
         "no editor account here: Google sign-in created a customer account",
+    "markets with no Google login take a code each, in turn, and no window":
+      coded.tw?.post === "1" &&
+      coded.sg?.post === "1" &&
+      codedWindows === 0 &&
+      codedWaits.length === 2 &&
+      codedWaits.every((w) => w.card === "WP Editor"),
+    "…the second market's code mailed only once the first has logged in": [
+      [TW, SG],
+      [SG, TW],
+    ].some(
+      ([a, b]) =>
+        codedEvents ===
+        [`mail ${a}`, `login ${a}`, `mail ${b}`, `login ${b}`].join(),
+    ),
+    "one market without Google: its code and the others' window, never both up":
+      mixed.tw?.post === "1" &&
+      mixed.sg?.post === "1" &&
+      mixedWindows === 1 &&
+      mixedWaits === SG &&
+      mixedEvents === [`mail ${SG}`, `login ${SG}`].join(),
   };
   for (const [name, ok] of Object.entries(checks))
     console.log(`${ok ? "✓" : "✗"} ${name}`);

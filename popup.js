@@ -874,7 +874,7 @@ async function initCode() {
     if (!live) return;
     $("#code-strip-t").textContent = `⏳ waiting for a code · ${wait.email}`;
     $("#code-email").textContent = wait.email;
-    $("#code-where").textContent = `${wait.host} · Localhost Accounts`;
+    $("#code-where").textContent = `${wait.host} · ${wait.card}`;
     showLeft();
     input.disabled = sent;
     input.classList.toggle("wrong", !!wait.wrong && !sent);

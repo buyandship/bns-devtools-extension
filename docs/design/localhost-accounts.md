@@ -53,13 +53,28 @@ with WP Editor (`wp-editor.md`) — tries, in order:
    `/api/users/me` still answers for it;
 2. for an account saved with a password, `POST /api/sessions {provider:
 "basic", email, password}`;
-3. for a caller with a way to a Google token (`google`), `POST
-/api/sessions {provider: "google", token}`: WP Editor's one account,
-   and here an account saved as a Google one;
+3. for a caller with a way to a Google token (`google`), on a market
+   that has Google login, `POST /api/sessions {provider: "google",
+token}`: WP Editor's one account, and here an account saved as a
+   Google one;
 4. otherwise the emailed code: `POST /api/users/request-email-otp {email,
 use_token: "yes"}`, then `POST /api/users/email-otp {email, otp}` for a
    token, then `POST /api/sessions {provider: "email-otp", email, token}`
    — the same `SESSION_COOKIE` cookies as the password login.
+
+**A market with no Google login takes the code** (user call 2026-12-03).
+ae and in list no `social_login` under `member_auth` in `/api/settings`,
+on staging and on production (the other 12 list Google, one client per
+environment; all 28 read 2026-12-03)
+and answer a Google token with "Authentication failed from login
+provider" — a Google account could not switch to either. So before a
+Google login `storefrontLogin` asks that market's settings, and where
+Google isn't listed the account goes to step 4: no window, a code on the
+code screen, then ⚡ like any other (seen working on test-ae,
+2026-12-03). This isn't the fall-through dropped
+below — nothing was tried and failed; the market's way in is known
+before Google is asked anything. The alternative, failing with "add it
+again without Google", meant a second saved entry for two regions.
 
 **An account's kind is how it was saved** (user call 2026-12-02): with a
 password, as a Google account (`google: true`), or neither — the emailed
@@ -142,7 +157,7 @@ One wait (`emailedCode` in `bg.js`), for up to 3 minutes: the code is
 typed into the popup's code screen (`initCode` in `popup.js`,
 `popup.md`), which sends `{ loginCode }` to `bg.js`; `null` cancels.
 The wait lives in `chrome.storage.session` `loginWait` (`{ email, host,
-until, wrong?, tries? }`) so a popup opened over any tab can show it, and
+card, until, wrong?, tries? }`) so a popup opened over any tab can show it, and
 the toolbar icon carries a "code" badge while the popup is closed. A
 refused code keeps the wait going — the screen says so (`tries` makes a
 second refusal a change the popup hears); a 429 or a 5xx ends it, and so
@@ -211,7 +226,8 @@ too — with `bg.js`'s `fetch` stubbed as test-hk's API and Google's
 refused code, a kept session, a password, a dead session, a refused
 password, the server down, a cancelled code; the add form's Google
 checkbox, a G row's click (one window, no code), its kept session,
-another address, a closed window, a new account.
+another address, a closed window, a new account, a G row on a market
+with no Google login (a code, no window).
 `npm run test:accounts`
 hits real staging with a `bns_customer` account (`BNS_TEST_EMAIL` /
 `BNS_TEST_PASSWORD`, kept out of `test:e2e`), so it runs unattended; no

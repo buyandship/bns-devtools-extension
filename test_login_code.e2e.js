@@ -34,6 +34,9 @@
 //      and nothing is mailed.
 //  13. the storefront reports a new account: the switch goes through and a
 //      popup opened since shows the note, once.
+//  14. the market lists no Google login in its settings (as ae and in):
+//      a Google account's click opens no window, mails a code and takes it
+//      on the code screen.
 // The profile's own staging jar ends as it began: empty.
 //
 // Setup once: npm install && npx playwright install chromium
@@ -127,11 +130,13 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
             t_dead = [],
             t_down,
             t_new,
+            t_nogoogle,
           } = await chrome.storage.session.get([
             "t_log",
             "t_dead",
             "t_down",
             "t_new",
+            "t_nogoogle",
           ]);
           await chrome.storage.session.set({
             t_log: [...t_log, `${path} ${body.email ?? ""}`.trim()],
@@ -149,6 +154,13 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
                   languages: {},
                 },
                 current_language: "zh",
+                // as staging's markets list it — ae and in without Google
+                member_auth: {
+                  otp_login: "yes",
+                  ...(!t_nogoogle && {
+                    social_login: { google: { type: "oauth2" } },
+                  }),
+                },
               },
             });
           if (path === "/users/request-email-otp") return json(200, {});
@@ -426,6 +438,24 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   const createdOnce = await look(popup);
   console.log("new account:", JSON.stringify(created));
 
+  // 14.
+  await ext.evaluate(async () => {
+    await chrome.storage.session.remove("t_new");
+    await chrome.storage.session.set({ t_nogoogle: true });
+  });
+  await stub();
+  const windowsBefore = (await google()).windows;
+  await click(popup, "bad@x");
+  const noGoogle = await until(popup, (s) => s.coding);
+  const noGoogleWhere = await popup.evaluate(
+    "document.querySelector('#code-where').textContent",
+  );
+  await type(popup, "123456");
+  const byCode = await until(popup, as("bad@x"));
+  const noGoogleWindows = (await google()).windows - windowsBefore;
+  const noGoogleMail = await mailed("bad@x");
+  console.log("no Google login:", noGoogleWhere, JSON.stringify(byCode.rows));
+
   // the landing page is the storefront's own again
   const stillBlocked = await ext.evaluate(
     async (url) =>
@@ -520,6 +550,14 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       created.msg === `Google sign-in created a new account on ${HOST}` &&
       as("g@x")(created),
     "the note is shown once": !createdOnce.msg.includes("new account"),
+    "a market with no Google login mails a Google account its code: no window":
+      noGoogle.coding &&
+      noGoogle.email === "bad@x" &&
+      noGoogleWhere === `${HOST} · Localhost Accounts` &&
+      noGoogleMail === 1 &&
+      noGoogleWindows === 0,
+    "…and the code signs localhost in, the login kept":
+      as("bad@x")(byCode) && byCode.rows.includes("⚡bad@x"),
     "the storefront's own Google landing page is blocked no longer":
       !stillBlocked,
     "the profile's staging jar is left as it was": jar === 0,

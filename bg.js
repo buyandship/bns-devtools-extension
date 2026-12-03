@@ -186,13 +186,24 @@ const sessionCookies = async (host) =>
 // the profile signed in as the test account. Also bounds reading the body
 const deadline = () => AbortSignal.timeout(20_000);
 
-// The login now waiting for its emailed code — one at a time, the job queue
-// sees to that. chrome.storage.session loginWait is what the popup's code
-// screen shows (initCode in popup.js): { email, host, until, wrong?, tries? }.
+// The login now waiting for its emailed code — one at a time: the job queue
+// sees to that between jobs, inTurn within a WP Editor batch, whose
+// markets log in at once. chrome.storage.session loginWait is what the
+// popup's code screen shows (initCode in popup.js): { email, host, card,
+// until, wrong?, tries? }.
 // `answer` is how that screen reaches the wait: a typed code, or null to
 // cancel. Both live with this worker, so a restart leaves no wait behind
 // (see the cleanup under the message handler).
 let answer = null;
+// One thing asked of the user at a time, a code or Google's sign-in window:
+// the window takes the focus and closes the popup a code is being typed in,
+// and a code's 3 minutes mustn't run behind a window. Each waits for the
+// one before, however that ended.
+// ponytail: each code is asked for in turn, with no "market 1 of 2" and a
+// cancelled one doesn't skip the next — two markets take a code from WP
+// Editor today (storefrontLogin). Both, if more markets lose Google
+let asking = Promise.resolve();
+const inTurn = (ask) => (asking = asking.catch(() => {}).then(ask));
 
 // The code for the waiting login, typed in the popup. Throws when cancelled
 // there or when wait.until passes.
@@ -397,16 +408,21 @@ const saveSession = (email, host, cookies) =>
 // an account saved with one (only bns_customer accounts may log in by
 // password); else a Google token, when the caller has a way to one (WP
 // Editor, and an account Localhost Accounts saved as a Google one: google()
-// resolves it); else the emailed code — ask for one, get it from the popup
-// (emailedCode), trade it for a token, log in with that. An account's kind
-// is how it was saved: a password the server refuses or a Google sign-in
-// that isn't answered fails, it doesn't fall through to a code. basic is the
-// staging Basic Auth header, left out on production. Returns the host's
+// resolves it) and the market has Google login; else the emailed code — ask
+// for one, get it from the popup (emailedCode), trade it for a token, log in
+// with that. An account's kind is how it was saved: a password the server
+// refuses or a Google sign-in that isn't answered fails, it doesn't fall
+// through to a code. A market with no Google login is another matter, known
+// before anything is asked of Google: ae and in list none in their settings,
+// staging and production alike, and refuse every Google token
+// ("Authentication failed from login provider"), so a Google account takes
+// the code there. card names the asking card on the code screen. basic is
+// the staging Basic Auth header, left out on production. Returns the host's
 // session cookies, the account's /api/users/me, and created: the market
 // had no such account and Google's login made one. Whether the cookies stay
 // in the jar is the caller's call (accountLogin() below puts the profile's
 // own back).
-async function storefrontLogin({ host, email, password, basic, google }) {
+async function storefrontLogin({ host, email, password, basic, google, card }) {
   // body or none = POST or GET. Resolves whatever the status: { ok, status,
   // json }
   const api = async (path, body) => {
@@ -461,6 +477,18 @@ async function storefrontLogin({ host, email, password, basic, google }) {
     await saveSession(email, host, null); // expired, or logged out elsewhere
   }
 
+  // whether this market takes a Google login at all: asked only once one is
+  // about to be made
+  const googleOn = async () => {
+    const r = await api("/settings?k[]=member_auth");
+    if (!r.ok) throw new Error(failed(r));
+    // a market without Google still lists member_auth: an answer without
+    // it isn't the settings, and a code mailed on its word would be a guess
+    const auth = r.json.data?.member_auth;
+    if (!auth) throw new Error(`${host}: no member_auth from /api/settings`);
+    return !!auth.social_login?.google;
+  };
+
   let created = false;
   if (password) {
     const r = await api("/sessions", { provider: "basic", email, password });
@@ -470,45 +498,49 @@ async function storefrontLogin({ host, email, password, basic, google }) {
           ? `${failed(r)} — only bns_customer accounts log in by password: add any other again without one`
           : failed(r),
       );
-  } else if (google) {
+  } else if (google && (await googleOn())) {
     const r = await post("/sessions", {
       provider: "google",
-      token: await google(),
+      token: await inTurn(google),
     });
     created = r.data?.new_account === "yes";
   } else {
-    await post("/users/request-email-otp", { email, use_token: "yes" });
-    const wait = { email, host, until: Date.now() + 180_000 };
-    // on the toolbar icon: the popup is closed while the user fetches the code
-    chrome.action.setBadgeBackgroundColor({ color: "#f97316" });
-    chrome.action.setBadgeText({ text: "code" });
-    let token;
-    try {
-      while (!token) {
-        const code = await emailedCode(wait);
-        const r = await api("/users/email-otp", { email, otp: code });
-        // refused: mistyped, or an older email's code.
-        // The wait goes on — the popup says so. 410 ends it: the storefront's
-        // own form gives it a message of its own, read here as "this code
-        // is gone" (not seen happening)
-        if (r.ok) {
-          token = r.json.data?.token;
-          if (!token) throw new Error("no token from /api/users/email-otp");
-        } else if ([410, 429].includes(r.status) || r.status >= 500)
-          throw new Error(failed(r).replace(`${host}: `, ""));
-        else {
-          wait.wrong = true;
-          // loginWait must change for the popup to hear of a second refusal
-          wait.tries = (wait.tries ?? 0) + 1;
+    const byCode = async () => {
+      await post("/users/request-email-otp", { email, use_token: "yes" });
+      const wait = { email, host, card, until: Date.now() + 180_000 };
+      // on the toolbar icon: the popup is closed while the user fetches the
+      // code
+      chrome.action.setBadgeBackgroundColor({ color: "#f97316" });
+      chrome.action.setBadgeText({ text: "code" });
+      let token;
+      try {
+        while (!token) {
+          const code = await emailedCode(wait);
+          const r = await api("/users/email-otp", { email, otp: code });
+          // refused: mistyped, or an older email's code.
+          // The wait goes on — the popup says so. 410 ends it: the
+          // storefront's own form gives it a message of its own, read here
+          // as "this code is gone" (not seen happening)
+          if (r.ok) {
+            token = r.json.data?.token;
+            if (!token) throw new Error("no token from /api/users/email-otp");
+          } else if ([410, 429].includes(r.status) || r.status >= 500)
+            throw new Error(failed(r).replace(`${host}: `, ""));
+          else {
+            wait.wrong = true;
+            // loginWait must change for the popup to hear of a second refusal
+            wait.tries = (wait.tries ?? 0) + 1;
+          }
         }
+      } catch (e) {
+        throw new Error(`${host}: ${e.message}`);
+      } finally {
+        await chrome.storage.session.remove("loginWait");
+        chrome.action.setBadgeText({ text: "" });
       }
-    } catch (e) {
-      throw new Error(`${host}: ${e.message}`);
-    } finally {
-      await chrome.storage.session.remove("loginWait");
-      chrome.action.setBadgeText({ text: "" });
-    }
-    await post("/sessions", { provider: "email-otp", email, token });
+      await post("/sessions", { provider: "email-otp", email, token });
+    };
+    await inTurn(byCode);
   }
   const cookies = await sessionCookies(host);
   if (!cookies.length) throw new Error(`${host}: no session cookie came back`);
@@ -539,6 +571,7 @@ async function accountLogin({ host, email, password, google, basic }) {
       email,
       password,
       basic,
+      card: "Localhost Accounts",
       google:
         google &&
         (() =>
@@ -732,6 +765,7 @@ async function editorLogin(host, account, basic, google, trustJar = true) {
     email: account.email,
     basic,
     google,
+    card: "WP Editor",
   });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));

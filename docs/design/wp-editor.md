@@ -57,8 +57,9 @@ as ✕ does.
 It logs in with **the storefront's own "Sign in with Google"** (decided
 2026-12-02, after a day of emailed codes — below). The storefront's
 Google OAuth client is one per environment for every market
-(`GOOGLE_CLIENT` in `bg.js`, read off `settings.member_auth` on all 15
-markets' pages), and what its page posts is `{provider: "google",
+(`GOOGLE_CLIENT` in `bg.js`, read off `settings.member_auth` on the
+markets' pages — 12 of the 14 carry it in either environment, ae and in
+have no Google login: below), and what its page posts is `{provider: "google",
 token}` to the market's own `/api/sessions` (`loginHelper.ts` and
 `HeaderAuth.vue` in bns-web-revamp2024) — so one sign-in's token logs
 the editor in on every market that needs it, and the logins run at once.
@@ -113,6 +114,24 @@ setting.
   market ever refuses another market's token, give that market a
   redirect of its own (still no code).
 
+**A market with no Google login takes an emailed code** (user call
+2026-12-03, `localhost-accounts.md` has the finding): ae and in refused
+the token, so their editors never opened. `storefrontLogin` asks each
+market's settings before its Google login and sends those two to the
+code screen instead, which names the card ("test-ae.buynship.com · WP
+Editor"). The rest of the batch still shares the one window. Settings
+that don't say (no `member_auth` in the answer) fail the login: a code
+mailed on their word would be a guess.
+
+- The markets log in at once, so whatever is asked of the user is asked
+  in turn (`inTurn` in `bg.js`): each code, and the sign-in window too.
+  Side by side, the window closed the popup a code was being typed in
+  and a code's 3 minutes ran behind the window (review finding
+  2026-12-03).
+- ponytail: no "market 1 of 2" and a cancelled code doesn't skip the
+  next, as the dropped all-codes version had (below) — two markets.
+  Both come back if more markets lose Google.
+
 Localhost Accounts opens the same window for an account saved as a
 Google one (since 2026-12-02, `localhost-accounts.md`): one login, the
 selected region's host, and its own wording when the address is wrong.
@@ -121,10 +140,11 @@ A report that lands while a popup is open is shown at once
 (`storage.onChanged` in `initWpEditor`): the sign-in window closes the
 popup that sent the batch.
 
-### Dropped: emailed codes
+### Dropped: emailed codes for every market
 
-For a day (2026-12-02) the card used `storefrontLogin`'s emailed code,
-as Localhost Accounts still does. Every market mails its code to the one
+For a day (2026-12-02) the card used `storefrontLogin`'s emailed code
+on every market, as it now does only where there is no Google login.
+Every market mails its code to the one
 address, so the logins ran one after another, each code asked for in
 turn on the code screen ("market 2 of 3", with dots) — 14 markets logged
 in nowhere was 14 codes — and the first code that didn't come cancelled
@@ -141,6 +161,8 @@ own form speaks of a 10-minute wait).
 API, Google's `userinfo` and the sign-in window's answer stubbed: a
 dropped login made again, one sign-in shared by two markets, another
 address, a closed window, a market that refuses the token, a new
-account. `npm run test:wp-editor` runs against real staging with
-`BNS_TEST_EDITOR_EMAIL`, on two markets, with a token made in your own
-browser: it prints the link and asks for the address it lands on.
+account, two markets with no Google login taking a code each in turn,
+one such market beside a Google one (never both prompts up). `npm run
+test:wp-editor` runs against real staging with `BNS_TEST_EDITOR_EMAIL`,
+on two markets, with a token made in your own browser: it prints the
+link and asks for the address it lands on.

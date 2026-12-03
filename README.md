@@ -295,8 +295,9 @@ Staging and production take a password only from `bns_customer`
 accounts. Every other account logs in with Google or a 6-digit code
 mailed to it. WP Editor signs in with Google, and so does a Localhost
 Accounts account saved with "it signs in with Google": one small window,
-which closes itself once Google knows the account, and no code. Google
-only knows real addresses, so a `+alias` test account is saved with
+which closes itself once Google knows the account, and no code — except
+on a market with no Google login (AE and IN), where both ask for
+the code instead. Google only knows real addresses, so a `+alias` test account is saved with
 neither box ticked and gets the code:
 
 - A login that needs a code turns the popup into a **code screen** and

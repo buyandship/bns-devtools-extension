@@ -164,8 +164,7 @@ const probe = (args) => {
 const WAIT = {
   email: "qa@example.com",
   host: "test-hk.buynship.com",
-  step: 2,
-  of: 3,
+  card: "Localhost Accounts",
 };
 const STATES = [
   ["live", []],

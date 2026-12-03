@@ -119,13 +119,15 @@ over.
   it once a code was refused. Nothing here reads the mail: "read it from
   Gmail for me" and the lines that went with it left with the Gmail
   switch (`localhost-accounts.md`, Dropped).
-- Only a ✉ row leads here: a ⚡ row signs in at once and a G row opens
-  Google's sign-in window instead, which closes the popup — how that
-  switch ended is in the card of the next one opened
+- A ✉ row leads here, and a G row on a market with no Google login
+  (ae and in, since 2026-12-03). A ⚡ row signs in at once and a G
+  row elsewhere opens Google's sign-in window instead, which closes the
+  popup — how that switch ended is in the card of the next one opened
   (`localhost-accounts.md`).
-- Localhost Accounts' alone: a WP Editor batch showed its place here as
-  dots and "market 2 of 3" until its logins moved to Google
-  (`wp-editor.md`, 2026-12-02).
+- "Which login" names the host and the card that asked (`loginWait.card`):
+  a WP Editor batch leads here too for those markets, one code at a time.
+  It showed its place as dots and "market 2 of 3" while every market took
+  a code (`wp-editor.md`, 2026-12-02); not rebuilt for two.
 - The toolbar icon carries a "code" badge for as long as the wait
   lasts — the popup is closed for most of it.
 
