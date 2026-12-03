@@ -202,16 +202,21 @@ async function emailedCode(wait) {
   // outlasts the wait
   const awake = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
   try {
-    // the screen comes up — or, after a refused code, hears of it and takes
-    // the next one
-    await chrome.storage.session.set({ loginWait: wait });
-    const code = await new Promise((resolve, reject) => {
+    // listening before the screen can answer: the popup hears of the write
+    // below before this worker does
+    const typed = new Promise((resolve, reject) => {
       answer = resolve;
       late = setTimeout(
         () => reject(new Error("no code within 3 minutes")),
         wait.until - Date.now(),
       );
     });
+    // awaited below: a wait already over mustn't count as unhandled meanwhile
+    typed.catch(() => {});
+    // the screen comes up — or, after a refused code, hears of it and takes
+    // the next one
+    await chrome.storage.session.set({ loginWait: wait });
+    const code = await typed;
     if (!code) throw new Error("login cancelled");
     return code;
   } finally {
@@ -314,8 +319,13 @@ async function googleAnswer(env, back, email) {
   // the address Google sent the window back to. Heard as it changes and
   // looked for below too, pending included
   let landed;
+  // ends the wait between two looks: the window then shows the blocked
+  // page's error for a few milliseconds, not a quarter of a second
+  let wake;
   const onUpdated = (id, change) => {
-    if (id === tabId && change.url?.startsWith(back)) landed = change.url;
+    if (id !== tabId || !change.url?.startsWith(back)) return;
+    landed = change.url;
+    wake?.();
   };
   chrome.tabs.onUpdated.addListener(onUpdated);
   try {
@@ -324,10 +334,16 @@ async function googleAnswer(env, back, email) {
         throw new Error("no Google sign-in within 3 minutes");
       // each look also keeps the worker alive
       const tab = await chrome.tabs.get(tabId).catch(() => null);
+      // heard during the look, whatever the look then says
+      if (landed) break;
       if (!tab) throw new Error("the Google sign-in window was closed");
       const url = tab.pendingUrl || tab.url || "";
       if (url.startsWith(back)) landed = url;
-      else await new Promise((r) => setTimeout(r, 250));
+      else
+        await new Promise((r) => {
+          wake = r;
+          setTimeout(r, 250);
+        });
     }
   } finally {
     chrome.tabs.onUpdated.removeListener(onUpdated);

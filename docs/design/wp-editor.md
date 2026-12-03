@@ -94,9 +94,13 @@ setting.
   page had up to a poll's 250ms. For as long as the window is open a
   `declarativeNetRequest` session rule blocks that one address
   (`LANDING_RULE` in `bg.js`); the tab still reports the blocked address
-  with the token in it (probed in headless Chrome with a real 302; not
-  yet watched against Google itself). The rule goes with the window, and
-  a worker that starts removes one a stopped worker left.
+  with the token in it (probed in headless Chrome with a real 302, and
+  seen working against Google on 2026-12-03). The rule goes with the
+  window, and a worker that starts removes one a stopped worker left.
+  The window shows Chrome's "blocked by an extension" page until it
+  closes, so it closes the moment the address is heard, not at the next
+  250ms look: the page was on screen long enough to read as an error
+  (reported 2026-12-03), now a few milliseconds.
 - The token is used for the batch and dropped, not kept for the hour it
   lasts: kept logins already make the window rare, and it would be one
   more credential in storage.

@@ -604,7 +604,8 @@ async function initAccounts() {
       NOTE,
     ]);
     if (!SITE.isLocal || !(error || note)) return;
-    await chrome.storage.session.remove([FAIL, NOTE]);
+    // only what is shown: a note behind a failure waits for the next popup
+    await chrome.storage.session.remove(error ? FAIL : NOTE);
     render();
     msg(error ? `⚠ ${error}` : note, !!error);
   }

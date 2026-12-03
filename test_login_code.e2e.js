@@ -223,6 +223,11 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
     await until(popup, (s) => s.summary);
     return popup;
   };
+  const reopen = async (popup) => {
+    await popup.evaluate("window.close()").catch(() => {});
+    await sleep(500);
+    return open();
+  };
   const click = (popup, email) =>
     popup.evaluate(
       `[...document.querySelectorAll('#acct-list .use')].find((b) => b.textContent.includes(${JSON.stringify(email)})).click()`,
@@ -238,9 +243,13 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   // takes the focus, so the popup that was clicked closes and the switch
   // ends without it. Resolves to a popup opened since
   const away = async (popup, email) => {
-    await click(popup, email);
-    await sleep(100);
-    await popup.evaluate("window.close()").catch(() => {});
+    // closed in the click's own task, once the switch is sent: a stubbed
+    // sign-in is answered sooner than a popup can be closed from here
+    await popup
+      .evaluate(
+        `[...document.querySelectorAll('#acct-list .use')].find((b) => b.textContent.includes(${JSON.stringify(email)})).click(); setTimeout(() => window.close())`,
+      )
+      .catch(() => {});
     await sleep(1500);
     return open();
   };
@@ -261,9 +270,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   const before = await look(popup);
   await click(popup, "code@x");
   const asked = await until(popup, (s) => s.coding);
-  await popup.evaluate("window.close()").catch(() => {});
-  await sleep(500);
-  popup = await open();
+  popup = await reopen(popup);
   const reopened = await look(popup);
   await type(popup, "000000");
   const refused = await until(popup, (s) => s.wrong);
@@ -328,9 +335,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   await stub();
   await click(popup, "code@x");
   await until(popup, (s) => s.coding);
-  await popup.evaluate("window.close()").catch(() => {});
-  await sleep(500);
-  popup = await open();
+  popup = await reopen(popup);
   await popup.evaluate("chrome.runtime.sendMessage({ loginCode: null })");
   const cancelled = await until(popup, (s) => s.err);
   console.log("cancelled:", JSON.stringify(cancelled));
@@ -390,11 +395,6 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   );
 
   // 11.
-  const reopen = async (popup) => {
-    await popup.evaluate("window.close()").catch(() => {});
-    await sleep(500);
-    return open();
-  };
   await ext.evaluate(() => chrome.storage.session.set({ t_google: "wrong" }));
   await stub();
   popup = await away(popup, "bad@x");
