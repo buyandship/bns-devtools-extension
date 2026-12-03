@@ -11,18 +11,19 @@ menu over a card chosen 2026-11; `bg.js` `syncOnboarding` registers
 `onboarding.js` only while it's on instead of a manifest content script
 reading the switch — WordPress `/onboarding2/` checks the flag during
 HTML parse and an async storage read lost every time, measured 2026-11),
-the **Optional cards** checklist, and **developer options**. Three cards
+the **Optional cards** checklist, and **developer options**. Two cards
 are hidden until ticked under Optional cards (most people never sign
-localhost in, edit WordPress pages or hunt i18n keys): Localhost
-Accounts (since 2026-11-11), WP Editor (user call 2026-11-12) and
-Langkey Finder (user call 2026-11-13; unticked, its shortcut does
-nothing too — `langkeyCommand` in `bg.js` — and an open finder closes).
+localhost in or edit WordPress pages): Localhost Accounts (since
+2026-11-11) and WP Editor (user call 2026-11-12).
 **Developer options** — unlocked Android-style by tapping the header
 version 7 times — hold the cards only for those who turn them on: Test
 Shipments (optional from its first day, 2026-11-18; moved here
 2026-11-19, user call: only those who turn developer options on should
-use it). Localhost Accounts and WP Editor sat there before going
-to Optional cards. A card there has its row in `#dev-group`, its
+use it) and Langkey Finder (an optional card from 2026-11-13; parked
+here 2026-12-03 before its first release, user call: kept out of sight
+without removing it; hidden, its shortcut does nothing too —
+`langkeyCommand` in `bg.js` — and an open finder closes). Localhost
+Accounts and WP Editor sat there before going to Optional cards. A card there has its row in `#dev-group`, its
 visibility is `devMode && show*`, and "Turn off developer options"
 clears its `show*` key too.
 Placement chosen 2026-11-11 from four prototyped

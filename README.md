@@ -111,8 +111,9 @@ a ⚙️ menu for the simple on/off settings:
   dashed on hover. Text that was never a translation (from the API,
   hardcoded) gets the same answer when it reads exactly like a message —
   there the finder can't tell the two apart; with a solid box and a key
-  in the tip it can, and the key is exact. Hidden until ticked
-  under ⚙️ → Optional cards; unticked, the shortcut does nothing. Replaces the standalone Langkey Finder extension.
+  in the tip it can, and the key is exact. Parked under developer
+  options: hidden until they're on and it's ticked there; hidden, the
+  shortcut does nothing. Replaces the standalone Langkey Finder extension.
 - **Onboarding page** (switch in the ⚙️ menu) — sets `localStorage.show_onboarding_page = 'true'`
   on every page load of a BNS site, OFF by default. Both post-signup pages
   — bns-web-revamp2024's `/onboarding` and WordPress `/onboarding2/` —
@@ -203,10 +204,10 @@ a ⚙️ menu for the simple on/off settings:
   No toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
   Onboarding page flag and the Cloudflare bypass, plus the cards
-  you can add to the popup under Optional cards: Localhost Accounts,
-  WP Editor and Langkey Finder. Tapping the version next to the title 7
-  times unlocks a Developer group there, for cards only those who turn
-  it on should see: Test Shipments.
+  you can add to the popup under Optional cards: Localhost Accounts and
+  WP Editor. Tapping the version next to the title 7 times unlocks a
+  Developer group there, for cards only those who turn it on should see:
+  Test Shipments and Langkey Finder.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. Off by default; switch

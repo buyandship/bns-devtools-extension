@@ -17,16 +17,6 @@ Staging and production now take a password only from `bns_customer` accounts; ev
 - **Emailed code:** the popup becomes one code field and the toolbar icon shows "code". Reopen the popup and paste the code within 3 minutes; it sends at the sixth digit. AE and IN have no Google login, so they always use the code.
 - **Kept for a month:** after one login on a market, later clicks sign in at once.
 
-### 🔍 New card: Langkey Finder
-
-Finds the i18n key behind any text on a member-centre page (`…/account/v2020/…`). Turn it on in ⚙️ → Optional cards. **It replaces the standalone Langkey Finder extension, so remove that one.**
-
-- **Pick:** click **Open** (or set a shortcut: unfold the card → **Set in Chrome ↗**), then click any text; its key is copied. Esc cancels.
-- **Search** by the text you see or part of a key ("Hi Angus" finds `Hi {firstName}`).
-- **Browse:** _On this page_ lists the keys rendered now; _Page code_ lists every key the page can show.
-- **Guesses are marked `?`:** the text was translated before the panel opened, or isn't a translation at all.
-- Not carried over: `/path` search (use _Page code_) and the language dropdown (switch market instead).
-
 ## 1.17
 
 - **⚙️ Settings menu** in the header, for settings that apply to the whole popup rather than one site.
