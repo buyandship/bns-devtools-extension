@@ -8,7 +8,7 @@ matching `manifest.json`'s `version` and refuses to release without one.
 ## 1.18
 
 - **Staging's login changed, and the two login cards follow it.** Staging and production now take a password only from `bns_customer` accounts; every other account logs in with Google or a 6-digit code sent to its email. This affects **Localhost Accounts** and **WP Editor** (⚙️ → Optional cards).
-- **The code screen**: when a login needs a code, the popup turns into one field and the toolbar icon shows "code". Get the code from your mail, reopen the popup and type or paste it; it is sent at the sixth digit. It waits 3 minutes.
+- **The code screen**: when a login needs a code, the popup turns into one field and the toolbar icon shows "code". Get the code from your mail, reopen the popup and type or paste it; it is sent at the sixth digit. It waits 3 minutes. The popup says how the login ended, and reopens itself when a login fails or needs a code.
 - **Logins are kept**: once an account has logged in on a market, later clicks sign in at once for about a month.
 - **Localhost Accounts**: add an account by email. Tick "it has a password (bns_customer)" only for a `bns_customer` account, and "it signs in with Google" for your own company address: no code, just Google's small window. ⚡ signs in at once, `G` opens Google's window first, ✉ mails a code first. A saved account that isn't `bns_customer` now fails with a hint: add it again without the password.
 - **WP Editor**: it saves the email of your own editor account, no password, and signs in with Google. One small window covers every market you aren't logged in on: pick that account the first time, after that it closes itself.

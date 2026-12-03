@@ -41,6 +41,13 @@ rows' ⚡, G and ✉ follow `sessions` through `storage.onChanged`, not a
 re-read after each switch, so a session forgotten by a login that then
 failed shows too.
 
+Since 2026-12-03 a switch that fails with no popup open brings the popup
+back, and a popup that isn't over localhost — the one over the mail tab,
+where the code is typed — says how the switch ended in a strip of its
+own (`popup.md`, "How a login ended"). The card's own telling above is
+unchanged, so a failure typed away from localhost is said twice: there
+at once, and once on this card.
+
 ## Login: a kept session, a password, Google, or an emailed code
 
 Since 2026-12 staging and production take a password only from

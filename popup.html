@@ -946,6 +946,16 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      /* how a login ended, where no card of this popup says so (initEnded):
+         said, not waited on — a plain edge — and never cut short, since a
+         failure's reason is the point of it */
+      .strip.end {
+        border: 1px solid var(--line);
+        overflow-wrap: anywhere;
+      }
+      .strip.err {
+        color: var(--warn);
+      }
       /* header icon buttons: the theme toggle (cycles auto → light → dark,
          popup.js initTheme) and the ⚙️ settings menu (initSettings) */
       .icon-btn {
@@ -1214,6 +1224,8 @@
       <span id="code-strip-t"></span>
       <button class="link" id="code-show">show</button>
     </div>
+    <!-- how a login ended, where no card of this popup says so (initEnded) -->
+    <div class="strip end" id="end-strip" hidden></div>
 
     <div class="hero" id="hero">
       <div class="hero-top">

@@ -205,6 +205,17 @@ let answer = null;
 let asking = Promise.resolve();
 const inTurn = (ask) => (asking = asking.catch(() => {}).then(ask));
 
+// The popup, brought back for something only the user can answer or should
+// hear — a code now waited for, a login that failed — when it is closed:
+// Google's sign-in window closes the one that asked, and so does any click
+// away. Over whichever tab the user is on. Refused, and nothing happens,
+// with a popup open already, with no browser window in front, and before
+// Chrome 127: the toolbar badge and the card still say it.
+// ponytail: it takes the focus from whatever the user moved on to; only a
+// late failure does (a code not typed for 3 minutes). A notification if
+// that bites
+const showPopup = () => chrome.action.openPopup().catch(() => {});
+
 // The code for the waiting login, typed in the popup. Throws when cancelled
 // there or when wait.until passes.
 async function emailedCode(wait) {
@@ -227,6 +238,7 @@ async function emailedCode(wait) {
     // the screen comes up — or, after a refused code, hears of it and takes
     // the next one
     await chrome.storage.session.set({ loginWait: wait });
+    showPopup();
     const code = await typed;
     if (!code) throw new Error("login cancelled");
     return code;
@@ -986,6 +998,45 @@ async function editOnMarkets({
 // the identical batch already queued or running instead of opening every
 // editor twice. In memory only, so a worker restart can't leave it stuck.
 const JOBS = { switchAccount, editOnMarkets };
+// How a job ended, for a popup whose cards can't say: a code is mostly
+// typed in a popup opened over the mail, where both login cards are locked
+// and the code screen just goes — signed in, refused and timed out looked
+// the same there. chrome.storage.session jobEnd { text, err, at, storeId |
+// tabId }; initEnded in popup.js shows it unless that popup's own card
+// does (Localhost Accounts on that cookie store, WP Editor over that
+// tab). And a login that failed brings the popup back (showPopup) rather
+// than wait for whoever opens it next. end: { result } or { error }.
+async function jobEnded(name, job, { result, error }) {
+  let text;
+  let loginFailed = !!error;
+  if (name === "switchAccount")
+    text = error
+      ? `⚠ Localhost Accounts: ${error}`
+      : job.account
+        ? `✓ ${job.account.email} signed in on localhost · ${job.region}`
+        : "✓ signed out of localhost";
+  else if (error) text = `⚠ WP Editor: ${error}`;
+  else {
+    // "no page" is a market's answer, not a failure of the run: only a
+    // login that failed brings the popup back
+    const why = result.results.flatMap((r) => r.error ?? []);
+    const opened = result.results.length - why.length;
+    loginFailed = why.some((e) => e.startsWith("login failed"));
+    text = why.length
+      ? `⚠ WP Editor: ${opened} opened, ${why.length} not (${[...new Set(why)].join("; ")})`
+      : `✓ WP Editor: ${opened} opened`;
+  }
+  await chrome.storage.session.set({
+    jobEnd: {
+      text,
+      err: text.startsWith("⚠"),
+      at: Date.now(),
+      storeId: job.storeId,
+      tabId: job.tabId,
+    },
+  });
+  if (loginFailed) showPopup();
+}
 let jobQueue = Promise.resolve();
 const editBatches = new Map(); // request JSON → its run
 // tabId → the WP Editor batch whose report that tab is waiting for: the
@@ -1015,6 +1066,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     name === "editOnMarkets" &&
     JSON.stringify({ ...msg[name], account: { email } });
   let run = key && editBatches.get(key);
+  const joined = !!run;
   if (!run) {
     run = jobQueue.then(() => JOBS[name](msg[name]));
     if (key) {
@@ -1041,6 +1093,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     wpeWaiting.set(msg[name].tabId, run);
     chrome.storage.session.remove(wpeReportKey(msg[name].tabId));
   }
+  // the card's own record of the end, written before jobEnded brings a
+  // popup back to read it
+  let kept;
   if (name === "switchAccount") {
     // How it ended, for whichever popup is open then — after a code or
     // Google's sign-in window, mostly not the one that asked (initAccounts
@@ -1048,7 +1103,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // A slot of each per cookie store: the regular and the incognito
     // localhost each have their own card
     const { storeId } = msg[name];
-    run.then(
+    kept = run.then(
       ({ note }) => {
         chrome.storage.session.remove(`acctFail:${storeId}`);
         if (note) chrome.storage.session.set({ [`acctNote:${storeId}`]: note });
@@ -1057,6 +1112,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       (e) => chrome.storage.session.set({ [`acctFail:${storeId}`]: e.message }),
     );
   }
+  // once per run: a click that joined a batch has that batch's end coming
+  if (!joined)
+    run
+      .then(
+        (result) => ({ result }),
+        (e) => ({ error: e.message }),
+      )
+      .then(async (end) => {
+        await kept;
+        await jobEnded(name, msg[name], end);
+      });
   run.then(
     (result) => sendResponse({ ok: true, result }),
     (e) => sendResponse({ error: e.message }),

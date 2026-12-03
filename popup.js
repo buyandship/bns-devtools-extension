@@ -944,6 +944,38 @@ async function initCode() {
   render();
 }
 
+// --- How a login ended, where no card of this popup says so ----------------
+// bg.js keeps the end of every Localhost Accounts switch and WP Editor batch
+// in chrome.storage.session jobEnd (jobEnded there). The card that asked
+// shows its own — but a code is mostly typed in a popup over the mail tab,
+// where that card is locked and the code screen just goes: signed in,
+// refused and timed out looked the same. So a popup that isn't on the
+// card's cookie store (Localhost Accounts) or over its tab (WP Editor) says
+// it in a strip above the hero, for as long as it is open: any end that
+// comes while it is open, and on opening only a failure of the last 10s —
+// the one bg.js brought this popup back for (showPopup there). An end
+// nobody was there for is the card's to tell, not news for a popup opened
+// later.
+async function initEnded() {
+  await siteReady;
+  const storeId = SITE.isLocal ? await tabStoreId() : null;
+  const show = (end) => {
+    if (!end) return;
+    const onCard =
+      end.tabId === undefined
+        ? SITE.isLocal && end.storeId === storeId
+        : end.tabId === SITE.tabId;
+    // an earlier one goes too: this popup's own card has the news now
+    $("#end-strip").hidden = onCard;
+    if (!onCard) say($("#end-strip"), end.text, end.err);
+  };
+  const { jobEnd } = await chrome.storage.session.get("jobEnd");
+  if (jobEnd?.err && Date.now() - jobEnd.at < 10_000) show(jobEnd);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "session") show(changes.jobEnd?.newValue);
+  });
+}
+
 // --- Langkey Finder: the i18n key behind text on a member-centre page ----
 // An action card (no toggle, absent from renderHero). Its one button — in
 // the summary row, so it works with the card folded — opens the finder's
@@ -1576,6 +1608,7 @@ Promise.allSettled([
   initTheme(),
   initSettings(),
   initCode(),
+  initEnded(),
   initCards(),
 ]).then((results) => {
   // allSettled absorbs rejections; surface them or a broken init is silent

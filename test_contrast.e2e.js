@@ -99,6 +99,12 @@ const probe = (args) => {
   document.getElementById("menu").hidden = false;
   // a failure in a card's status slot (--warn), never shown at rest
   document.getElementById("acct-msg").classList.add("err");
+  // and one in the strip that says how a login ended: on the page itself,
+  // not on a card
+  const end = document.getElementById("end-strip");
+  end.hidden = false;
+  end.classList.add("err");
+  end.textContent = "⚠ Localhost Accounts: login cancelled";
   for (const d of document.querySelectorAll("details.module")) {
     d.classList.remove("na", "off");
     for (const c of classes) d.classList.add(c);

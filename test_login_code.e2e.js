@@ -29,15 +29,21 @@
 //      turns ⚡.
 //  10. the same account again: the kept session, no window, no token.
 //  11. the window answers for another address: the switch fails naming both
-//      with a hint, no token is posted, localhost is unchanged.
+//      with a hint — in the popup bg.js brings back, the window having
+//      closed the one clicked — no token is posted, localhost is unchanged.
 //  12. the window is closed unanswered: the switch fails saying so, once,
-//      and nothing is mailed.
+//      in the popup brought back, and nothing is mailed.
 //  13. the storefront reports a new account: the switch goes through and a
 //      popup opened since shows the note, once.
 //  14. the market lists no Google login in its settings (as ae and in):
 //      a Google account's click opens no window, mails a code and takes it
 //      on the code screen.
-//  15. a switch sent by a content script, from inside the localhost page,
+//  15. the popup closed before the code is asked for: bg.js brings the code
+//      screen back. The code typed in a popup over another window's tab, as
+//      over the mail: that popup says the login worked, in a strip; the
+//      card over localhost shows the account and no strip.
+//  16. a login cancelled over that other tab: the strip says why.
+//  17. a switch sent by a content script, from inside the localhost page,
 //      gets no answer: bg.js takes its jobs from the popup alone.
 // The profile's own staging jar ends as it began: empty.
 //
@@ -49,7 +55,7 @@ const { runIncognitoTest } = require("./e2e_harness");
 const HOST = "test-hk.buynship.com";
 const OTP = "/users/request-email-otp";
 
-runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
+runIncognitoTest(async ({ ext, openPopup, popupOpened, worker, sleep }) => {
   await ext.evaluate(() =>
     chrome.storage.local.set({
       showAccounts: true,
@@ -220,6 +226,8 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       summary: document.querySelector('#acct-summary').textContent,
       msg: document.querySelector('#acct-msg').textContent,
       err: document.querySelector('#acct-msg').classList.contains('err'),
+      end: document.querySelector('#end-strip').hidden ? '' : document.querySelector('#end-strip').textContent,
+      endErr: document.querySelector('#end-strip').classList.contains('err'),
       rows: [...document.querySelectorAll('#acct-list .use')].map((b) => b.textContent),
     })`);
   // the popup once `want` holds of what it shows, or as it is after 15s
@@ -255,8 +263,10 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   const as = (email) => (s) => !s.coding && s.summary.startsWith(email);
   // a click on a row whose login opens Google's sign-in window: the window
   // takes the focus, so the popup that was clicked closes and the switch
-  // ends without it. Resolves to a popup opened since
-  const away = async (popup, email) => {
+  // ends without it. Resolves to a popup opened since — or, with `back`,
+  // to the one bg.js brings back itself: for a login that failed, or one
+  // that now waits for its code
+  const away = async (popup, email, back = false) => {
     // closed in the click's own task, once the switch is sent: a stubbed
     // sign-in is answered sooner than a popup can be closed from here
     await popup
@@ -264,6 +274,11 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
         `[...document.querySelectorAll('#acct-list .use')].find((b) => b.textContent.includes(${JSON.stringify(email)})).click(); setTimeout(() => window.close())`,
       )
       .catch(() => {});
+    if (back) {
+      const brought = await popupOpened();
+      await until(brought, (s) => s.summary);
+      return brought;
+    }
     await sleep(1500);
     return open();
   };
@@ -411,7 +426,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   // 11.
   await ext.evaluate(() => chrome.storage.session.set({ t_google: "wrong" }));
   await stub();
-  popup = await away(popup, "bad@x");
+  popup = await away(popup, "bad@x", true);
   const wrong = await until(popup, (s) => s.err);
   const afterWrong = { ...(await google()), posted: await posted() };
   console.log("another address:", JSON.stringify(wrong.msg), afterWrong);
@@ -419,7 +434,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   // 12.
   await ext.evaluate(() => chrome.storage.session.set({ t_google: "closed" }));
   await stub();
-  popup = await away(popup, "bad@x");
+  popup = await away(popup, "bad@x", true);
   const closed = await until(popup, (s) => s.err);
   const afterClosed = await google();
   popup = await reopen(popup);
@@ -458,6 +473,38 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   const noGoogleMail = await mailed("bad@x");
   console.log("no Google login:", noGoogleWhere, JSON.stringify(byCode.rows));
 
+  // 15. the click's popup closed before the code is asked for; the code
+  // typed in a popup over another window's tab, as over the mail
+  const elsewhere = await ext.evaluate(
+    async () => (await chrome.windows.getCurrent()).id,
+  );
+  await stub();
+  popup = await away(popup, "code@x", true);
+  const brought = await until(popup, (s) => s.coding);
+  popup = await openPopup(elsewhere);
+  await until(popup, (s) => s.coding);
+  // on opening it had nothing to say of the switch before this one
+  const quiet = (await look(popup)).end === "";
+  await type(popup, "123456");
+  const said = await until(popup, (s) => s.end);
+  popup = await open();
+  const home = await until(popup, as("code@x"));
+  console.log("typed elsewhere:", JSON.stringify(said.end), said.summary);
+
+  // 16. and cancelled there
+  await forgotten("code@x");
+  await stub();
+  await click(popup, "code@x");
+  await until(popup, (s) => s.coding);
+  popup = await openPopup(elsewhere);
+  await until(popup, (s) => s.coding);
+  await popup.evaluate("chrome.runtime.sendMessage({ loginCode: null })");
+  const saidFailed = await until(popup, (s) => s.endErr);
+  // not looked for on the card over localhost as well (7. has that):
+  // headless Chrome has every window in front, so bg.js brings a popup back
+  // there beside this one, and it takes the card's one telling
+  console.log("cancelled elsewhere:", JSON.stringify(saidFailed.end));
+
   // the landing page is the storefront's own again
   const stillBlocked = await ext.evaluate(
     async (url) =>
@@ -475,7 +522,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
     HOST,
   );
 
-  // 15. Last: answered, it would sign localhost out
+  // 17. Last: answered, it would sign localhost out
   const fromPage = await ext.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ url: "*://localhost/*" });
     const [{ result }] = await chrome.scripting.executeScript({
@@ -557,7 +604,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       wrong.summary.startsWith("g@x"),
     "its token is posted to no market":
       afterWrong.windows === 2 && afterWrong.posted === 1,
-    "a sign-in window closed unanswered fails saying so, in a popup opened since":
+    "a sign-in window closed unanswered fails saying so, in the popup it brings back":
       closed.err &&
       closed.msg.includes("the Google sign-in window was closed") &&
       closed.summary.startsWith("g@x") &&
@@ -577,6 +624,18 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       noGoogleWindows === 0,
     "…and the code signs localhost in, the login kept":
       as("bad@x")(byCode) && byCode.rows.includes("⚡bad@x"),
+    "a code asked for with the popup closed brings the code screen back":
+      brought.coding && brought.email === "code@x",
+    "a code typed over another tab: that popup says the login worked":
+      quiet &&
+      said.end === "✓ code@x signed in on localhost · hk" &&
+      !said.endErr &&
+      said.summary === "localhost only",
+    "…and the card over localhost shows it, with no strip":
+      as("code@x")(home) && !home.end,
+    "a login cancelled over another tab: that popup says why":
+      saidFailed.endErr &&
+      saidFailed.end === `⚠ Localhost Accounts: ${HOST}: login cancelled`,
     "the storefront's own Google landing page is blocked no longer":
       !stillBlocked,
     "the profile's staging jar is left as it was": jar === 0,

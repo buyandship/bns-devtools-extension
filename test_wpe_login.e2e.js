@@ -265,12 +265,22 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   // codes: host → the code typed on the code screen when that host's login
   // waits for one. `waits` is what that screen was told, in turn, and
   // `events` the stub's t_events, both of the last run
+  // `end` is how bg.js said the last run ended (its jobEnd text), and how
+  // many popups were open a second later: every run starts with none, so
+  // one there is one bg.js brought back
   const waits = [];
   let events = [];
+  let end = {};
+  const popupCount = () =>
+    ext.evaluate(() => chrome.extension.getViews({ type: "popup" }).length);
   const run = async (markets, codes, env = "staging") => {
     await stub();
     waits.length = 0;
-    await ext.evaluate(() => chrome.storage.session.remove("t_events"));
+    await ext.evaluate(async () => {
+      await chrome.storage.session.remove(["t_events", "jobEnd"]);
+      for (const view of chrome.extension.getViews({ type: "popup" }))
+        view.close();
+    });
     await ext.evaluate(
       async ({ markets, tabId, winId, BASIC, env }) => {
         const { wpeAccount: account } =
@@ -299,7 +309,13 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
         async () => (await chrome.storage.session.get("loginWait")).loginWait,
       );
       if (!wait || waits.at(-1)?.host === wait.host) continue;
-      waits.push({ host: wait.host, card: wait.card });
+      // the code screen, brought back for it: nothing here opened a popup
+      let popup = false;
+      for (let j = 0; j < 12 && !popup; j++) {
+        popup = (await popupCount()) > 0;
+        if (!popup) await sleep(250);
+      }
+      waits.push({ host: wait.host, card: wait.card, popup });
       await ext.evaluate(
         (loginCode) => chrome.runtime.sendMessage({ loginCode }),
         codes[wait.host],
@@ -311,6 +327,16 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
     const reply = await ext.evaluate(() =>
       window.batchDone ? window.batch : null,
     );
+    // written after the reply, and the popup opened after that
+    let jobEnd;
+    for (let i = 0; i < 20 && !jobEnd; i++) {
+      await sleep(250);
+      jobEnd = await ext.evaluate(
+        async () => (await chrome.storage.session.get("jobEnd")).jobEnd,
+      );
+    }
+    await sleep(1000);
+    end = { text: jobEnd?.text, popups: await popupCount() };
     reopenable.push(await closedWithToken());
     return Object.fromEntries(
       (reply?.result?.results ?? []).map(({ market, ...rest }) => [
@@ -392,6 +418,7 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   await server({ t_blind: [TW] });
   const blind = await run(["tw"]);
   const afterBlind = await counts();
+  const endBlind = end;
   show("no editor there", blind, afterBlind);
 
   // 3.
@@ -403,6 +430,7 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   );
   const both = await run(["tw", "sg"]);
   const afterBoth = await counts();
+  const endBoth = end;
   const keptBoth = await kept();
   show("two markets", both, afterBoth);
 
@@ -417,6 +445,8 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
   await server({ t_google: "closed" });
   const closed = await run(["tw", "sg"]);
   const afterClosed = await counts();
+  const endClosed = end;
+  console.log("ended:", JSON.stringify({ endBlind, endBoth, endClosed }));
   show("window closed", closed, afterClosed);
 
   // 6.
@@ -518,6 +548,17 @@ const scenario = async ({ ext, worker, sleep, SITE }) => {
       created.tw?.post === "1" &&
       created.sg?.error ===
         "no editor account here: Google sign-in created a customer account",
+    "a batch that worked says so, and brings no popup back":
+      endBoth.text === "✓ WP Editor: 2 opened" && endBoth.popups === 0,
+    "a market with no editor is said, and is no reason to bring the popup back":
+      endBlind.text === "⚠ WP Editor: 0 opened, 1 not (not logged in)" &&
+      endBlind.popups === 0,
+    "logins that failed bring the popup back, with the reason said once":
+      endClosed.text ===
+        "⚠ WP Editor: 0 opened, 2 not (login failed: the Google sign-in window was closed)" &&
+      endClosed.popups === 1,
+    "a code waited for with no popup open brings the code screen back":
+      codedWaits[0]?.popup === true,
     "markets with no Google login take a code each, in turn, and no window":
       coded.tw?.post === "1" &&
       coded.sg?.post === "1" &&

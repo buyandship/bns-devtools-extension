@@ -12,7 +12,8 @@
 //   openPopup(windowId?) opens the real toolbar popup over the incognito
 //             window (or the given one) and resolves to
 //             { evaluate(expression) } — call it AFTER staging any state
-//             the popup should see on open
+//             the popup should see on open. It closes one already open
+//   popupOpened() resolves to the popup bg.js opened itself, the same way
 //   worker()  resolves to the extension's live service worker (a Playwright
 //             Worker), for scenarios that stub bg.js's globals — call it
 //             right before use, Chrome restarts an idle worker
@@ -238,32 +239,52 @@ function runIncognitoTest(scenario, { serve, permissions = [] } = {}) {
     // a regular window — only the real popup sees the incognito tab as
     // active.
     const popups = [];
-    async function openPopup(windowId = win.id) {
-      const before = new Set(
-        (await targetList()).filter((t) => t.url === extUrl).map((t) => t.id),
-      );
-      const openErr = await ext.evaluate(
-        (winId) =>
-          chrome.action.openPopup({ windowId: winId }).then(
-            () => null,
-            (e) => e.message,
-          ),
-        windowId,
-      );
-      if (openErr) throw new Error("action.openPopup: " + openErr);
-      let popupWs;
-      for (let i = 0; i < 20 && !popupWs; i++) {
+    // popup.html targets already accounted for: the extension page above,
+    // then every popup attached
+    const known = new Set(
+      (await targetList()).filter((t) => t.url === extUrl).map((t) => t.id),
+    );
+    // attaches to a real popup not attached yet: the one openPopup just
+    // opened, or one bg.js brought back itself (showPopup there)
+    async function popupOpened() {
+      let target;
+      for (let i = 0; i < 20 && !target; i++) {
         await sleep(500);
-        const t = (await targetList()).find(
-          (t) => t.url === extUrl && !before.has(t.id),
+        target = (await targetList()).find(
+          (t) => t.url === extUrl && !known.has(t.id),
         );
-        popupWs = t?.webSocketDebuggerUrl;
       }
-      if (!popupWs) throw new Error("real popup target not found");
-      const popup = await attachRaw(popupWs);
+      if (!target) throw new Error("real popup target not found");
+      known.add(target.id);
+      const popup = await attachRaw(target.webSocketDebuggerUrl);
       popups.push(popup);
       console.log("attached to the real toolbar popup");
       return popup;
+    }
+    async function openPopup(windowId = win.id) {
+      // Chrome refuses a second popup, and bg.js may have opened one — or
+      // be opening it now, so each try closes what is open then
+      let openErr;
+      for (let i = 0; i < 6; i++) {
+        const closed = await ext.evaluate(() => {
+          const open = chrome.extension.getViews({ type: "popup" });
+          for (const view of open) view.close();
+          return open.length;
+        });
+        if (closed) await sleep(500);
+        openErr = await ext.evaluate(
+          (winId) =>
+            chrome.action.openPopup({ windowId: winId }).then(
+              () => null,
+              (e) => e.message,
+            ),
+          windowId,
+        );
+        if (!openErr) break;
+        await sleep(500);
+      }
+      if (openErr) throw new Error("action.openPopup: " + openErr);
+      return popupOpened();
     }
 
     // woken first: Chrome stops an idle worker, and a stopped one isn't
@@ -289,6 +310,7 @@ function runIncognitoTest(scenario, { serve, permissions = [] } = {}) {
       win,
       SITE,
       openPopup,
+      popupOpened,
       worker,
       sleep,
     });

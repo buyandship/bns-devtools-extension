@@ -171,7 +171,10 @@ selected region's host, and its own wording when the address is wrong.
 
 A report that lands while a popup is open is shown at once
 (`storage.onChanged` in `initWpEditor`): the sign-in window closes the
-popup that sent the batch.
+popup that sent the batch. Since 2026-12-03 a batch with a "login
+failed" market brings the popup back if none is open, as does a code
+that starts being waited for, and a popup over another tab says how the
+batch ended in a strip (`popup.md`, "How a login ended").
 
 ### Dropped: emailed codes for every market
 

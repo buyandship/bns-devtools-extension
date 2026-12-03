@@ -43,7 +43,9 @@ for its area.
   login cards share — kept session, password, Google or emailed code
   (`storefrontLogin` / `emailedCode` in `bg.js`,
   `test_login_code.e2e.js`) → `docs/design/localhost-accounts.md`. Its
-  code screen (`initCode` in `popup.js`) → `docs/design/popup.md`.
+  code screen (`initCode` in `popup.js`), how a login ended (`initEnded`
+  there, `jobEnded` in `bg.js`) and the popup brought back (`showPopup`
+  in `bg.js`) → `docs/design/popup.md`.
 - WP Editor (`editOnMarkets` and `wpe*` in `bg.js`, `popup.js`,
   `site-scope.js`), and the Google sign-in window it shares with
   Localhost Accounts (`googleToken` / `GOOGLE_CLIENT` / `LANDING_RULE` in

@@ -123,16 +123,79 @@ over.
   (ae and in, since 2026-12-03). A ⚡ row signs in at once and a G
   row elsewhere opens Google's sign-in window instead, which closes the
   popup — how that switch ended is in the card of the next one opened
-  (`localhost-accounts.md`).
+  (`localhost-accounts.md`), and a failed one brings the popup back
+  (below).
 - "Which login" names the host and the card that asked (`loginWait.card`):
   a WP Editor batch leads here too for those markets, one code at a time.
   It showed its place as dots and "market 2 of 3" while every market took
   a code (`wp-editor.md`, 2026-12-02); not rebuilt for two.
 - The toolbar icon carries a "code" badge for as long as the wait
   lasts — the popup is closed for most of it.
+- A wait that starts with no popup open brings the popup back (below):
+  in a WP Editor batch the sign-in window has just closed it, and the
+  badge was all that said a code was wanted.
 
 `test_contrast.e2e.js` measures the screen in both schemes;
 `test_login_code.e2e.js` drives it.
+
+## How a login ended, and the popup brought back
+
+Both from a review of the two login cards (2026-12-03). The cards say how
+their own job ended, but only over their own tab, and only to a popup
+that is open.
+
+**The end strip.** A code is mostly typed in a popup over the mail tab.
+There both login cards are locked and the code screen just went:
+signed in, refused and timed out looked the same. `bg.js` now keeps the
+end of every Localhost Accounts switch and WP Editor batch in
+`chrome.storage.session` `jobEnd` (`jobEnded`: `{ text, err, at,
+storeId | tabId }`), and `initEnded` in `popup.js` shows it in a strip
+above the hero ("✓ a@b signed in on localhost · hk", "⚠ Localhost
+Accounts: …", "⚠ WP Editor: 12 opened, 2 not (…)"), red for a failure,
+for as long as that popup is open.
+
+- Not in a popup whose own card says it: Localhost Accounts on that
+  cookie store, WP Editor over that tab. The same failure twice read as
+  two.
+- Any end that comes while the popup is open; on opening, only a failure
+  of the last 10 seconds — the one the popup was brought back for. A
+  success found on opening was the previous switch's, seconds old and
+  already on screen as a reloaded page (seen in the first e2e run).
+- A strip, not the header toast (first built as the toast): that is one
+  unwrapped pill, about 48 characters in a 360px popup, gone in 1.6s,
+  and a failure's reason runs to 140. The strip wraps and stays. It has
+  the code strip's shape with a plain edge: the dashed orange one means
+  a login is waiting.
+
+**The popup brought back** (`showPopup` in `bg.js`,
+`chrome.action.openPopup()`): when a code starts being waited for, and
+when a login failed — a switch that threw, or a batch with a "login
+failed" market — if no popup is open. Google's sign-in window closes the
+popup that asked, so until now a failure after it sat in storage for
+whoever opened the popup next, and a code wanted after it showed only as
+the badge: a batch with ae and in ticked could wait 3 minutes on each,
+unseen, before any editor opened.
+
+- It opens over whichever tab the user is on, and Chrome refuses it —
+  nothing happens — with a popup open already, with no browser window in
+  front, or before Chrome 127 (policy-installed extensions only until
+  then; `minimum_chrome_version` stays 111). The badge and the cards
+  still say it.
+- Not for a job that worked, nor for a batch whose only misses are "no
+  page" or "not logged in": those are a market's answer, and the opened
+  tabs or the reloaded page already show the rest.
+- ponytail: it takes the focus from whatever the user moved on to. Only
+  a late failure does that (a code not typed for 3 minutes); a
+  notification instead if it bites.
+- Probed in headless Chrome 149: right after a sign-in-sized window
+  closes it opens over the window behind, incognito included. Headless
+  has every window in front, so there a second popup can open beside one
+  over another window, which a real Chrome's one focused window rules
+  out — `test_login_code.e2e.js` step 16 leaves the card's message
+  unchecked for that reason. Not yet watched in a headed Chrome.
+
+`test_login_code.e2e.js` and `test_wpe_login.e2e.js` cover both;
+`e2e_harness.js` `popupOpened()` attaches to a popup `bg.js` opened.
 
 ## Drag to reorder
 
