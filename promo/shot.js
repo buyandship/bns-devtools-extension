@@ -3,6 +3,8 @@
 // screenshots it.
 //   promo/bns-devtools.png        English, 1440px — the README image (committed)
 //   promo/out/bns-devtools-*.png  zh + en at 2x for Slack (gitignored)
+//   promo/out/bns-devtools-store.png  English, exactly 1280x800 — the Chrome
+//                                 Web Store screenshot (gitignored)
 // Rerun after visible popup changes, not on every version bump.
 // Run: npm run promo   (needs Node >= 22 + npx playwright install chromium)
 // Regenerate on macOS: the emoji nudges below are measured against Apple
@@ -126,18 +128,35 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
     await page.close();
   }
 
-  for (const [lang, scale, file] of [
+  for (const [lang, scale, file, store] of [
     ["zh", 2, path.join(OUT, "bns-devtools-zh.png")],
     ["en", 2, path.join(OUT, "bns-devtools-en.png")],
     // GitHub shows README images at ~900px max — 1x keeps the repo light
     ["en", 1, path.join(__dirname, "bns-devtools.png")],
+    ["en", 1, path.join(OUT, "bns-devtools-store.png"), true],
   ]) {
-    const page = await browser.newPage({ deviceScaleFactor: scale });
+    const page = await browser.newPage({
+      deviceScaleFactor: scale,
+      viewport: { width: 1280, height: 800 },
+    });
     await page.goto(
       `file://${path.join(__dirname, "promo.html")}?v=${manifest.version}&lang=${lang}`,
     );
     await page.waitForLoadState("networkidle");
-    await page.locator("#canvas").screenshot({ path: file });
+    if (store) {
+      // The store takes 1280x800 and nothing else, full bleed: widen the
+      // canvas to that shape at the height its content gives it, zoom it to
+      // the viewport and shoot the viewport, whose size is exact whatever
+      // the layout rounds to. No CTA: it sends the reader to Slack to
+      // install, and this one is read on the store's own install page.
+      await page.evaluate(() => {
+        const canvas = document.getElementById("canvas");
+        canvas.querySelector(".cta").remove();
+        canvas.style.width = `${canvas.offsetHeight * 1.6}px`;
+        document.body.style.zoom = 1280 / canvas.offsetWidth;
+      });
+      await page.screenshot({ path: file });
+    } else await page.locator("#canvas").screenshot({ path: file });
     await page.close();
     console.log("wrote", path.relative(REPO, file));
   }

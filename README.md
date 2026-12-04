@@ -280,7 +280,7 @@ that was never bumped through a push (the first one) goes out.
 
 The README image is a real render of `popup.html` (chrome.\* stubbed):
 `npm run promo` rewrites `promo/bns-devtools.png` plus zh/en Slack-size
-copies in `promo/out/`. Rerun it after visible popup changes, not on every
+copies and the Chrome Web Store screenshot in `promo/out/`. Rerun it after visible popup changes, not on every
 version bump — the image doesn't need the latest version number. Run it on
 macOS: its emoji centering and fonts are tuned to Apple's.
 
@@ -289,6 +289,9 @@ secret `SLACK_BOT_TOKEN`, the channel ID as the repo variable
 `SLACK_CHANNEL_ID`, and the bot invited to the channel
 (`/invite @<app name>`) — without the invite the upload fails with
 `not_in_channel`.
+
+`npm run store-zip` builds the package for a Chrome Web Store upload
+instead — what it leaves out and why: `docs/releasing.md`.
 
 ## Login codes
 

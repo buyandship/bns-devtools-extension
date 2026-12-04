@@ -14,7 +14,8 @@
     "test:wp-editor": "node test_wp_editor.e2e.js",
     "test:contrast": "node test_contrast.e2e.js",
     "test:accounts": "node test_accounts.e2e.js",
-    "promo": "node promo/shot.js"
+    "promo": "node promo/shot.js",
+    "store-zip": "z=$PWD/bns-devtools-store-v$(jq -r .version manifest.json).zip && d=$(mktemp -d) && rm -f \"$z\" && git archive --format=zip -o \"$z\" HEAD && git show HEAD:manifest.json | jq 'del(.key) | .permissions -= [\"declarativeNetRequestFeedback\"]' > \"$d/manifest.json\" && zip -qj \"$z\" \"$d/manifest.json\" && zip -qd \"$z\" '*.md' && echo \"wrote $z\""
   },
   "devDependencies": {
     "playwright": "^1.61.1",

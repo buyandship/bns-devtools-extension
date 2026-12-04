@@ -24,3 +24,27 @@ Before the bump, run `npm run test:e2e`, or smoke-test tab-affecting
 features by hand in an incognito window (extension allowed in incognito):
 CI runs no browser tests, and a feature that misses the incognito tab
 fails silently.
+
+## Web Store package
+
+A domain-private Chrome Web Store listing is being prepared (2026-12). Until
+it is accepted the 2026-09 call above stands and Slack is where teammates
+install from. `npm run store-zip` writes `bns-devtools-store-v<version>.zip`
+from `HEAD` (needs `jq`), which differs from the Slack zip where the store
+requires it:
+
+- `manifest.json` at the zip's root: the store refuses one inside a folder.
+- No `key`: developers report the store refuses an upload carrying one. It
+  assigns its own ID, so a store install is a different extension from the
+  unpacked one — settings don't carry over, and the unpacked copy has to be
+  removed or both run.
+- No `declarativeNetRequestFeedback`: it only feeds the `onRuleMatchedDebug`
+  trace in `bg.js`, which packed installs don't have, and the review
+  rejects a permission nothing uses.
+- No `.md` files: the README's install steps are Load unpacked.
+
+`npm run promo` writes the listing's screenshot to
+`promo/out/bns-devtools-store.png` — the store takes 1280×800 or 640×400
+and nothing else. Publish it restricted to the domain, never Unlisted: the
+package holds the staging Basic Auth credential and the Cloudflare bypass
+token.

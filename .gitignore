@@ -3,3 +3,4 @@ node_modules/
 promo/out/
 .scratch/
 .env
+bns-devtools-store-*.zip
