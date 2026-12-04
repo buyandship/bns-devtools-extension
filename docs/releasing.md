@@ -43,8 +43,9 @@ requires it:
   rejects a permission nothing uses.
 - No `.md` files: the README's install steps are Load unpacked.
 
-`npm run promo` writes the listing's screenshot to
-`promo/out/bns-devtools-store.png` — the store takes 1280×800 or 640×400
-and nothing else. Publish it restricted to the domain, never Unlisted: the
+`npm run promo` writes the listing's images to `promo/out/`: the
+screenshot `bns-devtools-store.png` (the store takes 1280×800 or 640×400
+and nothing else) and the small promo tile `bns-devtools-tile.png`
+(440×280). The store icon is `icon-128.png`. Publish it restricted to the domain, never Unlisted: the
 package holds the staging Basic Auth credential and the Cloudflare bypass
 token.

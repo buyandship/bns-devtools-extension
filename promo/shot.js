@@ -5,6 +5,7 @@
 //   promo/out/bns-devtools-*.png  zh + en at 2x for Slack (gitignored)
 //   promo/out/bns-devtools-store.png  English, exactly 1280x800 — the Chrome
 //                                 Web Store screenshot (gitignored)
+//   promo/out/bns-devtools-tile.png   440x280, its small promo tile (gitignored)
 // Rerun after visible popup changes, not on every version bump.
 // Run: npm run promo   (needs Node >= 22 + npx playwright install chromium)
 // Regenerate on macOS: the emoji nudges below are measured against Apple
@@ -133,28 +134,43 @@ const stub = ({ scheme, hostPerms, version, rules }) => {
     ["en", 2, path.join(OUT, "bns-devtools-en.png")],
     // GitHub shows README images at ~900px max — 1x keeps the repo light
     ["en", 1, path.join(__dirname, "bns-devtools.png")],
-    ["en", 1, path.join(OUT, "bns-devtools-store.png"), true],
+    ["en", 1, path.join(OUT, "bns-devtools-store.png"), [1280, 800]],
+    ["en", 1, path.join(OUT, "bns-devtools-tile.png"), [440, 280]],
   ]) {
+    const [width, height] = store ?? [1280, 800];
     const page = await browser.newPage({
       deviceScaleFactor: scale,
-      viewport: { width: 1280, height: 800 },
+      viewport: { width, height },
     });
     await page.goto(
       `file://${path.join(__dirname, "promo.html")}?v=${manifest.version}&lang=${lang}`,
     );
     await page.waitForLoadState("networkidle");
     if (store) {
-      // The store takes 1280x800 and nothing else, full bleed: widen the
-      // canvas to that shape at the height its content gives it, zoom it to
-      // the viewport and shoot the viewport, whose size is exact whatever
-      // the layout rounds to. No CTA: it sends the reader to Slack to
-      // install, and this one is read on the store's own install page.
-      await page.evaluate(() => {
+      // The store takes these sizes and nothing else, full bleed: shoot the
+      // viewport, whose size is exact whatever the layout rounds to. The
+      // screenshot widens the canvas to that shape at the height its
+      // content gives it and zooms it to fit; the tile has room for the
+      // brand and the headline alone, and no version: nobody re-uploads it
+      // per release. No CTA on either: it sends the reader
+      // to Slack to install, and these are read on the store's own install
+      // page.
+      await page.evaluate((tile) => {
         const canvas = document.getElementById("canvas");
         canvas.querySelector(".cta").remove();
-        canvas.style.width = `${canvas.offsetHeight * 1.6}px`;
-        document.body.style.zoom = 1280 / canvas.offsetWidth;
-      });
+        if (tile) {
+          for (const el of canvas.querySelectorAll(
+            ".shots, .sub, .feats, .ver",
+          ))
+            el.remove();
+          canvas.style.cssText = "width: 440px; height: 280px; padding: 40px";
+          canvas.querySelector("h1").style.cssText =
+            "font-size: 36px; margin-top: 24px";
+        } else {
+          canvas.style.width = `${canvas.offsetHeight * 1.6}px`;
+          document.body.style.zoom = 1280 / canvas.offsetWidth;
+        }
+      }, width === 440);
       await page.screenshot({ path: file });
     } else await page.locator("#canvas").screenshot({ path: file });
     await page.close();
