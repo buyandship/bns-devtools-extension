@@ -70,6 +70,24 @@ async function tabStoreId() {
   )?.id;
 }
 
+// The market checkboxes of a card that acts on several markets at once (WP
+// Editor, Staging Version): the flag beside each code, ticked = included —
+// see .region in popup.html. toggled(code, checked) on every change.
+function marketBoxes(grid, toggled) {
+  for (const [code, flag] of MARKETS) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.code = code;
+    box.onchange = () => toggled(code, box.checked);
+    const l = document.createElement("label");
+    l.className = "ck";
+    l.dataset.flag = flag; // drawn by the ::before in popup.html
+    if (code.length > 2) l.style.gridColumn = "span 2"; // "global"
+    l.append(box, code);
+    grid.append(l);
+  }
+}
+
 // grey out + freeze a card whose tool cannot affect the current site: .na
 // shrinks it to a slim row (popup.html) that initCards won't open, and its
 // status line names where the tool does work instead of the tool's state
@@ -723,21 +741,9 @@ async function initWpEditor() {
     render();
     await chrome.storage.local.set({ wpeExcluded: excluded });
   };
-  for (const [code, flag] of MARKETS) {
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.dataset.code = code;
-    box.onchange = () =>
-      exclude(
-        box.checked ? excluded.filter((c) => c !== code) : [...excluded, code],
-      );
-    const l = document.createElement("label");
-    l.className = "ck";
-    l.dataset.flag = flag; // drawn by the ::before in popup.html
-    if (code.length > 2) l.style.gridColumn = "span 2"; // "global"
-    l.append(box, code);
-    $("#wpe-grid").append(l);
-  }
+  marketBoxes($("#wpe-grid"), (code, on) =>
+    exclude(on ? excluded.filter((c) => c !== code) : [...excluded, code]),
+  );
   $("#wpe-all").onclick = () => exclude([]);
   $("#wpe-none").onclick = () => exclude(MARKETS.map(([c]) => c));
 

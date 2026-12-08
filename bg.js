@@ -795,7 +795,14 @@ async function switchAccount({
 // Returns null for a login skipped on the jar's word, which the server may
 // not share (it can drop a login the cookie still names): editOnMarkets
 // comes back with trustJar false once the page shows no editor.
-async function editorLogin(host, account, basic, google, trustJar = true) {
+async function editorLogin(
+  host,
+  account,
+  basic,
+  google,
+  card,
+  trustJar = true,
+) {
   const known = account.usernames?.[host];
   if (
     trustJar &&
@@ -810,11 +817,72 @@ async function editorLogin(host, account, basic, google, trustJar = true) {
     email: account.email,
     basic,
     google,
-    card: "WP Editor",
+    card,
   });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
   return { username: cookie ? wpUsername(cookie.value) : null, created };
+}
+
+// One batch's logins as the saved editor account, for editOnMarkets and
+// setStagingVersion: login(host, trustJar) is editorLogin once per host and
+// answer, and saveLearned() keeps the usernames those logins set. `card`
+// is the one that asked: the code screen names it for a login that waits
+// for its emailed code.
+function batchLogins(env, account, basic, card) {
+  // host → its editorLogin; "<host> again" → the one that didn't take the
+  // jar's word, after a page there showed no editor
+  const logins = new Map();
+  const learned = {}; // host → the username its login set
+  // the batch's one Google sign-in, back to the first market that needs a
+  // login. A window closed unanswered fails every login waiting on it, and
+  // isn't opened again for the rest
+  let token;
+  // once per host (hk's two pages share one); resolves null for a login
+  // skipped on the jar's word
+  const login = (host, trustJar = true) => {
+    const key = trustJar ? host : `${host} again`;
+    if (!logins.has(key))
+      logins.set(
+        key,
+        editorLogin(
+          host,
+          account,
+          basic,
+          () => (token ??= googleToken(env, host, account.email)),
+          card,
+          trustJar,
+        ).then(
+          (done) => {
+            if (done?.username) learned[host] = done.username;
+            return done;
+          },
+          (e) => {
+            // storefrontLogin's message leads with the host; the report
+            // already says which market
+            throw new Error(
+              `login failed: ${e.message.replace(`${host}: `, "")}`,
+            );
+          },
+        ),
+      );
+    return logins.get(key);
+  };
+  // saved once, after every login has settled: per-login writes to the
+  // one storage key would race and drop each other's. Not if the account
+  // was replaced or forgotten mid-batch
+  const saveLearned = async () => {
+    if (!Object.keys(learned).length) return;
+    const { wpeAccount } = await chrome.storage.local.get("wpeAccount");
+    if (wpeAccount?.email === account.email)
+      await chrome.storage.local.set({
+        wpeAccount: {
+          ...wpeAccount,
+          usernames: { ...wpeAccount.usernames, ...learned },
+        },
+      });
+  };
+  return { login, saveLearned };
 }
 
 // WP Editor card (initWpEditor in popup.js): open the WordPress editor for
@@ -848,44 +916,13 @@ async function editOnMarkets({
   const page = editPath(path);
   // the staging gate's header, sent even with the Basic Auth card off
   const stagingBasic = env === "staging" ? basic : undefined;
-  // host → its editorLogin; "<host> again" → the one that didn't take the
-  // jar's word, after a page there showed no editor
-  const logins = new Map();
-  const learned = {}; // host → the username its login set
-  // the batch's one Google sign-in, back to the first market that needs a
-  // login. A window closed unanswered fails every login waiting on it, and
-  // isn't opened again for the rest
-  let token;
+  const { login, saveLearned } = batchLogins(
+    env,
+    account,
+    stagingBasic,
+    "WP Editor",
+  );
   const targets = editTargets(env, markets, page);
-  // once per host (hk's two pages share one); resolves null for a login
-  // skipped on the jar's word
-  const login = (host, trustJar = true) => {
-    const key = trustJar ? host : `${host} again`;
-    if (!logins.has(key))
-      logins.set(
-        key,
-        editorLogin(
-          host,
-          account,
-          stagingBasic,
-          () => (token ??= googleToken(env, host, account.email)),
-          trustJar,
-        ).then(
-          (done) => {
-            if (done?.username) learned[host] = done.username;
-            return done;
-          },
-          (e) => {
-            // storefrontLogin's message leads with the host; the report
-            // already says which market
-            throw new Error(
-              `login failed: ${e.message.replace(`${host}: `, "")}`,
-            );
-          },
-        ),
-      );
-    return logins.get(key);
-  };
   const pages = await Promise.all(
     targets.map(async ({ market, url }) => {
       const { host } = new URL(url);
@@ -954,19 +991,7 @@ async function editOnMarkets({
           index: source ? source.index + 1 + opened.length : undefined,
         }),
       );
-  // saved once, after every login has settled: per-login writes to the
-  // one storage key would race and drop each other's. Not if the account
-  // was replaced or forgotten mid-batch
-  if (Object.keys(learned).length) {
-    const { wpeAccount } = await chrome.storage.local.get("wpeAccount");
-    if (wpeAccount?.email === account.email)
-      await chrome.storage.local.set({
-        wpeAccount: {
-          ...wpeAccount,
-          usernames: { ...wpeAccount.usernames, ...learned },
-        },
-      });
-  }
+  await saveLearned();
   const report = {
     env,
     path: page,
