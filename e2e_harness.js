@@ -258,6 +258,12 @@ function runIncognitoTest(scenario, { serve, permissions = [] } = {}) {
       known.add(target.id);
       const popup = await attachRaw(target.webSocketDebuggerUrl);
       popups.push(popup);
+      // a popup bg.js opened can be attached before its document is there:
+      // a scenario's first look would find no <body> to read
+      for (let i = 0; i < 40; i++) {
+        if (await popup.evaluate("!!document.body").catch(() => false)) break;
+        await sleep(50);
+      }
       console.log("attached to the real toolbar popup");
       return popup;
     }
