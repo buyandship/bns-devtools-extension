@@ -5,7 +5,7 @@ Fixed — do not redesign. Decided 2026-07 after prototyping three layouts;
 
 Decisions about one card or the ⚙️ menu are beside this file:
 `localhost-accounts.md`, `wp-editor.md`, `langkey-finder.md`,
-`test-shipments.md`, `settings-menu.md`.
+`test-shipments.md`, `staging-version.md`, `settings-menu.md`.
 
 ## Layout
 
@@ -29,7 +29,7 @@ Cards remember their expand/collapse state via
 first-run default.
 
 The action cards — Market Switcher, Localhost Accounts, WP Editor, Langkey
-Finder, Test Shipments — have no toggle (actions, not states), so they're
+Finder, Test Shipments, Staging Version — have no toggle (actions, not states), so they're
 absent from `renderHero()`'s `anyActive`.
 
 ## The local_rand_0to9_force card's status line
@@ -62,7 +62,9 @@ flag grid is now only the Market Switcher's, where a flag is a
 destination; the Localhost region is a `<select>` (changed rarely, so
 its second click is fine) and the WP Editor markets are checkboxes with
 the flag beside each code. A new market picker takes the control that
-matches what its click does, never the grid again.
+matches what its click does, never the grid again — the Staging Version
+card's markets (2026-12-08) are the WP Editor's checkboxes, with a set of
+their own.
 
 ## Locked cards
 
