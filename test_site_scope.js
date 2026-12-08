@@ -21,6 +21,11 @@ const {
   shipmentTrackno,
   shipmentOptions,
   shipmentRequests,
+  VERSION_SETTINGS,
+  buildVersion,
+  customizeForm,
+  customizeSave,
+  customizeSaved,
 } = require("./site-scope");
 const patterns = require("./manifest.json").host_permissions;
 
@@ -400,5 +405,202 @@ assert.deepStrictEqual(
     },
   ],
 );
+
+// --- Staging Version (docs/design/staging-version.md) ---
+const SHA = "273d3307ff3dd8102c99de77105e836ae83fc950";
+// the two repos whose build a market's Customizer names (the theme's
+// registerThemeSettings in bns-coupons)
+assert.deepStrictEqual(VERSION_SETTINGS, {
+  member: "storetype_theme_2019_member_version",
+  2019: "storetype_theme_2019_version",
+});
+const MEMBER_VERSION = VERSION_SETTINGS.member;
+// the value itself, a release note's line, a preview URL
+assert.strictEqual(buildVersion(`3360/${SHA}`), `3360/${SHA}`);
+assert.strictEqual(buildVersion(` \`3360/${SHA}\`\n`), `3360/${SHA}`);
+assert.strictEqual(
+  buildVersion(
+    `https://test-hk.buynship.com/account/v2020/3360/${SHA}/account/`,
+  ),
+  `3360/${SHA}`,
+);
+assert.strictEqual(buildVersion("3360"), null);
+assert.strictEqual(buildVersion(`3360/${SHA.slice(1)}`), null); // short sha
+assert.strictEqual(buildVersion(`3360/${SHA}0`), null); // long sha
+assert.strictEqual(buildVersion(`/${SHA}`), null);
+// a path with no build in it: the digits that end the word before the sha
+// aren't one (…/v2020/<sha>/ read as build 2020)
+assert.strictEqual(
+  buildVersion(`https://test-hk.buynship.com/account/v2020/${SHA}/account/`),
+  null,
+);
+assert.strictEqual(buildVersion(`bns-web-revamp2019/${SHA}`), null);
+// nor is a sha that runs on into something else
+assert.strictEqual(buildVersion(`3360/${SHA}xyz`), null);
+assert.strictEqual(buildVersion(`3360/${SHA}_1`), null);
+assert.strictEqual(buildVersion(""), null);
+
+// customize.php as WordPress prints it (wp_json_encode: "/" as "\/")
+const customizer = (settings) => `<script type="text/javascript">
+		var _wpCustomizeSettings = {"changeset":{"uuid":"81f84bcb-3cd9-4337-886d-6ff703ec8be6","branching":false},"theme":{"stylesheet":"buyandship-hk-2019","active":true},"url":{"home":"https:\\/\\/test-hk.buynship.com\\/"},"nonce":{"save":"afc3bf62a8","preview":"b31272ee99","switch_themes":"0123456789"}};
+		_wpCustomizeSettings.initialClientTimestamp = _.now();
+		_wpCustomizeSettings.controls = {};
+		_wpCustomizeSettings.settings = {};
+		(function ( s ){
+s["blogname"] = {"value":"Buyandship","transport":"postMessage","dirty":false,"type":"option"};
+${settings}})( _wpCustomizeSettings.settings );
+</script>`;
+const FORM = {
+  nonce: "afc3bf62a8",
+  preview: "b31272ee99",
+  theme: "buyandship-hk-2019",
+};
+assert.deepStrictEqual(
+  customizeForm(
+    customizer(
+      `s["${MEMBER_VERSION}"] = {"value":"3359\\/${SHA}","transport":"refresh","dirty":false,"type":"option"};\n`,
+    ),
+    MEMBER_VERSION,
+  ),
+  { ...FORM, was: `3359/${SHA}` },
+);
+// each repo's own setting: the 2019 one isn't read as the member centre's
+const BOTH = customizer(
+  `s["${VERSION_SETTINGS[2019]}"] = {"value":"812\\/${SHA}","type":"option"};\ns["${MEMBER_VERSION}"] = {"value":"3359\\/${SHA}","type":"option"};\n`,
+);
+assert.strictEqual(customizeForm(BOTH, MEMBER_VERSION).was, `3359/${SHA}`);
+assert.strictEqual(
+  customizeForm(BOTH, VERSION_SETTINGS[2019]).was,
+  `812/${SHA}`,
+);
+// a market whose theme has no such setting: the form, and no version
+assert.deepStrictEqual(customizeForm(customizer(""), MEMBER_VERSION), {
+  ...FORM,
+  was: null,
+});
+// a setting never saved is an empty string, not a missing one
+assert.strictEqual(
+  customizeForm(
+    customizer(
+      `s["${MEMBER_VERSION}"] = {"value":"","transport":"refresh","dirty":false,"type":"option"};\n`,
+    ),
+    MEMBER_VERSION,
+  ).was,
+  "",
+);
+// not the Customizer: the login page, or "not allowed to customize"
+for (const body of [
+  "<!DOCTYPE html><form id=loginform>",
+  "var _wpCustomizeSettings = {oops};",
+  'var _wpCustomizeSettings = {"theme":{}};',
+])
+  assert.strictEqual(customizeForm(body, MEMBER_VERSION), null);
+
+// what the Customizer's own save posts (the curl it was copied from), with
+// a changeset of this save's own
+const UUID = "0f0e0d0c-1111-4222-8333-444455556666";
+assert.deepStrictEqual(
+  Object.fromEntries(
+    new URLSearchParams(
+      customizeSave(FORM, VERSION_SETTINGS[2019], `3360/${SHA}`, UUID),
+    ),
+  ),
+  {
+    pll_ajax_backend: "1",
+    wp_customize: "on",
+    customize_theme: "buyandship-hk-2019",
+    nonce: "afc3bf62a8",
+    customize_changeset_uuid: UUID,
+    customized: JSON.stringify({ [VERSION_SETTINGS[2019]]: `3360/${SHA}` }),
+    customize_changeset_status: "publish",
+    action: "customize_save",
+    customize_preview_nonce: "b31272ee99",
+  },
+);
+
+// WordPress's answer: null = saved, else why not
+assert.strictEqual(
+  customizeSaved(
+    {
+      success: true,
+      data: {
+        setting_validities: { [MEMBER_VERSION]: true },
+        changeset_status: "publish",
+      },
+    },
+    MEMBER_VERSION,
+  ),
+  null,
+);
+assert.strictEqual(
+  customizeSaved({ success: false, data: "invalid_nonce" }, MEMBER_VERSION),
+  "invalid_nonce",
+);
+assert.strictEqual(
+  customizeSaved(
+    {
+      success: false,
+      data: { code: "changeset_locked", message: "Locked" },
+    },
+    MEMBER_VERSION,
+  ),
+  "changeset_locked",
+);
+// taken, but not as a publish (an account that may not publish)
+assert.strictEqual(
+  customizeSaved(
+    {
+      success: true,
+      data: {
+        setting_validities: { [MEMBER_VERSION]: true },
+        changeset_status: "draft",
+      },
+    },
+    MEMBER_VERSION,
+  ),
+  "not published (draft)",
+);
+// published without the setting: WordPress drops one it doesn't know
+assert.strictEqual(
+  customizeSaved(
+    {
+      success: true,
+      data: { setting_validities: {}, changeset_status: "publish" },
+    },
+    MEMBER_VERSION,
+  ),
+  "setting not taken",
+);
+assert.strictEqual(
+  customizeSaved(
+    {
+      success: true,
+      data: {
+        setting_validities: {
+          [MEMBER_VERSION]: { bad: { message: "Invalid value." } },
+        },
+        changeset_status: "publish",
+      },
+    },
+    MEMBER_VERSION,
+  ),
+  "Invalid value.",
+);
+// another setting's validity isn't this one's
+assert.strictEqual(
+  customizeSaved(
+    {
+      success: true,
+      data: {
+        setting_validities: { [MEMBER_VERSION]: true },
+        changeset_status: "publish",
+      },
+    },
+    VERSION_SETTINGS[2019],
+  ),
+  "setting not taken",
+);
+assert.strictEqual(customizeSaved(null, MEMBER_VERSION), "no answer");
+assert.strictEqual(customizeSaved("0", MEMBER_VERSION), "no answer"); // admin-ajax's "0"
 
 console.log("site scope OK");

@@ -808,8 +808,10 @@
         font-size: 15px;
         line-height: 1.1;
       }
-      /* WP Editor: after a run the status line is the per-market report */
-      #wpe-msg.report {
+      /* WP Editor, Staging Version: after a run the status line is the
+         per-market report */
+      #wpe-msg.report,
+      #mv-msg.report {
         font-family: ui-monospace, Menlo, monospace;
         white-space: pre-line;
       }
@@ -1181,6 +1183,14 @@
             <div class="mod-text">
               <div class="t">Test Shipments</div>
               <div class="s">make a shipment, set its status</div>
+            </div>
+          </label>
+          <label class="menu-item">
+            <input type="checkbox" id="set-mv" />
+            <span>🏷️</span>
+            <div class="mod-text">
+              <div class="t">Staging Version</div>
+              <div class="s">MCR or 2019 build on staging markets</div>
             </div>
           </label>
           <label class="menu-item">
@@ -1593,6 +1603,57 @@
         <div class="hint" id="ship-msg">
           Shipments are made on the account this tab is logged in as, with a
           made-up item. Test data only.
+        </div>
+      </div>
+    </details>
+
+    <!-- hidden until ticked under ⚙️ Developer (initSettings) -->
+    <details class="module" id="mv" hidden>
+      <summary>
+        <div class="mod-icon">🏷️</div>
+        <div class="mod-text">
+          <div class="t">
+            Staging Version
+            <span
+              class="info"
+              title="Sets one repo's build — the member centre's (MCR) or 2019's — on every ticked staging market's WordPress at once, as its Customizer would. Paste the build's number/sha from that repo's CI run (or MCR's preview URL). Logs in as the WP Editor card's saved account on each market where this browser isn't already — with one Google sign-in for all of them — and that account must be able to customize the theme there. Everyone on those markets gets the build. Staging only."
+              >ⓘ</span
+            >
+          </div>
+          <div class="s" id="mv-summary"></div>
+        </div>
+        <span class="chev">▶</span>
+        <span class="grip">⋮⋮</span>
+      </summary>
+      <div class="mod-body">
+        <div class="label">Repo</div>
+        <div class="seg" id="mv-repo">
+          <button data-repo="member">member</button>
+          <button data-repo="2019">2019</button>
+        </div>
+        <div class="label-row">
+          <div class="label">Markets</div>
+          <span
+            ><button id="mv-all">all</button
+            ><button id="mv-none">none</button></span
+          >
+        </div>
+        <div class="cks" id="mv-grid"></div>
+        <div class="label">Version</div>
+        <form class="acct-add" id="mv-form">
+          <input
+            id="mv-in"
+            placeholder="3360/273d3307… or its preview URL"
+            autocomplete="off"
+            aria-label="Member centre version"
+          />
+        </form>
+        <div class="seg">
+          <button id="mv-go" class="primary" form="mv-form"></button>
+        </div>
+        <div class="hint" id="mv-msg">
+          The build's number/sha from that repo's CI run. Untick a market to
+          leave it out. Logs in as the WP Editor card's account.
         </div>
       </div>
     </details>
