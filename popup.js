@@ -70,6 +70,24 @@ async function tabStoreId() {
   )?.id;
 }
 
+// The market checkboxes of a card that acts on several markets at once (WP
+// Editor, Staging Version): the flag beside each code, ticked = included —
+// see .region in popup.html. toggled(code, checked) on every change.
+function marketBoxes(grid, toggled) {
+  for (const [code, flag] of MARKETS) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.code = code;
+    box.onchange = () => toggled(code, box.checked);
+    const l = document.createElement("label");
+    l.className = "ck";
+    l.dataset.flag = flag; // drawn by the ::before in popup.html
+    if (code.length > 2) l.style.gridColumn = "span 2"; // "global"
+    l.append(box, code);
+    grid.append(l);
+  }
+}
+
 // grey out + freeze a card whose tool cannot affect the current site: .na
 // shrinks it to a slim row (popup.html) that initCards won't open, and its
 // status line names where the tool does work instead of the tool's state
@@ -723,21 +741,9 @@ async function initWpEditor() {
     render();
     await chrome.storage.local.set({ wpeExcluded: excluded });
   };
-  for (const [code, flag] of MARKETS) {
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.dataset.code = code;
-    box.onchange = () =>
-      exclude(
-        box.checked ? excluded.filter((c) => c !== code) : [...excluded, code],
-      );
-    const l = document.createElement("label");
-    l.className = "ck";
-    l.dataset.flag = flag; // drawn by the ::before in popup.html
-    if (code.length > 2) l.style.gridColumn = "span 2"; // "global"
-    l.append(box, code);
-    $("#wpe-grid").append(l);
-  }
+  marketBoxes($("#wpe-grid"), (code, on) =>
+    exclude(on ? excluded.filter((c) => c !== code) : [...excluded, code]),
+  );
   $("#wpe-all").onclick = () => exclude([]);
   $("#wpe-none").onclick = () => exclude(MARKETS.map(([c]) => c));
 
@@ -844,6 +850,170 @@ async function initWpEditor() {
     if (live && area === "session" && report) showReport(report);
   });
   if (!live) lockCard($("#wpe"));
+}
+
+// --- Staging Version: a repo's build on the staging markets --------------
+// An action card (no toggle, absent from renderHero), under developer
+// options. Nothing about it depends on the tab — bg.js setStagingVersion
+// talks to the staging markets' WordPress from the regular profile's jar —
+// so it is locked nowhere, incognito included. It logs in as the WP Editor
+// card's saved account (wpeAccount): the same person's WordPress account.
+// The markets are checkboxes like that card's, with a set of their own
+// (mvExcluded). The repo is picked per popup and starts on the member
+// centre: one remembered would send the next paste to the other repo's
+// setting. The last run's report is bg.js's to keep (chrome.storage.session
+// mvReport): Google's sign-in window closes the popup that asked.
+// docs/design/staging-version.md.
+async function initStagingVersion() {
+  const [{ wpeAccount, mvExcluded }, { mvReport, mvRunning }, rules] =
+    await Promise.all([
+      chrome.storage.local.get({ wpeAccount: null, mvExcluded: [] }),
+      chrome.storage.session.get(["mvReport", "mvRunning"]),
+      fetch(chrome.runtime.getURL("rules.json")).then((r) => r.json()),
+    ]);
+  // the staging gate's header, as initWpEditor sends it (rule 4)
+  const BASIC = rules.find((r) => r.id === 4).action.requestHeaders[0].value;
+  const HINT = $("#mv-msg").textContent;
+  // "3360/273d330": the build number says which, the sha's start confirms
+  const short = (version) => version.replace(/(\/.{7}).*/, "$1");
+  let account = wpeAccount;
+  let excluded = mvExcluded;
+  let repo = "member";
+  // a batch is running — this popup's, or one an earlier popup sent (bg.js
+  // mvRunning)
+  let running = !!mvRunning;
+  let last = "staging"; // or how the last run ended
+  const selected = () =>
+    MARKETS.map(([c]) => c).filter((c) => !excluded.includes(c));
+
+  function render() {
+    for (const b of $("#mv-repo").children)
+      b.classList.toggle("on", b.dataset.repo === repo);
+    for (const box of $("#mv-grid").querySelectorAll("input"))
+      box.checked = !excluded.includes(box.dataset.code);
+    const n = selected().length;
+    $("#mv-go").textContent = running
+      ? "Setting…"
+      : !account
+        ? "Save the WP Editor account first"
+        : `Set ${repo} on ${n} staging market${n === 1 ? "" : "s"}`;
+    $("#mv-go").disabled =
+      running || !account || !n || !buildVersion($("#mv-in").value);
+    $("#mv-summary").textContent = last;
+  }
+
+  // the status line after a run: the repo and version, one line per failure
+  // reason (codes uppercased, as the WP Editor's), then the count:
+  //   member · 3360/273d330
+  //   ⚠ no Customizer access: IN, JP
+  //   ✓ 9 set, 3 already on it
+  //   was 3359/<sha>: HK, TW, …
+  // The "was" lines are the way back from a wrong click: what each market
+  // it set was on before, in full so it can be pasted back, and nowhere
+  // else once the next run starts (bg.js drops mvReport).
+  function showReport({ repo, version, results, error }) {
+    $("#mv-msg").classList.add("report");
+    if (error) {
+      last = "⚠ failed";
+      say($("#mv-msg"), `⚠ ${error}`, true);
+      return render();
+    }
+    const failed = new Map(); // error → markets
+    for (const r of results)
+      if (r.error)
+        failed.set(r.error, [...(failed.get(r.error) ?? []), r.market]);
+    const done = results.filter((r) => !r.error);
+    const same = done.filter((r) => r.same).length;
+    const before = new Map(); // the version before → the markets set from it
+    for (const r of done)
+      if (!r.same) before.set(r.was, [...(before.get(r.was) ?? []), r.market]);
+    const warn = (text) =>
+      Object.assign(document.createElement("span"), {
+        className: "err",
+        textContent: text,
+      });
+    say($("#mv-msg"), "");
+    $("#mv-msg").append(
+      `${repo} · ${short(version)}`,
+      ...[...failed].flatMap(([e, markets]) => [
+        "\n",
+        warn(`⚠ ${e}: ${markets.join(", ").toUpperCase()}`),
+      ]),
+      ...(done.length
+        ? [
+            `\n✓ ${done.length - same} set${same ? `, ${same} already on it` : ""}`,
+          ]
+        : []),
+      ...[...before].map(
+        ([was, markets]) =>
+          `\nwas ${was || "(empty)"}: ${markets.join(", ").toUpperCase()}`,
+      ),
+    );
+    last = `${failed.size ? "⚠" : "✓"} ${repo} · ${done.length}/${results.length} on ${short(version)}`;
+    render();
+  }
+
+  for (const b of $("#mv-repo").children)
+    b.onclick = () => {
+      repo = b.dataset.repo;
+      render();
+    };
+  const exclude = async (codes) => {
+    excluded = codes;
+    render();
+    await chrome.storage.local.set({ mvExcluded: excluded });
+  };
+  marketBoxes($("#mv-grid"), (code, on) =>
+    exclude(on ? excluded.filter((c) => c !== code) : [...excluded, code]),
+  );
+  $("#mv-all").onclick = () => exclude([]);
+  $("#mv-none").onclick = () => exclude(MARKETS.map(([c]) => c));
+  $("#mv-in").oninput = render;
+  $("#mv-form").onsubmit = async (e) => {
+    e.preventDefault();
+    // what the button said when it was pressed: the repo could be switched
+    // while the account is read
+    const sent = { repo, version: buildVersion($("#mv-in").value) };
+    const { version } = sent;
+    const markets = selected();
+    // as saved now: bg.js may have learned usernames since this popup opened
+    account = (await chrome.storage.local.get("wpeAccount")).wpeAccount;
+    if (running || !version || !markets.length || !account) return render();
+    running = true;
+    $("#mv-msg").classList.remove("report");
+    say($("#mv-msg"), HINT);
+    render();
+    const reply = await chrome.runtime
+      .sendMessage({
+        setStagingVersion: { ...sent, markets, account, basic: BASIC },
+      })
+      .catch((e) => ({ error: e.message }));
+    running = false;
+    showReport(
+      reply?.ok
+        ? reply.result
+        : { error: reply?.error ?? "no reply from bg.js" },
+    );
+    if ($("#mv-msg").querySelector(".err"))
+      $("#mv-msg").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+
+  render();
+  if (mvReport) showReport(mvReport);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    // a batch that ends while this popup is open, whichever popup sent it
+    if (area === "session" && changes.mvReport?.newValue)
+      showReport(changes.mvReport.newValue);
+    if (area === "session" && changes.mvRunning) {
+      running = !!changes.mvRunning.newValue;
+      render();
+    }
+    // the account saved or forgotten in the WP Editor card
+    if (area === "local" && changes.wpeAccount) {
+      account = changes.wpeAccount.newValue ?? null;
+      render();
+    }
+  });
 }
 
 // --- The code screen: a login waiting for its emailed code -----------------
@@ -1311,6 +1481,7 @@ async function initSettings() {
       showWpe: false,
       showLangkey: false,
       showShipments: false,
+      showMv: false,
     }),
     chrome.declarativeNetRequest.getEnabledRulesets(),
     siteReady,
@@ -1322,6 +1493,7 @@ async function initSettings() {
     $("#wpe").hidden = !s.showWpe;
     $("#lk").hidden = !(s.devMode && s.showLangkey);
     $("#ship").hidden = !(s.devMode && s.showShipments);
+    $("#mv").hidden = !(s.devMode && s.showMv);
     $("#ec").checked = s.eventConsole;
     $("#set-ua").checked = s.uaOn;
     $("#set-ob").checked = s.onboarding;
@@ -1329,6 +1501,7 @@ async function initSettings() {
     $("#set-wpe").checked = s.showWpe;
     $("#set-lk").checked = s.showLangkey;
     $("#set-ship").checked = s.showShipments;
+    $("#set-mv").checked = s.showMv;
     $("#dev-group").hidden = !s.devMode;
   }
   async function save(patch) {
@@ -1402,10 +1575,16 @@ async function initSettings() {
   $("#set-wpe").onchange = tickCard("showWpe", $("#wpe"));
   $("#set-lk").onchange = tickCard("showLangkey", $("#lk"));
   $("#set-ship").onchange = tickCard("showShipments", $("#ship"));
+  $("#set-mv").onchange = tickCard("showMv", $("#mv"));
   // like Android, turning developer options off resets what they enabled:
   // a card added to the group gets its show* key cleared here too
   $("#dev-off").onclick = () =>
-    save({ devMode: false, showShipments: false, showLangkey: false });
+    save({
+      devMode: false,
+      showShipments: false,
+      showLangkey: false,
+      showMv: false,
+    });
 
   const toast = $("#toast");
   let toastTimer;
@@ -1606,6 +1785,7 @@ Promise.allSettled([
   initWpEditor(),
   initLangkey(),
   initShipments(),
+  initStagingVersion(),
   initTheme(),
   initSettings(),
   initCode(),

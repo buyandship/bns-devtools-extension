@@ -795,7 +795,14 @@ async function switchAccount({
 // Returns null for a login skipped on the jar's word, which the server may
 // not share (it can drop a login the cookie still names): editOnMarkets
 // comes back with trustJar false once the page shows no editor.
-async function editorLogin(host, account, basic, google, trustJar = true) {
+async function editorLogin(
+  host,
+  account,
+  basic,
+  google,
+  card,
+  trustJar = true,
+) {
   const known = account.usernames?.[host];
   if (
     trustJar &&
@@ -810,11 +817,72 @@ async function editorLogin(host, account, basic, google, trustJar = true) {
     email: account.email,
     basic,
     google,
-    card: "WP Editor",
+    card,
   });
   // the cookie this login set on the host, not any parent-domain one
   const cookie = cookies.find((c) => WP_LOGIN.test(c.name));
   return { username: cookie ? wpUsername(cookie.value) : null, created };
+}
+
+// One batch's logins as the saved editor account, for editOnMarkets and
+// setStagingVersion: login(host, trustJar) is editorLogin once per host and
+// answer, and saveLearned() keeps the usernames those logins set. `card`
+// is the one that asked: the code screen names it for a login that waits
+// for its emailed code.
+function batchLogins(env, account, basic, card) {
+  // host → its editorLogin; "<host> again" → the one that didn't take the
+  // jar's word, after a page there showed no editor
+  const logins = new Map();
+  const learned = {}; // host → the username its login set
+  // the batch's one Google sign-in, back to the first market that needs a
+  // login. A window closed unanswered fails every login waiting on it, and
+  // isn't opened again for the rest
+  let token;
+  // once per host (hk's two pages share one); resolves null for a login
+  // skipped on the jar's word
+  const login = (host, trustJar = true) => {
+    const key = trustJar ? host : `${host} again`;
+    if (!logins.has(key))
+      logins.set(
+        key,
+        editorLogin(
+          host,
+          account,
+          basic,
+          () => (token ??= googleToken(env, host, account.email)),
+          card,
+          trustJar,
+        ).then(
+          (done) => {
+            if (done?.username) learned[host] = done.username;
+            return done;
+          },
+          (e) => {
+            // storefrontLogin's message leads with the host; the report
+            // already says which market
+            throw new Error(
+              `login failed: ${e.message.replace(`${host}: `, "")}`,
+            );
+          },
+        ),
+      );
+    return logins.get(key);
+  };
+  // saved once, after every login has settled: per-login writes to the
+  // one storage key would race and drop each other's. Not if the account
+  // was replaced or forgotten mid-batch
+  const saveLearned = async () => {
+    if (!Object.keys(learned).length) return;
+    const { wpeAccount } = await chrome.storage.local.get("wpeAccount");
+    if (wpeAccount?.email === account.email)
+      await chrome.storage.local.set({
+        wpeAccount: {
+          ...wpeAccount,
+          usernames: { ...wpeAccount.usernames, ...learned },
+        },
+      });
+  };
+  return { login, saveLearned };
 }
 
 // WP Editor card (initWpEditor in popup.js): open the WordPress editor for
@@ -848,44 +916,13 @@ async function editOnMarkets({
   const page = editPath(path);
   // the staging gate's header, sent even with the Basic Auth card off
   const stagingBasic = env === "staging" ? basic : undefined;
-  // host → its editorLogin; "<host> again" → the one that didn't take the
-  // jar's word, after a page there showed no editor
-  const logins = new Map();
-  const learned = {}; // host → the username its login set
-  // the batch's one Google sign-in, back to the first market that needs a
-  // login. A window closed unanswered fails every login waiting on it, and
-  // isn't opened again for the rest
-  let token;
+  const { login, saveLearned } = batchLogins(
+    env,
+    account,
+    stagingBasic,
+    "WP Editor",
+  );
   const targets = editTargets(env, markets, page);
-  // once per host (hk's two pages share one); resolves null for a login
-  // skipped on the jar's word
-  const login = (host, trustJar = true) => {
-    const key = trustJar ? host : `${host} again`;
-    if (!logins.has(key))
-      logins.set(
-        key,
-        editorLogin(
-          host,
-          account,
-          stagingBasic,
-          () => (token ??= googleToken(env, host, account.email)),
-          trustJar,
-        ).then(
-          (done) => {
-            if (done?.username) learned[host] = done.username;
-            return done;
-          },
-          (e) => {
-            // storefrontLogin's message leads with the host; the report
-            // already says which market
-            throw new Error(
-              `login failed: ${e.message.replace(`${host}: `, "")}`,
-            );
-          },
-        ),
-      );
-    return logins.get(key);
-  };
   const pages = await Promise.all(
     targets.map(async ({ market, url }) => {
       const { host } = new URL(url);
@@ -954,19 +991,7 @@ async function editOnMarkets({
           index: source ? source.index + 1 + opened.length : undefined,
         }),
       );
-  // saved once, after every login has settled: per-login writes to the
-  // one storage key would race and drop each other's. Not if the account
-  // was replaced or forgotten mid-batch
-  if (Object.keys(learned).length) {
-    const { wpeAccount } = await chrome.storage.local.get("wpeAccount");
-    if (wpeAccount?.email === account.email)
-      await chrome.storage.local.set({
-        wpeAccount: {
-          ...wpeAccount,
-          usernames: { ...wpeAccount.usernames, ...learned },
-        },
-      });
-  }
+  await saveLearned();
   const report = {
     env,
     path: page,
@@ -988,6 +1013,124 @@ async function editOnMarkets({
   return report;
 }
 
+// Staging Version card (initStagingVersion in popup.js,
+// docs/design/staging-version.md): set one repo's build — the member
+// centre's or 2019's (VERSION_SETTINGS) — on the selected staging markets'
+// WordPress, as its Customizer would: read the market's
+// /wp-admin/customize.php for the theme, the nonces and the version it has
+// now, then post the Customizer's own save. Staging only: there is no env
+// to pass, every request is to a test-<code>.buynship.com host
+// (marketHost), and a redirect off that host is refused, read or save. Every market at once, logged in as the WP Editor's saved account
+// where it isn't already (batchLogins), which must be able to customize
+// there. A market already on the version is left alone.
+// Reply: { repo, version, results }, one { market, was }, { market, same:
+// true } or { market, error } per market.
+// ponytail: nothing checks that the build exists, or that it is that
+// repo's — a version never uploaded there leaves the markets' pages
+// unstyled until the next one is set; a HEAD on its assets if that ever
+// happens.
+async function setStagingVersion({ repo, version, markets, account, basic }) {
+  const key = VERSION_SETTINGS[repo];
+  if (!key) throw new Error(`no version setting for ${repo}`);
+  // what is written to every market: checked here too, not only in the card
+  if (buildVersion(version) !== version)
+    throw new Error(`not a build's version: ${version}`);
+  const { login, saveLearned } = batchLogins(
+    "staging",
+    account,
+    basic,
+    "Staging Version",
+  );
+  const results = await Promise.all(
+    MARKETS.filter(([code]) => markets.includes(code)).map(async ([market]) => {
+      const host = marketHost("staging", market);
+      // a changeset of this market's own, for the read and the save. Asked
+      // for none, customize.php loads the newest saved draft and prints
+      // that draft's values: a draft already holding the version would read
+      // as "already on it" with nothing published. And saved into, the
+      // draft's other changes would be published with ours
+      const uuid = crypto.randomUUID();
+      const wp = (path, post) =>
+        fetch(`https://${host}/wp-admin/${path}`, {
+          credentials: "include",
+          signal: deadline(),
+          headers: {
+            Authorization: basic,
+            ...(post && {
+              "Content-Type":
+                "application/x-www-form-urlencoded; charset=UTF-8",
+              "X-Requested-With": "XMLHttpRequest",
+            }),
+          },
+          // a save goes to this staging host or nowhere: one that
+          // redirects is refused, never followed to another host
+          ...(post && { method: "POST", body: post, redirect: "error" }),
+        });
+      // { form } or { error }
+      const customizer = async () => {
+        const res = await wp(`customize.php?changeset_uuid=${uuid}`);
+        const at = new URL(res.url);
+        // answered by another host — production's, say: its nonces would
+        // sign a save there. Nothing of it is read
+        if (at.host !== host) return { error: `redirected to ${at.host}` };
+        // sent elsewhere: WordPress sends a visitor to its login
+        if (!at.pathname.endsWith("/wp-admin/customize.php"))
+          return { error: "not logged in" };
+        const form = customizeForm(await res.text(), key);
+        if (form) return { form };
+        return {
+          error:
+            res.ok || res.status === 403
+              ? "no Customizer access"
+              : // off the VPN staging's WordPress answers /wp-admin with an
+                // empty 404, on every market: say so, or the card reads as
+                // broken
+                `fetch failed: HTTP ${res.status}${res.status === 404 ? " — on the VPN?" : ""}`,
+        };
+      };
+      try {
+        let done = await login(host);
+        let seen = await customizer();
+        // as editOnMarkets: the server dropped the login the jar's cookie
+        // still names
+        if (!done && seen.error === "not logged in") {
+          done = await login(host, false);
+          seen = await customizer();
+        }
+        if (seen.error)
+          return {
+            market,
+            error:
+              done?.created && !seen.error.startsWith("fetch failed")
+                ? "no account here: Google sign-in created a customer account"
+                : seen.error,
+          };
+        const { form } = seen;
+        if (form.was === null) return { market, error: "no such setting" };
+        if (form.was === version) return { market, same: true };
+        const res = await wp(
+          "admin-ajax.php",
+          customizeSave(form, key, version, uuid),
+        );
+        const why = customizeSaved(await res.json().catch(() => null), key);
+        return why
+          ? { market, error: `save failed: ${why}` }
+          : { market, was: form.was };
+      } catch (e) {
+        // a login's failure says so itself (batchLogins)
+        return {
+          market,
+          error: e.message.startsWith("login failed")
+            ? e.message
+            : `fetch failed: ${e.message}`,
+        };
+      }
+    }),
+  );
+  await saveLearned();
+  return { repo, version, results };
+}
+
 // One job at a time across every popup: two logins through the one
 // staging jar snapshot and restore each other's session, leaving the
 // profile signed in as the test account (reproduced 2026-10 with a second
@@ -997,7 +1140,7 @@ async function editOnMarkets({
 // A popup reopened mid-batch doesn't know one is running; its click joins
 // the identical batch already queued or running instead of opening every
 // editor twice. In memory only, so a worker restart can't leave it stuck.
-const JOBS = { switchAccount, editOnMarkets };
+const JOBS = { switchAccount, editOnMarkets, setStagingVersion };
 // How a job ended, for a popup whose cards can't say: a code is mostly
 // typed in a popup opened over the mail, where both login cards are locked
 // and the code screen just goes — signed in, refused and timed out looked
@@ -1007,6 +1150,16 @@ const JOBS = { switchAccount, editOnMarkets };
 // tab). And a login that failed brings the popup back (showPopup) rather
 // than wait for whoever opens it next. end: { result } or { error }.
 async function jobEnded(name, job, { result, error }) {
+  // Staging Version's card is locked nowhere, so every popup's own card has
+  // the end (mvReport, below): no strip, only the popup brought back
+  if (name === "setStagingVersion") {
+    if (
+      error ||
+      result.results.some((r) => r.error?.startsWith("login failed"))
+    )
+      showPopup();
+    return;
+  }
   let text;
   let loginFailed = !!error;
   if (name === "switchAccount")
@@ -1112,6 +1265,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       (e) => chrome.storage.session.set({ [`acctFail:${storeId}`]: e.message }),
     );
   }
+  if (name === "setStagingVersion") {
+    // the card's report, for whichever popup is open when the batch ends —
+    // Google's sign-in window closes the one that asked — and the next one
+    // opened. The last run's goes as this one starts. mvRunning keeps the
+    // card's button off in a popup opened meanwhile: a second batch queued
+    // behind this one would clear its report and write its own over it
+    chrome.storage.session.remove("mvReport");
+    chrome.storage.session.set({ mvRunning: true });
+    kept = run
+      .then(
+        (report) => chrome.storage.session.set({ mvReport: report }),
+        (e) => chrome.storage.session.set({ mvReport: { error: e.message } }),
+      )
+      .finally(() => chrome.storage.session.remove("mvRunning"));
+  }
   // once per run: a click that joined a batch has that batch's end coming
   if (!joined)
     run
@@ -1132,8 +1300,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // A login waiting for its code or for Google lives in this worker (answer
 // and googleToken, above): one that starts has none, so a loginWait, a
-// badge or a blocked landing page still there is a stopped worker's
-chrome.storage.session.remove("loginWait");
+// badge or a blocked landing page still there is a stopped worker's — as
+// is a Staging Version batch still marked running (mvRunning)
+chrome.storage.session.remove(["loginWait", "mvRunning"]);
 chrome.action.setBadgeText({ text: "" });
 dnr.updateSessionRules({ removeRuleIds: [LANDING_RULE] });
 

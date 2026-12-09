@@ -23,7 +23,9 @@ use it) and Langkey Finder (an optional card from 2026-11-13; parked
 here 2026-12-03 before its first release, user call: kept out of sight
 without removing it; hidden, its shortcut does nothing too —
 `langkeyCommand` in `bg.js` — and an open finder closes). Localhost
-Accounts and WP Editor sat there before going to Optional cards. A card there has its row in `#dev-group`, its
+Accounts and WP Editor sat there before going to Optional cards. Member
+Version (2026-12-08, `staging-version.md`) started there: it changes what
+everyone on staging gets. A card there has its row in `#dev-group`, its
 visibility is `devMode && show*`, and "Turn off developer options"
 clears its `show*` key too.
 Placement chosen 2026-11-11 from four prototyped
@@ -36,7 +38,7 @@ checkbox, never a switch. Ticking one highlights the card once the menu
 closes (it lands under the menu or below the fold). Both groups are
 clutter control, not access control. `initSettings` in `popup.js`; its state is
 `eventConsole` / `uaOn` / `onboarding` / `devMode` / `showAccounts` /
-`showWpe` / `showLangkey` / `showShipments` in `chrome.storage.local`. A row's explainer is an ⓘ after its
+`showWpe` / `showLangkey` / `showShipments` / `showMv` in `chrome.storage.local`. A row's explainer is an ⓘ after its
 name, like the cards'. No off-state markers (no dot on ⚙️, no warning
 line) — removed 2026-11 as noise for deliberate choices.
 

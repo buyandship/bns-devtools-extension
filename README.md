@@ -5,7 +5,8 @@
 Chrome extension with dev tools for the BNS web repos. Clicking the
 toolbar button opens a panel — one card per tool, each with its own
 toggle (the Market Switcher, Langkey Finder, Localhost Accounts, WP
-Editor and Test Shipments, actions rather than states, have none), plus
+Editor, Test Shipments and Staging Version, actions rather than states,
+have none), plus
 a ⚙️ menu for the simple on/off settings:
 
 - **Basic Auth** — injects the test-env Basic Auth gate header
@@ -202,12 +203,22 @@ a ⚙️ menu for the simple on/off settings:
   paste in any other. The tab reloads after either. Locked off
   staging and localhost — the test endpoint it calls isn't on production.
   No toggle — an action.
+- **Staging Version** — a developer option, ticked under Developer in ⚙️
+  like Test Shipments. Sets one repo's build — the member centre's
+  (bns-web-member) or 2019's — on every ticked staging market's WordPress
+  at once, as its Customizer would: pick the repo, paste the build's
+  `<number>/<sha>` from its CI run (or the member centre's preview URL),
+  untick any market to leave alone. It logs in as the WP Editor card's
+  saved account where the browser isn't already, and that account must
+  be able to customize the theme on each market; the card lists per
+  market what couldn't be set. Works from any tab. Staging only. No
+  toggle — an action.
 - **Settings menu (⚙️)** — popup-wide switches: the Event Console, the
   Onboarding page flag and the Cloudflare bypass, plus the cards
   you can add to the popup under Optional cards: Localhost Accounts and
   WP Editor. Tapping the version next to the title 7 times unlocks a
   Developer group there, for cards only those who turn it on should see:
-  Test Shipments and Langkey Finder.
+  Test Shipments, Langkey Finder and Staging Version.
 - **Cloudflare bypass** — appends `P5B0EU` to the `User-Agent` header on
   every request to the `host_permissions` domains (production included),
   which our Cloudflare bot detection lets through. Off by default; switch
@@ -412,6 +423,11 @@ forwards it to a production host, or (b) the request carries its own
   status as the incognito tab's user (never the regular profile's),
   reloads the tab and remembers the tracking number; Update then aims at
   it; a refused update is reported and nothing is remembered as changed.
+- `node test_staging_version.e2e.js` (also run by `npm run test:e2e`) —
+  the Staging Version card over an incognito window, every market's
+  `/wp-admin` stubbed: an unticked market left out, which markets are
+  saved, what each save posts for either repo, and the per-market
+  report.
 - `node test_market.e2e.js` (also run by `npm run test:e2e`) — the Market
   Switcher over a real incognito window: a plain click must navigate the
   incognito tab, ⌘-click must open the new tab in the incognito window.

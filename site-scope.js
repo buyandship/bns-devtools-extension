@@ -195,6 +195,92 @@ function wpUsername(value, now = Date.now() / 1000) {
   }
 }
 
+// --- Staging Version (docs/design/staging-version.md) ---------------------
+// The Customizer settings that name a repo's build on a market's WordPress
+// (the theme's registerThemeSettings in bns-coupons), by the repo the card
+// calls it. Each holds "<build>/<sha>": the path that repo's CI uploads
+// the build to (builds/<build>/<sha>/ in its build.yml).
+// ponytail: not 2023's (storetype_theme_2023_version) — its path is
+// <build>/<short sha>/<random>, which buildVersion doesn't read.
+const VERSION_SETTINGS = {
+  member: "storetype_theme_2019_member_version", // bns-web-member
+  2019: "storetype_theme_2019_version", // bns-web-revamp2019-new
+};
+
+// That value out of whatever was pasted — itself, a release note's line, a
+// preview URL (…/account/v2020/<build>/<sha>/account/). null = none in it.
+// Both ends at a word's edge: the "2020" of a …/v2020/<sha>/ with no build
+// in it isn't one, nor is a sha that runs on. Two different ones in the
+// text (a release note's "old -> new") are none: which is meant would be a
+// guess, and the first is the old one.
+function buildVersion(text) {
+  const found = new Set(
+    [...text.matchAll(/(?<!\w)(\d+)\/([0-9a-f]{40})(?!\w)/g)].map(
+      (m) => `${m[1]}/${m[2]}`,
+    ),
+  );
+  return found.size === 1 ? [...found][0] : null;
+}
+
+// What a save of the setting `key` needs from a market's
+// /wp-admin/customize.php: the theme and its two nonces, and the version
+// the market has now (null: its theme has no such setting). WordPress
+// prints the pane's settings as one line of JSON and each setting as a
+// line of its own (customize_pane_settings). null = not the Customizer —
+// the login page, or an account that may not customize.
+function customizeForm(body, key) {
+  let pane, setting;
+  try {
+    pane = JSON.parse(/var _wpCustomizeSettings = (\{.*\});/.exec(body)[1]);
+    const line = new RegExp(`s\\["${key}"\\] = (\\{.*\\});`).exec(body);
+    setting = line && JSON.parse(line[1]);
+  } catch {
+    return null;
+  }
+  const { save: nonce, preview } = pane.nonce ?? {};
+  const theme = pane.theme?.stylesheet;
+  if (!nonce || !preview || !theme) return null;
+  return { nonce, preview, theme, was: setting ? setting.value : null };
+}
+
+// The Customizer's own save (admin-ajax.php, action customize_save) of that
+// one setting, published at once. `uuid` is a changeset of this save's
+// own: the one customize.php offers may hold someone's unpublished changes,
+// and publishing it would publish those too.
+function customizeSave({ nonce, preview, theme }, key, version, uuid) {
+  return new URLSearchParams({
+    pll_ajax_backend: 1, // Polylang's mark of a wp-admin request
+    wp_customize: "on",
+    customize_theme: theme,
+    nonce,
+    customize_changeset_uuid: uuid,
+    customized: JSON.stringify({ [key]: version }),
+    customize_changeset_status: "publish",
+    action: "customize_save",
+    customize_preview_nonce: preview,
+  }).toString();
+}
+
+// WordPress's answer to that save: null = published with the setting in
+// it, else why not, in its own words where it gave any.
+function customizeSaved(json, key) {
+  const data = json?.data;
+  if (typeof json?.success !== "boolean") return "no answer";
+  if (!json.success)
+    return typeof data === "string"
+      ? data
+      : (data?.code ?? data?.message ?? "refused");
+  const validity = data?.setting_validities?.[key];
+  // true, or { <code>: { message } } for a value its setting refused. A
+  // setting WordPress doesn't know isn't listed: it was dropped unsaved
+  if (validity === undefined) return "setting not taken";
+  if (validity !== true)
+    return Object.values(validity)[0]?.message ?? "invalid value";
+  if (data.changeset_status !== "publish")
+    return `not published (${data.changeset_status})`;
+  return null;
+}
+
 // --- Test Shipments (docs/design/test-shipments.md) -----------------------
 // A shipment's statuses in lifecycle order, then the two side states, each
 // with what it means (bns-web-member's ShipmentStatus). The test endpoint
@@ -294,4 +380,9 @@ if (typeof module !== "undefined")
     editTargets,
     WP_LOGIN,
     wpUsername,
+    VERSION_SETTINGS,
+    buildVersion,
+    customizeForm,
+    customizeSave,
+    customizeSaved,
   };

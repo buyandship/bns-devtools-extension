@@ -56,6 +56,10 @@ for its area.
 - Test Shipments (`initShipments` in `popup.js`, `inTab` / `shipmentJob`
   in `bg.js`, `shipment*` / `SHIPMENT_*` in `site-scope.js`,
   `test_shipments.e2e.js`) → `docs/design/test-shipments.md`.
+- Staging Version (`initStagingVersion` in `popup.js`, `setStagingVersion` /
+  `batchLogins` in `bg.js`, `VERSION_SETTINGS` / `buildVersion` /
+  `customize*` in `site-scope.js`, `test_staging_version.e2e.js`) →
+  `docs/design/staging-version.md`.
 - `version` in `manifest.json`, `CHANGELOG.md`, or
   `.github/workflows/release.yml` → `docs/releasing.md`: a push to `main`
   touching either of the first two posts any untagged version to Slack.
