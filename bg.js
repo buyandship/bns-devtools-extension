@@ -1082,7 +1082,10 @@ async function setStagingVersion({ repo, version, markets, account, basic }) {
           error:
             res.ok || res.status === 403
               ? "no Customizer access"
-              : `fetch failed: HTTP ${res.status}`,
+              : // off the VPN staging's WordPress answers /wp-admin with an
+                // empty 404, on every market: say so, or the card reads as
+                // broken
+                `fetch failed: HTTP ${res.status}${res.status === 404 ? " — on the VPN?" : ""}`,
         };
       };
       try {

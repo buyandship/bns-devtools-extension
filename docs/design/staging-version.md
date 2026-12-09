@@ -112,6 +112,10 @@ the news. A failed login still brings the popup back.
 A login that waits for its emailed code names this card on the code
 screen (`batchLogins`' `card`), not the WP Editor whose login it shares.
 
+Off the VPN staging's WordPress answers `/wp-admin` with an empty 404 on
+every market, which read like a broken card: a 404 is reported as "fetch
+failed: HTTP 404 — on the VPN?" (review 2026-12-09).
+
 What a market can answer: "not logged in", "redirected to \<host\>", "no Customizer access" (any
 403 or page that isn't the Customizer — WordPress's own refusal and one
 from in front of it look the same), "no
