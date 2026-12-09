@@ -15,7 +15,9 @@
 //      version, its own theme and nonce, and a changeset of its own, never
 //      the one the page offered. A market whose Customizer answers from
 //      another host — production's — is reported and never saved to, and no
-//      save follows a redirect.
+//      save follows a redirect. A market that answers 404 gets the VPN
+//      hint. The report lists what each market it set was on before, in
+//      full: the way back from a wrong click.
 //   4. a popup opened afterwards shows the same report, and the market is
 //      still unticked.
 //   5. the same with 2019 picked: the saves are of the 2019 setting.
@@ -40,6 +42,8 @@ const ODD = {
   [host("my")]: "refused",
   // its /wp-admin answers from production: a redirect off the staging host
   [host("vn")]: "elsewhere",
+  // off the VPN: WordPress answers /wp-admin with an empty 404
+  [host("ph")]: "offvpn",
 };
 const LEFT_OUT = "jp";
 
@@ -101,6 +105,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
             await note("t_reads", { hostname, asked });
             if (odd === "forbidden")
               return answer(url, "Sorry, you are not allowed", 403);
+            if (odd === "offvpn") return answer(url, "", 404);
             const value = (odd === "same" || !asked ? VERSION : OLD).replace(
               "/",
               "\\/",
@@ -234,8 +239,9 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
   await sleep(500);
   const reads = await seen("t_reads");
   const saves = await seen("t_saves");
-  const unsaved = ["tw", "sg", "in", "vn", LEFT_OUT].map(host);
+  const unsaved = ["tw", "sg", "in", "vn", "ph", LEFT_OUT].map(host);
   const uuids = new Set(saves.map((s) => s.customize_changeset_uuid));
+  const wasLine = ran.msg.split("\n").find((l) => l.startsWith("was ")) ?? "";
   console.log(`saves: ${saves.length}, changesets: ${uuids.size}`);
 
   // 4.
@@ -310,8 +316,8 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
           reads.find((r) => r.hostname === s.hostname).asked ===
           s.customize_changeset_uuid,
       ),
-    "saved on every ticked market but the four it couldn't or needn't":
-      saves.length === n - 4 &&
+    "saved on every ticked market but the five it couldn't or needn't":
+      saves.length === n - 5 &&
       !saves.some((s) => unsaved.includes(s.hostname)),
     "each save is that market's own, of the member centre's setting": own(
       saves,
@@ -327,11 +333,20 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       ran.msg.includes("⚠ save failed: invalid_nonce: MY"),
     "a market answering from another host is reported, not saved to":
       ran.msg.includes("⚠ redirected to www.buynship.vn: VN"),
+    "a 404 says to check the VPN": ran.msg.includes(
+      "⚠ fetch failed: HTTP 404 — on the VPN?: PH",
+    ),
+    "lists what the markets it set were on before, in full":
+      wasLine.startsWith(`was ${OLD}: `) &&
+      wasLine.includes("HK") &&
+      wasLine.split(", ").length === n - 6,
+    "not the ones it left alone or couldn't set":
+      !/\b(TW|SG|IN|MY|VN|PH|JP)\b/.test(wasLine),
     "counts the set and the one already on it": ran.msg.includes(
-      `✓ ${n - 5} set, 1 already on it`,
+      `✓ ${n - 6} set, 1 already on it`,
     ),
     "the folded card's line says how it ended":
-      ran.summary === `⚠ member · ${n - 4}/${n} on 3360/273d330`,
+      ran.summary === `⚠ member · ${n - 5}/${n} on 3360/273d330`,
     "a popup opened afterwards shows the report":
       reopened.report && reopened.msg === ran.msg,
     "and still has the market unticked":
@@ -345,7 +360,7 @@ runIncognitoTest(async ({ ext, openPopup, worker, sleep }) => {
       !bad?.ok && /version/.test(bad?.error ?? "") && !badSaves.length,
     "2019 picked names it": picked.go === `Set 2019 on ${n} staging markets`,
     "2019's saves are of the 2019 setting":
-      saves2019.length === n - 4 && own(saves2019, VERSION_SETTINGS[2019]),
+      saves2019.length === n - 5 && own(saves2019, VERSION_SETTINGS[2019]),
     "2019's report says so": ran2019.msg.includes("2019 · 3360/273d330"),
   };
   for (const [name, ok] of Object.entries(checks))

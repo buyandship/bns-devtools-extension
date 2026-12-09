@@ -96,6 +96,13 @@ After a run the status line is the report, as the WP Editor's:
     member · 3360/273d330
     ⚠ no Customizer access: IN, JP
     ✓ 9 set, 1 already on it
+    was 3359/<sha>: HK, TW, …
+
+The "was" lines are the way back from a wrong click (review 2026-12-09):
+what each market it set was on before, grouped by value and in full —
+selectable, to paste back — since nothing else keeps it once the next
+run starts. Enter in the field sets every ticked market with `member`
+preselected, so there has to be one.
 
 and the folded card's line says how it ended ("⚠ member · 10/12 on
 3360/273d330"). `bg.js` keeps the report in `chrome.storage.session`

@@ -815,6 +815,12 @@
         font-family: ui-monospace, Menlo, monospace;
         white-space: pre-line;
       }
+      /* Staging Version's "was" lines are there to be pasted back; a sha
+         is one unbroken word */
+      #mv-msg.report {
+        user-select: text;
+        overflow-wrap: anywhere;
+      }
       .info {
         color: var(--dimmer);
         cursor: help;

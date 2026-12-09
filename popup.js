@@ -907,6 +907,10 @@ async function initStagingVersion() {
   //   member · 3360/273d330
   //   ⚠ no Customizer access: IN, JP
   //   ✓ 9 set, 3 already on it
+  //   was 3359/<sha>: HK, TW, …
+  // The "was" lines are the way back from a wrong click: what each market
+  // it set was on before, in full so it can be pasted back, and nowhere
+  // else once the next run starts (bg.js drops mvReport).
   function showReport({ repo, version, results, error }) {
     $("#mv-msg").classList.add("report");
     if (error) {
@@ -920,6 +924,9 @@ async function initStagingVersion() {
         failed.set(r.error, [...(failed.get(r.error) ?? []), r.market]);
     const done = results.filter((r) => !r.error);
     const same = done.filter((r) => r.same).length;
+    const before = new Map(); // the version before → the markets set from it
+    for (const r of done)
+      if (!r.same) before.set(r.was, [...(before.get(r.was) ?? []), r.market]);
     const warn = (text) =>
       Object.assign(document.createElement("span"), {
         className: "err",
@@ -937,6 +944,10 @@ async function initStagingVersion() {
             `\n✓ ${done.length - same} set${same ? `, ${same} already on it` : ""}`,
           ]
         : []),
+      ...[...before].map(
+        ([was, markets]) =>
+          `\nwas ${was || "(empty)"}: ${markets.join(", ").toUpperCase()}`,
+      ),
     );
     last = `${failed.size ? "⚠" : "✓"} ${repo} · ${done.length}/${results.length} on ${short(version)}`;
     render();
