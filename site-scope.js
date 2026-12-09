@@ -210,10 +210,16 @@ const VERSION_SETTINGS = {
 // That value out of whatever was pasted — itself, a release note's line, a
 // preview URL (…/account/v2020/<build>/<sha>/account/). null = none in it.
 // Both ends at a word's edge: the "2020" of a …/v2020/<sha>/ with no build
-// in it isn't one, nor is a sha that runs on.
+// in it isn't one, nor is a sha that runs on. Two different ones in the
+// text (a release note's "old -> new") are none: which is meant would be a
+// guess, and the first is the old one.
 function buildVersion(text) {
-  const m = /(?<!\w)(\d+)\/([0-9a-f]{40})(?!\w)/.exec(text);
-  return m && `${m[1]}/${m[2]}`;
+  const found = new Set(
+    [...text.matchAll(/(?<!\w)(\d+)\/([0-9a-f]{40})(?!\w)/g)].map(
+      (m) => `${m[1]}/${m[2]}`,
+    ),
+  );
+  return found.size === 1 ? [...found][0] : null;
 }
 
 // What a save of the setting `key` needs from a market's

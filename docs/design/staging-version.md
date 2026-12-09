@@ -21,7 +21,9 @@ Both hold `<build>/<sha>`, where that repo's CI uploaded the build
 now it was typed into each market's Customizer by hand.
 
 The card takes that value — or anything holding it, such as the member
-centre's preview URL (`buildVersion`) — and `setStagingVersion` in `bg.js`
+centre's preview URL (`buildVersion`); a paste holding two different
+versions, like a release note's "old -> new", holds none (review
+2026-12-09: it took the first, the old one) — and `setStagingVersion` in `bg.js`
 does on each ticked market what the Customizer does:
 
 1. reads `/wp-admin/customize.php?changeset_uuid=<a new one>` for the

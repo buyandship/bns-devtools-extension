@@ -428,6 +428,16 @@ assert.strictEqual(buildVersion("3360"), null);
 assert.strictEqual(buildVersion(`3360/${SHA.slice(1)}`), null); // short sha
 assert.strictEqual(buildVersion(`3360/${SHA}0`), null); // long sha
 assert.strictEqual(buildVersion(`/${SHA}`), null);
+// two versions in one paste (a release note's "old -> new"): which one is
+// meant is a guess, and the first is the old one
+const SHA_B = SHA.replace(/^2/, "3");
+assert.strictEqual(buildVersion(`3359/${SHA} -> 3360/${SHA_B}`), null);
+assert.strictEqual(buildVersion(`3359/${SHA}\n3360/${SHA}`), null);
+// the same one twice is still one: a preview URL beside its own value
+assert.strictEqual(
+  buildVersion(`3360/${SHA} https://x/account/v2020/3360/${SHA}/account/`),
+  `3360/${SHA}`,
+);
 // a path with no build in it: the digits that end the word before the sha
 // aren't one (…/v2020/<sha>/ read as build 2020)
 assert.strictEqual(
