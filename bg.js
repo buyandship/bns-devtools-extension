@@ -1487,8 +1487,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
       (theme) => window.__bnsLangkey?.theme?.(theme),
       [changes.theme.newValue ?? "system"],
     );
-  // Unticking the card turns the tool off, so a finder left up goes too
-  // ("Turn off developer options" unticks it as well):
+  // Unticking the card turns the tool off, so a finder left up goes too:
   // the shortcut could no longer close it. toggle() opens one when none is
   // up, hence the check for the panel first.
   if (changes.showLangkey && !changes.showLangkey.newValue)
@@ -1517,16 +1516,12 @@ function onMcr(tab) {
 // there): an extension can't rebind its command, and a keydown listener of
 // ours — prototyped on branch prototype/langkey-open — is heard
 // only while the page has focus and has to sit on every BNS page.
-// The shortcut is dead while the card is hidden — developer options off,
-// or the card unticked there (user call): hiding the card turns the tool
-// off. Chrome keeps the binding either way; an extension can't unbind its
-// own command.
+// The shortcut is dead while the card is unticked under ⚙️ Optional cards
+// (user call): hiding the card turns the tool off. Chrome keeps
+// the binding either way; an extension can't unbind its own command.
 async function langkeyCommand(tab) {
-  const { devMode, showLangkey } = await chrome.storage.local.get([
-    "devMode",
-    "showLangkey",
-  ]);
-  return devMode && showLangkey && onMcr(tab) ? toggleLangkey(tab.id) : null;
+  const { showLangkey } = await chrome.storage.local.get("showLangkey");
+  return showLangkey && onMcr(tab) ? toggleLangkey(tab.id) : null;
 }
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "toggle-langkey") langkeyCommand(tab).catch(console.error);

@@ -1491,7 +1491,7 @@ async function initSettings() {
   function render() {
     $("#acct").hidden = !s.showAccounts;
     $("#wpe").hidden = !s.showWpe;
-    $("#lk").hidden = !(s.devMode && s.showLangkey);
+    $("#lk").hidden = !s.showLangkey;
     $("#ship").hidden = !(s.devMode && s.showShipments);
     $("#mv").hidden = !(s.devMode && s.showMv);
     $("#ec").checked = s.eventConsole;
@@ -1579,12 +1579,7 @@ async function initSettings() {
   // like Android, turning developer options off resets what they enabled:
   // a card added to the group gets its show* key cleared here too
   $("#dev-off").onclick = () =>
-    save({
-      devMode: false,
-      showShipments: false,
-      showLangkey: false,
-      showMv: false,
-    });
+    save({ devMode: false, showShipments: false, showMv: false });
 
   const toast = $("#toast");
   let toastTimer;

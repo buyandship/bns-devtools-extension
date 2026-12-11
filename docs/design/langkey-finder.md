@@ -3,9 +3,8 @@
 The **Langkey Finder** card (designed 2026-11-12, replacing a
 colleague's standalone extension) is the fourth action card: no toggle,
 absent from `renderHero()`, hidden until ticked under ⚙️ Optional cards
-(user call 2026-11-13) — since 2026-12-03 under developer options
-instead, parked before its first release (user call; see
-`settings-menu.md`). It finds the i18n key
+(user call 2026-11-13; parked under developer options 2026-12-03 to
+2026-12-11, see `settings-menu.md`). It finds the i18n key
 behind text on a member-centre page (`isMcrPath`, `site-scope.js`; the
 2024 storefront uses a different i18n library and was left out until
 asked). The tool is a **panel on the page**, the card only its launcher

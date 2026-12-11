@@ -267,10 +267,8 @@ runIncognitoTest(
     await sitePage.waitForSelector("#title");
 
     // --- the card reads the page and opens the panel on the incognito tab
-    // (a developer-options card: ticked there first)
-    await ext.evaluate(() =>
-      chrome.storage.local.set({ devMode: true, showLangkey: true }),
-    );
+    // (an optional card: ticked under ⚙️ first)
+    await ext.evaluate(() => chrome.storage.local.set({ showLangkey: true }));
     let popup = await openPopup();
     const status = await until("card status line", () =>
       popup.evaluate(`document.querySelector("#lk-summary").textContent`),
@@ -825,17 +823,7 @@ runIncognitoTest(
       JSON.stringify(off),
     );
     await ext.evaluate(() =>
-      chrome.storage.local.set({ devMode: false, showLangkey: true }),
-    );
-    const devOff = await shortcut();
-    check(
-      "with developer options off, the shortcut does nothing",
-      devOff === null &&
-        (await sitePage.locator("#__bns_langkey").count()) === 0,
-      JSON.stringify(devOff),
-    );
-    await ext.evaluate(() =>
-      chrome.storage.local.set({ devMode: true, theme: "dark" }),
+      chrome.storage.local.set({ showLangkey: true, theme: "dark" }),
     );
     const opened = await shortcut();
     check(
