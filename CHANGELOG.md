@@ -5,6 +5,18 @@ not for developers: say what changed between releases and where to find it,
 not how the commits got there. The release workflow posts the section
 matching `manifest.json`'s `version` and refuses to release without one.
 
+## 1.19
+
+### 🔍 New card: Langkey Finder
+
+Finds the i18n key behind any text on a member-centre page (`…/account/v2020/…`). Turn it on in ⚙️ → Optional cards. **It replaces the standalone Langkey Finder extension, so remove that one.**
+
+- **Pick:** click **Open** (or set a shortcut: unfold the card → **Set in Chrome ↗**), then click any text; its key is copied. Esc cancels.
+- **Search** by the text you see or part of a key ("Hi Angus" finds `Hi {firstName}`).
+- **Browse:** _On this page_ lists the keys rendered now; _Page code_ lists every key the page can show. _Page code_ appears only where the site's build carries its page list; without it the rest still works.
+- **Guesses are marked `?`:** the text was translated before the panel opened, or isn't a translation at all.
+- Not carried over: `/path` search (use _Page code_) and the language dropdown (switch market instead).
+
 ## 1.18
 
 ### 🔑 Logging in: Google or an emailed code
