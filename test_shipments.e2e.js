@@ -9,8 +9,10 @@
 // number; that Update then aims at it; that a refused update is reported,
 // remembered as nothing and leaves the form as submitted; that a 200 which
 // isn't the API's answer is a failure too; that a job naming another
-// origin than the tab's sends nothing; and that a tick saved with developer
-// options off loads the warehouses once the 7-tap unlock shows the card.
+// origin than the tab's sends nothing; that a tick saved with developer
+// options off loads the warehouses once the 7-tap unlock shows the card;
+// and that on a market where members can't declare, ＋ new says so and
+// sends nothing.
 //
 // Setup once: npm install && npx playwright install chromium
 // Usage: node test_shipments.e2e.js [extension-dir]   (default: this repo)
@@ -32,7 +34,7 @@ const seen = []; // every API request the stub got
 let releaseSettings;
 const settingsHeld = new Promise((r) => (releaseSettings = r));
 function serve(req, res) {
-  const { pathname } = new URL(req.url, "http://localhost");
+  const { pathname, searchParams } = new URL(req.url, "http://localhost");
   if (!pathname.startsWith("/api/")) return false;
   let raw = "";
   req.on("data", (chunk) => (raw += chunk));
@@ -47,8 +49,16 @@ function serve(req, res) {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(json));
     };
+    // only the keys asked for, as the real endpoint answers: a key the
+    // card stops asking for must go missing here too
     if (pathname === "/api/settings")
-      return settingsHeld.then(() => reply(200, { data: SETTINGS }));
+      return settingsHeld.then(() =>
+        reply(200, {
+          data: Object.fromEntries(
+            searchParams.getAll("k[]").map((k) => [k, SETTINGS[k]]),
+          ),
+        }),
+      );
     if (pathname === "/api/shipments")
       return reply(201, { data: { status: "publish", shipment_id: 1 } });
     // the real endpoint takes any status; the stub refuses one, to have a
@@ -223,7 +233,10 @@ runIncognitoTest(
 
     // a tick saved while developer options were off (the card used to be
     // an optional one): the 7-tap unlock shows the card, and its warehouses
-    // load in that same popup
+    // load in that same popup — this time from a market like global, where
+    // members can't declare
+    SETTINGS.declaration_categories = [];
+    SETTINGS.shipping = { user_create_shipment: "no" };
     await ext.evaluate(() =>
       chrome.storage.local.set({ devMode: false, showShipments: true }),
     );
@@ -257,6 +270,11 @@ runIncognitoTest(
       list: document.querySelector('#ship-trackno').list,
     })`);
     console.log("number field opened at:", JSON.stringify(openedAt));
+    await again.evaluate(`document.querySelector('#ship-go').click()`);
+    const cantDeclare = await again.evaluate(
+      `document.querySelector('#ship-msg').textContent`,
+    );
+    console.log("no declaring here:", cantDeclare);
 
     const api = seen.filter((r) => r.call !== "GET /api/settings");
     return (
@@ -291,7 +309,9 @@ runIncognitoTest(
       /now on localhost/.test(moved?.error ?? "") &&
       movedSentNothing &&
       // declare, set, update, the refused update, the one answered in HTML
+      // — and nothing from the market that doesn't declare
       api.length === 5 &&
+      cantDeclare === "This market doesn't let members declare shipments." &&
       isDeepStrictEqual(after, {
         [host]: [{ trackno, status: "bns_complete", weight: "1" }],
       }) &&

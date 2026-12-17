@@ -1266,7 +1266,7 @@ async function initShipments() {
   // this site's last ten, newest first: { trackno, status, weight } as the
   // card last left each — a guess, the site may have moved it since
   let made = stored.shipMade[host] ?? [];
-  let options; // { warehouses, category } once the tab has answered
+  let options; // the market's shipmentOptions(), once the tab has answered
   let busy = false;
 
   const fillStatuses = (select, value) => {
@@ -1328,6 +1328,8 @@ async function initShipments() {
     else fail(res?.error ?? "The extension didn't answer — try again.");
   }
   function create() {
+    if (!options.canDeclare)
+      return fail("This market doesn't let members declare shipments.");
     if (!options.category)
       return fail("This market's settings list no item category.");
     if (prefs.status !== "publish" && !weighed(prefs.weight))

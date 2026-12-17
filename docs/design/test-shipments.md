@@ -71,7 +71,15 @@ check in the card rather than free text — a raw JSON box was considered
 and left out for the same reason. The declaration needs no
 `declaration_extras`; the backend answers "no" for them.
 
-The warehouses and the category come from the market's public
+Global has no declaration to make: its settings say
+`shipping.user_create_shipment: "no"` and list no category, and the member
+centre closes `/shipments/new` on that flag (seen 2026-12-17, the only one
+of the 14 staging markets). Create reads the flag and says the market
+doesn't let members declare, rather than "no item category", which read as
+a fault. Update still works there. Whether the backend would take a
+declaration sent anyway wasn't tried.
+
+The warehouses, the category and that flag come from the market's public
 `/api/settings`, read when the popup opens — but not while the card is
 hidden, or every popup over a staging tab would run a script in
 it.

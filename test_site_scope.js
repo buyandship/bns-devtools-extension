@@ -351,13 +351,20 @@ assert.deepStrictEqual(shipmentOptions(TW_SETTINGS), {
     ["warehouse-qs-osaka", "日本茨城/千葉 · qs-osaka"],
   ],
   category: "57019000",
+  canDeclare: true,
 });
 // a market that answers without them: nothing to offer, not a throw
-assert.deepStrictEqual(shipmentOptions({}), { warehouses: [], category: null });
-assert.deepStrictEqual(shipmentOptions(null), {
-  warehouses: [],
-  category: null,
-});
+const NO_OPTIONS = { warehouses: [], category: null, canDeclare: true };
+assert.deepStrictEqual(shipmentOptions({}), NO_OPTIONS);
+assert.deepStrictEqual(shipmentOptions(null), NO_OPTIONS);
+// test-global: declaring is switched off for members
+assert.strictEqual(
+  shipmentOptions({
+    declaration_categories: [],
+    shipping: { user_create_shipment: "no" },
+  }).canDeclare,
+  false,
+);
 
 // shipmentRequests: Create declares, then sets the status; at publish the
 // declaration is all there is; Update only sets

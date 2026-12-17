@@ -1383,7 +1383,7 @@ async function inTab(tabId, origin, requests) {
     };
   });
 }
-// The market's warehouses and an item category, for the card's Create tab
+// The market's shipmentOptions(), for the card's Create tab
 async function shipmentOptionsJob({ tabId, origin }) {
   const [res] = await inTab(tabId, origin, [
     { method: "GET", path: SHIPMENT_SETTINGS },

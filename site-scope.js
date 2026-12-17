@@ -307,9 +307,11 @@ function nextShipmentStatus(status) {
 const shipmentTrackno = (rand = Math.random()) =>
   "AAA_" + String(Math.floor(rand * 1e9)).padStart(9, "0");
 // What Create needs from a market, all of it in its public settings: the
-// warehouses as [id, label], and a category for the made-up item
+// warehouses as [id, label], a category for the made-up item, and whether
+// members declare shipments there at all (global's don't, and it lists no
+// category either)
 const SHIPMENT_SETTINGS =
-  "/api/settings?k[]=warehouses&k[]=declaration_categories";
+  "/api/settings?k[]=warehouses&k[]=declaration_categories&k[]=shipping";
 function shipmentOptions(settings) {
   return {
     warehouses: Object.entries(settings?.warehouses ?? {}).map(([id, w]) => [
@@ -318,6 +320,8 @@ function shipmentOptions(settings) {
     ]),
     // [[group, local name, [[id, name, icon], …]], …] — the first id
     category: settings?.declaration_categories?.[0]?.[2]?.[0]?.[0] ?? null,
+    // the member centre's own test for its declaration form
+    canDeclare: settings?.shipping?.user_create_shipment !== "no",
   };
 }
 // The requests one action sends, in order. Create declares the shipment —
